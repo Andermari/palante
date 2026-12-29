@@ -6,6 +6,8 @@
     {
       "id": "pintxos",
       "nombre": {"es": "Pintxos"},
+      "imagen": "img/galeria/11.jpg",
+      "imagen_alt": "Barra con fuentes de pintxos y botellas de vino",
       "platos": [
         {"id": "txistorra-de-arbizu", "nombre": {"es": "Txistorra de Arbizu"}, "descripcion": {"es": ""}, "precio": 1.9, "formato": null, "alergenos": [], "disponible": true},
         {"id": "croqueta", "nombre": {"es": "Croqueta"}, "descripcion": {"es": "De jamón o de bacalao."}, "precio": 2.0, "formato": null, "alergenos": [], "disponible": true},
@@ -24,6 +26,8 @@
     {
       "id": "ensaladas",
       "nombre": {"es": "Ensaladas"},
+      "imagen": "img/galeria/27.jpg",
+      "imagen_alt": "Ensaladas de lechuga, tomate y verduras en platos blancos sobre la barra",
       "platos": [
         {"id": "pikillos", "nombre": {"es": "Pikillos"}, "descripcion": {"es": "Patata, atún, anchoas y aceitunas."}, "precio": 9.5, "formato": null, "alergenos": [], "disponible": true},
         {"id": "queso-de-cabra", "nombre": {"es": "Queso de cabra"}, "descripcion": {"es": "Frutos secos y magret de pato."}, "precio": 9.8, "formato": null, "alergenos": [], "disponible": true},
@@ -34,6 +38,8 @@
     {
       "id": "vinos",
       "nombre": {"es": "Vinos"},
+      "imagen": null,
+      "imagen_alt": null,
       "platos": [
         {"id": "crianza-rioja", "nombre": {"es": "Crianza Rioja"}, "descripcion": {"es": "Tinto."}, "precio": 3.5, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
         {"id": "ribera-del-duero", "nombre": {"es": "Ribera del Duero"}, "descripcion": {"es": "Tinto."}, "precio": 4.0, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
@@ -48,6 +54,8 @@
     {
       "id": "hamburguesas",
       "nombre": {"es": "Hamburguesas"},
+      "imagen": "img/carta/burgers.jpg",
+      "imagen_alt": "Rollitos rellenos de carne en platos blancos sobre la barra",
       "platos": [
         {"id": "bocata-pro", "nombre": {"es": "Bocata PRO"}, "descripcion": {"es": ""}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
         {"id": "burger-apm", "nombre": {"es": "Burger APM"}, "descripcion": {"es": "Vaca, cabra, jamón ibérico y más."}, "precio": 8.5, "formato": null, "alergenos": [], "disponible": true},
@@ -58,6 +66,8 @@
     {
       "id": "primeros-y-segundos",
       "nombre": {"es": "Primeros y segundos"},
+      "imagen": "img/carta/especiales.jpg",
+      "imagen_alt": "Fuente de pescado a la plancha con un langostino y patatas",
       "platos": [
         {"id": "patatas-bravas-o-alioli", "nombre": {"es": "Patatas bravas o alioli"}, "descripcion": {"es": ""}, "precio": 5.9, "formato": null, "alergenos": [], "disponible": true},
         {"id": "jamon-iberico", "nombre": {"es": "Jamón ibérico"}, "descripcion": {"es": "Medio plato."}, "precio": 7.5, "formato": null, "alergenos": [], "disponible": true},
@@ -78,6 +88,8 @@
     {
       "id": "postres",
       "nombre": {"es": "Postres"},
+      "imagen": "img/carta/postres.jpg",
+      "imagen_alt": "Tarta con cobertura blanca y frutos secos picados",
       "platos": [
         {"id": "helados", "nombre": {"es": "Helados"}, "descripcion": {"es": "2 bolas."}, "precio": 4.0, "formato": null, "alergenos": [], "disponible": true},
         {"id": "chantilly-de-chocolate", "nombre": {"es": "Chantilly de chocolate"}, "descripcion": {"es": ""}, "precio": 3.8, "formato": null, "alergenos": [], "disponible": true},

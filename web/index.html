@@ -1,247 +1,181 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ELPALANTE - GastroBar</title>
-    <link rel="icon" href="icons/favicon.ico" type="image/x-icon">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El Palante | Gastrobar en Errenteria: pintxos y raciones</title>
+  <meta name="description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <link rel="canonical" href="https://www.elpalante.example/">
 
-    <!-- TailwindCSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: "#FFD700",
-                        dark: "#000000",
-                        grayText: "#4D4D4D",
-                    },
-                    fontFamily: {
-                        sans: ["Montserrat", "sans-serif"]
-                    }
-                }
-            }
-        };
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="El Palante">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://www.elpalante.example/">
+  <meta property="og:title" content="El Palante | Gastrobar en Errenteria: pintxos y raciones">
+  <meta property="og:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <meta property="og:image" content="https://www.elpalante.example/img/galeria/11.jpg">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="1204">
+  <meta property="og:image:alt" content="Barra con fuentes de pintxos y botellas de vino">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="El Palante | Gastrobar en Errenteria: pintxos y raciones">
+  <meta name="twitter:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <meta name="twitter:image" content="https://www.elpalante.example/img/galeria/11.jpg">
+  <meta name="twitter:image:alt" content="Barra con fuentes de pintxos y botellas de vino">
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon.ico">
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet">
-
-    <!-- AOS Animations -->
-    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
-
-    <style>
-        @keyframes floatLogo {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(3px); }
-            100% { transform: translateY(0px); }
-        }
-
-        .logo-animado {
-            animation: floatLogo 3s ease-in-out infinite;
-        }
-        /* Fondo difuminado */
-        .hero-overlay {
-            background: rgba(255, 255, 255, 0.5);
-            backdrop-filter: blur(10px);
-        }
-
-        /* Clases extra para ocultar el menú en móvil */
-        .nav-hidden { display: none; }
-    </style>
-</head>
-<body class="bg-white text-dark font-sans">
-
-    <header class="fixed w-full top-0 left-0 z-50 bg-white shadow-md">
-        <div class="container mx-auto flex items-center justify-between p-4">
-            <a href="index.html" class="flex items-center space-x-2">
-                <img src="img/logo_1.png" alt="ELPALANTE" class="h-12 logo-animado">
-                <div>
-                    <span class="text-lg font-bold uppercase tracking-widest">ELPALANTE</span>
-                    <p class="text-xs text-grayText uppercase tracking-wide">Gastrobar</p>
-                </div>
-            </a>
-
-            <!-- Botón menú móvil -->
-            <button id="menu-toggle" class="block md:hidden focus:outline-none">
-                <img src="icons/menu.svg" alt="Menú" class="h-8">
-            </button>
-
-            <!-- Menú principal -->
-            <nav id="nav-menu" class="nav-hidden absolute top-16 left-0 w-full bg-white shadow-md md:relative md:top-0 md:flex md:space-x-6 md:w-auto">
-                <ul class="flex flex-col md:flex-row text-lg font-medium">
-                    <li><a href="index.html" class="block py-2 px-4 hover:text-primary transition">Sobre Nosotros</a></li>
-                    <li><a href="carta.html" class="block py-2 px-4 hover:text-primary transition">Carta</a></li>
-                    <li><a href="bodega.html" class="block py-2 px-4 hover:text-primary transition">Bodega</a></li>
-                    <li><a href="infusiones.html" class="block py-2 px-4 hover:text-primary transition">Infusiones</a></li>
-                    <li><a href="galeria.html" class="block py-2 px-4 hover:text-primary transition">Galería</a></li>
-                    <li><a href="equipo.html" class="block py-2 px-4 hover:text-primary transition">Equipo</a></li>
-                    <li><a href="contacto.html" class="block py-2 px-4 hover:text-primary transition">Contacto</a></li>
-                </ul>
-            </nav>
-        </div>
-    </header>
-
-<!-- 🏠 Hero Section con fondo difuminado -->
-<section class="h-screen flex flex-col items-center justify-center text-center relative bg-cover bg-center" style="background-image: url('img/hero/local-gastrobar.jpg');">
-    <div class="absolute inset-0 hero-overlay"></div>
-    <div class="relative z-10">
-        <img src="img/logo_1.png" alt="ELPALANTE" class="h-24 mb-4">    
-        <h1 class="text-5xl font-bold uppercase tracking-wide text-dark" data-aos="fade-up">Bienvenidos a <span class="text-primary">ELPALANTE</span></h1>
-        <p class="text-lg mt-2 text-grayText opacity-90" data-aos="fade-up">Gastronomía auténtica con un toque moderno</p>
-        <a href="carta.html" class="mt-5 inline-block bg-primary text-dark py-3 px-6 rounded-lg font-semibold hover:bg-yellow-400 transition">🍽️ Ver Nuestra Carta</a>
-    </div>
-</section>
-
-<!-- 🌟 Sobre Nosotros -->
-<section id="sobre" class="py-16 px-4 container mx-auto text-center">
-    <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Nuestra Pasión por la Gastronomía</h2>
-    <p class="text-lg text-grayText max-w-3xl mx-auto leading-relaxed" data-aos="fade-up" data-aos-delay="100">
-        En <span class="text-primary font-bold">ELPALANTE</span>, creemos que la gastronomía es una experiencia que despierta emociones.  
-        Fusionamos <span class="font-bold">ingredientes frescos</span>, técnicas innovadoras y un ambiente acogedor para ofrecer **platos únicos**.  
-    </p>
-
-    <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-        <!-- 🍽️ Cocina de Autor -->
-        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up">
-            <h3 class="text-2xl font-bold text-primary">🍽️ Cocina de Autor</h3>
-            <p class="text-grayText mt-2">Desde pintxos clásicos hasta innovaciones culinarias, cada plato está diseñado para sorprender.</p>
-        </div>
-
-        <!-- 🍷 Bodega Exclusiva -->
-        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up" data-aos-delay="100">
-            <h3 class="text-2xl font-bold text-primary">🍷 Bodega Exclusiva</h3>
-            <p class="text-grayText mt-2">Nuestra selección de vinos es el complemento perfecto para cada comida, con etiquetas seleccionadas de las mejores denominaciones.</p>
-        </div>
-
-        <!-- 🍵 Infusiones Naturales -->
-        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up" data-aos-delay="200">
-            <h3 class="text-2xl font-bold text-primary">🍵 Infusiones Naturales</h3>
-            <p class="text-grayText mt-2">Tés y infusiones de alta calidad, perfectos para cerrar una comida con una nota aromática y relajante.</p>
-        </div>
-    </div>
-
-    <p class="text-lg text-grayText max-w-3xl mx-auto leading-relaxed mt-8" data-aos="fade-up" data-aos-delay="300">
-        Además, nuestra filosofía de servicio se basa en un **trato cercano y atento**. Queremos que cada visita sea una experiencia **única e inolvidable**.  
-    </p>
-</section>
-
-    <!-- 🍽️ Menú Destacado -->
-<section id="menu" class="py-16 bg-gray-100 px-4">
-    <div class="container mx-auto text-center">
-        <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Menú Destacado</h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
-                <img src="img/index/paella.jpg" alt="Paella de mariscos" class="rounded-t-lg w-full max-h-72 object-cover">
-                <h3 class="text-xl font-semibold text-dark mt-3">Paella de Mariscos</h3>
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
-                <img src="img/index/calamares.jpg" alt="Calamares en tempura" class="rounded-t-lg w-full max-h-72 object-cover">
-                <h3 class="text-xl font-semibold text-dark mt-3">Calamares en Tempura</h3>
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
-                <img src="img/index/bacalao.jpg" alt="Bacalao" class="rounded-t-lg w-full max-h-72 object-cover">
-                <h3 class="text-xl font-semibold text-dark mt-3">Bacalao Tradicional</h3>
-            </div>
-        </div>
-    </div>
-</section>
-
-
-     
-
-   <!-- 📍 Contacto -->
-<section id="contacto" class="py-16 px-4 container mx-auto text-center">
-    <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Ubicación & Contacto</h2>
-    <p class="text-lg text-grayText max-w-xl mx-auto" data-aos="fade-up">
-        📍 Pje. Aitzbitarte, 4, 20100 Errenteria, Gipuzkoa.  <br>
-        📞 +34 625 735 403      <br>
-        📧 barflores530@gmail.com  
-    </p>
-
-    <!-- Google Maps -->
-    <div class="w-full h-80 rounded-lg overflow-hidden shadow-lg mt-6" data-aos="fade-up">
-        <iframe class="w-full h-full" 
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2903.180858322364!2d-1.8934679233293008!3d43.31014647109537!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd51a8a1e63b2955%3A0xf1002c796d4b1a96!2sEl%20Palante%20GastroTaberna!5e0!3m2!1ses!2ses!4v1707768999999!5m2!1ses!2ses" 
-            allowfullscreen="" loading="lazy"></iframe>
-    </div>
-</section>
-
-
-
-    <!-- 🦶 Footer -->
-    <footer class="mt-24 py-6 text-center bg-dark text-white">
-        <p>&copy; 2025 ELPALANTE. Todos los derechos reservados.</p>
-    </footer>
-
-    <!-- GSAP & AOS Scripts -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>
-        AOS.init();
-        /*
-
- // Mostrar alerta divertida solo una vez por sesión
-if (!sessionStorage.getItem('alertShown')) {
-  Swal.fire({
-    title: '🌴 ¡Nos vamos de vacaciones! 🌞',
-    html: `
-      <p class="text-gray-800 font-medium text-lg leading-relaxed">
-        <strong>¡Atención, atención!</strong> <br>
-        Del <strong>13 al 20 de agosto</strong> estaremos <span style="color:#1abc9c;">reponiendo energías</span> (¡y bronceándonos un poco!). <br>
-        Pero no te preocupes, <strong>el 21 de agosto</strong> volvemos con las pilas recargadas y más ganas que nunca. <br>
-        ¡Te esperamos a la vuelta! Gracias por tu comprensión 😄✨
-      </p>
-    `,
-    icon: 'info',
-    confirmButtonText: '¡A disfrutar!',
-    confirmButtonColor: '#FFD700',
-    backdrop: 'rgba(0,0,0,0.5)'
-  });
-
-  sessionStorage.setItem('alertShown', 'true');
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&amp;display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/comun.js" defer></script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Restaurant",
+  "@id": "https://www.elpalante.example/#restaurante",
+  "name": "El Palante",
+  "description": "Gastrobar en Errenteria con pintxos, raciones, hamburguesas y vinos.",
+  "url": "https://www.elpalante.example/",
+  "image": [
+    "https://www.elpalante.example/img/galeria/11.jpg",
+    "https://www.elpalante.example/img/galeria/8.jpg",
+    "https://www.elpalante.example/img/galeria/15.jpg"
+  ],
+  "logo": "https://www.elpalante.example/img/logo.png",
+  "telephone": "+34625735403",
+  "email": "barflores530@gmail.com",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Pje. Aitzbitarte, 4",
+    "postalCode": "20100",
+    "addressLocality": "Errenteria",
+    "addressRegion": "Gipuzkoa",
+    "addressCountry": "ES"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": 43.3101,
+    "longitude": -1.8935
+  },
+  "servesCuisine": [
+    "Pintxos",
+    "Raciones",
+    "Hamburguesas"
+  ],
+  "hasMenu": "https://www.elpalante.example/carta.html",
+  "acceptsReservations": true,
+  "award": "Premio José Corcuera 2023"
 }
-*/
-  
+  </script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
 
-        // Menú Responsive
-        document.getElementById("menu-toggle").addEventListener("click", function() {
-            var navMenu = document.getElementById("nav-menu");
-            navMenu.classList.toggle("nav-hidden");
-        });
-        function toggleMenu(id) {
-        let content = document.getElementById(id);
-        content.classList.toggle("hidden");
-    }
-    </script>
+  <header class="cabecera">
+    <div class="contenedor">
+      <a class="marca" href="index.html"><img src="img/logo.png" alt="" width="336" height="214" decoding="async">El Palante</a>
+      <button class="menu-boton" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion">
+        <svg class="abrir" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="cerrar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="navegacion" id="navegacion" aria-label="Principal">
+        <ul role="list">
+          <li class="solo-movil"><a href="index.html" aria-current="page"><span>Portada</span></a></li>
+          <li><a href="carta.html"><span>Carta</span></a></li>
+          <li><a href="galeria.html"><span>Galería</span></a></li>
+          <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        gsap.from("#hero-logo", {
-            y: -100,    // Empieza 100px arriba
-            opacity: 0, // Empieza invisible
-            duration: 1.5,
-            ease: "bounce.out" // Rebota suavemente al caer
-        });
+  <main id="contenido" tabindex="-1">
+    <section class="portada contenedor">
+      <div class="portada-texto">
+        <p class="antetitulo">Gastrobar en Errenteria</p>
+        <h1>Pintxos, raciones y buena barra.</h1>
+        <p class="entradilla">Cocina auténtica con un toque moderno, hecha al momento.</p>
+        <div class="acciones">
+          <a class="boton boton-principal" href="reservar.html">Reservar mesa</a>
+          <a class="boton" href="carta.html">Ver la carta</a>
+        </div>
+      </div>
+      <img class="foto" src="img/galeria/11.jpg" alt="Barra con fuentes de pintxos y botellas de vino" width="1600" height="1204" fetchpriority="high" decoding="async">
+    </section>
 
-        // Animación de "baile" tras caer
-        gsap.to("#hero-logo", {
-            y: "+=5", // Movimiento suave hacia abajo
-            repeat: -1, 
-            yoyo: true, 
-            duration: 2,
-            ease: "easeInOut"
-        });
-    });
+    <section class="destacados contenedor" aria-labelledby="titulo-destacados">
+      <h2 class="oculto" id="titulo-destacados">Lo que nos define</h2>
+      <ul role="list">
+        <li><h3>Premio José Corcuera 2023</h3><p>Reconocimiento al bacalao más tradicional.</p></li>
+        <li><h3>Bodega</h3><p>Vinos por copa y por botella para acompañar la carta.</p></li>
+        <li><h3>Cocina de barra</h3><p>Pintxos y raciones para picar algo o quedarse a comer.</p></li>
+      </ul>
+    </section>
 
-  
+    <section class="bloque contenedor" aria-labelledby="titulo-cocina">
+      <div class="bloque-titulo">
+        <h2 id="titulo-cocina">De nuestra cocina</h2>
+        <a class="enlace" href="galeria.html">Ver galería</a>
+      </div>
+      <ul class="cocina" role="list">
+        <li><img class="foto" src="img/galeria/8.jpg" alt="Plato de carne en salsa con patatas paja" width="2000" height="1500" loading="lazy" decoding="async"></li>
+        <li><img class="foto" src="img/galeria/15.jpg" alt="Cazuela de patatas con salsa brava y alioli" width="2040" height="1536" loading="lazy" decoding="async"></li>
+        <li><img class="foto" src="img/galeria/27.jpg" alt="Ensaladas de lechuga, tomate y verduras en platos blancos" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      </ul>
+    </section>
 
-</script>
+    <section class="bloque contenedor" aria-labelledby="titulo-carta">
+      <div class="bloque-titulo">
+        <h2 id="titulo-carta">La carta</h2>
+        <a class="enlace" href="carta.html">Ver la carta</a>
+      </div>
+      <p class="parrafo">De la txistorra y el bacalao frito de la barra a las raciones para compartir, con vinos y postres.</p>
+      <ul class="categorias" role="list">
+        <li><a href="carta.html#pintxos">Pintxos</a></li>
+        <li><a href="carta.html#ensaladas">Ensaladas</a></li>
+        <li><a href="carta.html#vinos">Vinos</a></li>
+        <li><a href="carta.html#hamburguesas">Hamburguesas</a></li>
+        <li><a href="carta.html#primeros-y-segundos">Primeros y segundos</a></li>
+        <li><a href="carta.html#postres">Postres</a></li>
+      </ul>
+    </section>
 
+    <div class="dos-columnas contenedor">
+      <section class="bloque" aria-labelledby="titulo-equipo">
+        <h2 id="titulo-equipo">El equipo</h2>
+        <p class="parrafo">Somos un equipo joven, con experiencia en cocina y muchas ganas. Cuidamos cada detalle, desde el producto hasta el trato en la barra.</p>
+        <p class="parrafo">En 2023 recibimos el Premio José Corcuera por nuestro bacalao, de elaboración tradicional.</p>
+      </section>
+      <section class="bloque" aria-labelledby="titulo-donde">
+        <h2 id="titulo-donde">Dónde estamos</h2>
+        <address class="contacto">
+          <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Pje. Aitzbitarte, 4, 20100 Errenteria, Gipuzkoa</span>
+          <a href="tel:+34625735403"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>+34 625 735 403</a>
+          <a href="mailto:barflores530@gmail.com"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>barflores530@gmail.com</a>
+        </address>
+        <p><a class="enlace" href="https://www.google.com/maps/dir/?api=1&amp;destination=Pje.%20Aitzbitarte%2C%204%2C%2020100%20Errenteria%2C%20Gipuzkoa" rel="noopener">Cómo llegar</a></p>
+      </section>
+    </div>
+  </main>
 
+  <footer class="pie">
+    <div class="contenedor">
+      <address>
+        <div><strong>El Palante</strong> · Pje. Aitzbitarte, 4, 20100 Errenteria</div>
+        <a href="tel:+34625735403">+34 625 735 403</a>
+        <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>
+      </address>
+      <nav class="pie-enlaces" aria-label="Pie de página">
+        <a href="index.html">Portada</a>
+        <a href="carta.html">Carta</a>
+        <a href="galeria.html">Galería</a>
+        <a href="reservar.html">Reservar</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>

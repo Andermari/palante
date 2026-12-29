@@ -3,82 +3,1029 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Carta | El Palante, gastrobar en Errenteria</title>
-  <meta name="description" content="Carta del gastrobar El Palante en Errenteria: pintxos, ensaladas, vinos, hamburguesas, primeros y segundos, y postres.">
-  <link rel="icon" href="img/logo.png" type="image/png">
+  <title>Carta de El Palante | Pintxos y raciones en Errenteria</title>
+  <meta name="description" content="Carta con precios del gastrobar El Palante, en Errenteria: pintxos, ensaladas, hamburguesas, primeros y segundos, postres y vinos por copa o por botella.">
+  <link rel="canonical" href="https://www.elpalante.example/carta.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="El Palante">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://www.elpalante.example/carta.html">
+  <meta property="og:title" content="Carta de El Palante | Pintxos y raciones en Errenteria">
+  <meta property="og:description" content="Carta con precios del gastrobar El Palante, en Errenteria: pintxos, ensaladas, hamburguesas, primeros y segundos, postres y vinos por copa o por botella.">
+  <meta property="og:image" content="https://www.elpalante.example/img/carta/raciones.jpg">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1500">
+  <meta property="og:image:alt" content="Cucurucho de rebozados fritos con un cuenco de salsa blanca">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Carta de El Palante | Pintxos y raciones en Errenteria">
+  <meta name="twitter:description" content="Carta con precios del gastrobar El Palante, en Errenteria: pintxos, ensaladas, hamburguesas, primeros y segundos, postres y vinos por copa o por botella.">
+  <meta name="twitter:image" content="https://www.elpalante.example/img/carta/raciones.jpg">
+  <meta name="twitter:image:alt" content="Cucurucho de rebozados fritos con un cuenco de salsa blanca">
+
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon.ico">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&amp;display=swap">
   <link rel="stylesheet" href="css/styles.css">
-  <script src="js/carta.js" defer></script>
+  <script src="js/comun.js" defer></script>
+  <!-- menu-jsonld:inicio -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Menu",
+  "@id": "https://www.elpalante.example/carta.html#menu",
+  "name": "Carta de El Palante",
+  "url": "https://www.elpalante.example/carta.html",
+  "inLanguage": "es",
+  "hasMenuSection": [
+    {
+      "@type": "MenuSection",
+      "name": "Pintxos",
+      "url": "https://www.elpalante.example/carta.html#pintxos",
+      "image": "https://www.elpalante.example/img/galeria/11.jpg",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Txistorra de Arbizu",
+          "offers": {
+            "@type": "Offer",
+            "price": "1.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Croqueta",
+          "description": "De jamón o de bacalao.",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Pimiento relleno de bacalao",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.30",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Mejillón tigre",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.30",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Bolón picante",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.40",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Gambas gabardina",
+          "description": "3 unidades.",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.20",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Bocatín de la barra",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.80",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Langostinos panko",
+          "description": "Con alioli. 3 unidades.",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.60",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Bacalao frito campeón",
+          "offers": {
+            "@type": "Offer",
+            "price": "3.70",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Morcilla de Burgos",
+          "description": "Con papa y salsa Mery.",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.40",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Tortilla de bacalao",
+          "description": "Individual.",
+          "offers": {
+            "@type": "Offer",
+            "price": "4.80",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Croissant pro",
+          "description": "Con jamón ibérico y quesos, a la plancha.",
+          "offers": {
+            "@type": "Offer",
+            "price": "4.00",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "MenuSection",
+      "name": "Ensaladas",
+      "url": "https://www.elpalante.example/carta.html#ensaladas",
+      "image": "https://www.elpalante.example/img/galeria/27.jpg",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Pikillos",
+          "description": "Patata, atún, anchoas y aceitunas.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Queso de cabra",
+          "description": "Frutos secos y magret de pato.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.80",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Tomates",
+          "description": "Atún, anchoas y aceitunas.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.80",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Mixta completa",
+          "offers": {
+            "@type": "Offer",
+            "price": "10.50",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "MenuSection",
+      "name": "Vinos",
+      "url": "https://www.elpalante.example/carta.html#vinos",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Crianza Rioja",
+          "description": "Tinto.",
+          "offers": {
+            "@type": "Offer",
+            "name": "copa",
+            "price": "3.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Ribera del Duero",
+          "description": "Tinto.",
+          "offers": {
+            "@type": "Offer",
+            "name": "copa",
+            "price": "4.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Azabache Reserva",
+          "description": "Tinto.",
+          "offers": {
+            "@type": "Offer",
+            "name": "botella",
+            "price": "19.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Rueda Verdejo",
+          "description": "Blanco.",
+          "offers": {
+            "@type": "Offer",
+            "name": "copa",
+            "price": "3.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Albariño Rías Baixas",
+          "description": "Blanco.",
+          "offers": {
+            "@type": "Offer",
+            "name": "botella",
+            "price": "18.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Cresta Rosa",
+          "description": "Rosado.",
+          "offers": {
+            "@type": "Offer",
+            "name": "copa",
+            "price": "3.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Lambrusco Rosado",
+          "description": "Rosado.",
+          "offers": {
+            "@type": "Offer",
+            "name": "botella",
+            "price": "12.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Cava Brut Nature",
+          "description": "Espumoso.",
+          "offers": {
+            "@type": "Offer",
+            "name": "botella",
+            "price": "18.00",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "MenuSection",
+      "name": "Hamburguesas",
+      "url": "https://www.elpalante.example/carta.html#hamburguesas",
+      "image": "https://www.elpalante.example/img/carta/burgers.jpg",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Bocata PRO",
+          "offers": {
+            "@type": "Offer",
+            "price": "7.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Burger APM",
+          "description": "Vaca, cabra, jamón ibérico y más.",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Burger P’allá",
+          "description": "Vaca, cerdo y quesos.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Burger Elpalante",
+          "description": "Txuleta, bacon y queso.",
+          "offers": {
+            "@type": "Offer",
+            "price": "12.00",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "MenuSection",
+      "name": "Primeros y segundos",
+      "url": "https://www.elpalante.example/carta.html#primeros-y-segundos",
+      "image": "https://www.elpalante.example/img/carta/especiales.jpg",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Patatas bravas o alioli",
+          "offers": {
+            "@type": "Offer",
+            "price": "5.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Jamón ibérico",
+          "description": "Medio plato.",
+          "offers": {
+            "@type": "Offer",
+            "price": "7.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Calamares artesanos",
+          "offers": {
+            "@type": "Offer",
+            "price": "7.70",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Alitas de pollo",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.20",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Mejillones",
+          "description": "Al vapor o bravos.",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Huevos, jamón y fritas",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Nuggets con patatas",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Medio codillo y fritas",
+          "offers": {
+            "@type": "Offer",
+            "price": "8.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Espárragos navarros",
+          "description": "Con mahonesa.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Pimientos de bacalao",
+          "description": "5 unidades.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Callos",
+          "description": "Con tomate casero.",
+          "offers": {
+            "@type": "Offer",
+            "price": "9.50",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Secreto macerado",
+          "description": "Con 18/70 y fritas.",
+          "offers": {
+            "@type": "Offer",
+            "price": "10.90",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Taco de bacalao",
+          "description": "Con marisco.",
+          "offers": {
+            "@type": "Offer",
+            "price": "12.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Txuleta pro",
+          "description": "500 g, con patatas.",
+          "offers": {
+            "@type": "Offer",
+            "price": "25.00",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "MenuSection",
+      "name": "Postres",
+      "url": "https://www.elpalante.example/carta.html#postres",
+      "image": "https://www.elpalante.example/img/carta/postres.jpg",
+      "hasMenuItem": [
+        {
+          "@type": "MenuItem",
+          "name": "Helados",
+          "description": "2 bolas.",
+          "offers": {
+            "@type": "Offer",
+            "price": "4.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Chantilly de chocolate",
+          "offers": {
+            "@type": "Offer",
+            "price": "3.80",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Tarta de manzana",
+          "description": "Con toffee.",
+          "offers": {
+            "@type": "Offer",
+            "price": "5.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Tarta de queso al horno",
+          "offers": {
+            "@type": "Offer",
+            "price": "4.60",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Queso del pastor",
+          "offers": {
+            "@type": "Offer",
+            "price": "3.70",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Tarta de whisky",
+          "offers": {
+            "@type": "Offer",
+            "price": "5.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Croissant",
+          "offers": {
+            "@type": "Offer",
+            "price": "2.00",
+            "priceCurrency": "EUR"
+          }
+        },
+        {
+          "@type": "MenuItem",
+          "name": "Croissant con Nutella",
+          "offers": {
+            "@type": "Offer",
+            "price": "3.90",
+            "priceCurrency": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+  <!-- menu-jsonld:fin -->
 </head>
 <body>
   <a class="saltar" href="#contenido">Saltar al contenido</a>
 
   <header class="cabecera">
-    <div class="contenedor cabecera__fila">
-      <a class="marca" href="index.html">
-        <img src="img/logo.png" alt="" width="44" height="28">
-        <span>El Palante</span>
-      </a>
-
-      <!-- Enlaces de escritorio (desde 900 px) -->
-      <nav class="enlaces" aria-label="Principal">
-        <a href="carta.html" aria-current="page">Carta</a>
-        <a href="galeria.html">Galería</a>
+    <div class="contenedor">
+      <a class="marca" href="index.html"><img src="img/logo.png" alt="" width="336" height="214" decoding="async">El Palante</a>
+      <button class="menu-boton" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion">
+        <svg class="abrir" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="cerrar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="navegacion" id="navegacion" aria-label="Principal">
+        <ul role="list">
+          <li class="solo-movil"><a href="index.html"><span>Portada</span></a></li>
+          <li><a href="carta.html" aria-current="page"><span>Carta</span></a></li>
+          <li><a href="galeria.html"><span>Galería</span></a></li>
+          <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
+        </ul>
       </nav>
-
-      <!-- Por ahora sin función: solo muestra el idioma actual -->
-      <button class="idioma" type="button" aria-label="Idioma: ES, castellano">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>
-        ES
-      </button>
-
-      <a class="boton boton--principal cabecera__reservar" href="reservar.html">Reservar mesa</a>
-
-      <button class="boton-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="menu-movil">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
-      </button>
     </div>
-
-    <!-- Enlaces de móvil: los abre y cierra el botón de menú -->
-    <nav class="menu-movil" id="menu-movil" aria-label="Menú" hidden>
-      <a href="index.html">Portada</a>
-      <a href="carta.html" aria-current="page">Carta</a>
-      <a href="galeria.html">Galería</a>
-      <a href="reservar.html">Reservar</a>
-    </nav>
   </header>
 
   <main id="contenido" tabindex="-1">
-    <div class="contenedor encabezado">
-      <div class="encabezado__titulo">
+    <div class="carta-cabecera contenedor">
+      <div>
         <p class="antetitulo" id="mesa" hidden></p>
-        <h1 class="titulo-pagina">Carta</h1>
+        <h1>Carta</h1>
+        <p class="entradilla">Pintxos de barra, raciones para compartir y platos de cocina, hechos al momento en nuestro gastrobar de Errenteria.</p>
       </div>
-      <div class="buscador" role="search">
-        <label class="solo-lectores" for="buscar">Buscar plato</label>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
-        <input class="campo campo--pildora" id="buscar" type="search" placeholder="Buscar plato" autocomplete="off">
-      </div>
+      <img class="foto" src="img/carta/raciones.jpg" alt="Cucurucho de rebozados fritos con un cuenco de salsa blanca" width="2000" height="1500" fetchpriority="high" decoding="async">
+      <nav class="indice" aria-label="Categorías de la carta">
+        <!-- indice:inicio -->
+        <a href="#pintxos">Pintxos</a>
+        <a href="#ensaladas">Ensaladas</a>
+        <a href="#vinos">Vinos</a>
+        <a href="#hamburguesas">Hamburguesas</a>
+        <a href="#primeros-y-segundos">Primeros y segundos</a>
+        <a href="#postres">Postres</a>
+        <!-- indice:fin -->
+      </nav>
     </div>
 
-    <div class="contenedor carta">
-      <!-- js/carta.js rellena la navegación y las secciones con data/carta.json -->
-      <nav class="categorias" id="carta-categorias" aria-label="Categorías" hidden></nav>
-      <div class="carta__cuerpo">
-        <div class="estado" id="carta-estado" role="status"></div>
-        <noscript><p class="estado">Para ver la carta hace falta tener JavaScript activado.</p></noscript>
-        <div class="carta__secciones" id="carta-secciones"></div>
-        <p class="nota">Consulta los alérgenos con el personal.</p>
-      </div>
+    <div class="categorias-carta contenedor">
+      <!-- Este bloque lo escribe tools/generar-carta.mjs a partir de data/carta.json. No editar a mano. -->
+      <!-- carta:inicio -->
+      <section class="categoria foto-izquierda" id="pintxos" aria-labelledby="titulo-pintxos">
+        <img class="foto" src="img/galeria/11.jpg" alt="Barra con fuentes de pintxos y botellas de vino" width="1600" height="1204" loading="lazy" decoding="async">
+        <div>
+        <h2 id="titulo-pintxos">Pintxos</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Txistorra de Arbizu</h3>
+            </div>
+            <span class="precio">1,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Croqueta</h3>
+              <p>De jamón o de bacalao.</p>
+            </div>
+            <span class="precio">2,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Pimiento relleno de bacalao</h3>
+            </div>
+            <span class="precio">2,30 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Mejillón tigre</h3>
+            </div>
+            <span class="precio">2,30 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Bolón picante</h3>
+            </div>
+            <span class="precio">2,40 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Gambas gabardina</h3>
+              <p>3 unidades.</p>
+            </div>
+            <span class="precio">2,20 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Bocatín de la barra</h3>
+            </div>
+            <span class="precio">2,80 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Langostinos panko</h3>
+              <p>Con alioli. 3 unidades.</p>
+            </div>
+            <span class="precio">2,60 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Bacalao frito campeón</h3>
+            </div>
+            <span class="precio">3,70 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Morcilla de Burgos</h3>
+              <p>Con papa y salsa Mery.</p>
+            </div>
+            <span class="precio">2,40 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Tortilla de bacalao</h3>
+              <p>Individual.</p>
+            </div>
+            <span class="precio">4,80 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Croissant pro</h3>
+              <p>Con jamón ibérico y quesos, a la plancha.</p>
+            </div>
+            <span class="precio">4,00 €</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+
+      <section class="categoria foto-derecha" id="ensaladas" aria-labelledby="titulo-ensaladas">
+        <img class="foto" src="img/galeria/27.jpg" alt="Ensaladas de lechuga, tomate y verduras en platos blancos sobre la barra" width="2000" height="1500" loading="lazy" decoding="async">
+        <div>
+        <h2 id="titulo-ensaladas">Ensaladas</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Pikillos</h3>
+              <p>Patata, atún, anchoas y aceitunas.</p>
+            </div>
+            <span class="precio">9,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Queso de cabra</h3>
+              <p>Frutos secos y magret de pato.</p>
+            </div>
+            <span class="precio">9,80 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Tomates</h3>
+              <p>Atún, anchoas y aceitunas.</p>
+            </div>
+            <span class="precio">9,80 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Mixta completa</h3>
+            </div>
+            <span class="precio">10,50 €</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+
+      <section class="categoria sin-foto" id="vinos" aria-labelledby="titulo-vinos">
+        <div>
+        <h2 id="titulo-vinos">Vinos</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Crianza Rioja</h3>
+              <p>Tinto.</p>
+            </div>
+            <span class="precio">3,50 € / copa</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Ribera del Duero</h3>
+              <p>Tinto.</p>
+            </div>
+            <span class="precio">4,00 € / copa</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Azabache Reserva</h3>
+              <p>Tinto.</p>
+            </div>
+            <span class="precio">19,50 € / botella</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Rueda Verdejo</h3>
+              <p>Blanco.</p>
+            </div>
+            <span class="precio">3,50 € / copa</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Albariño Rías Baixas</h3>
+              <p>Blanco.</p>
+            </div>
+            <span class="precio">18,00 € / botella</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Cresta Rosa</h3>
+              <p>Rosado.</p>
+            </div>
+            <span class="precio">3,50 € / copa</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Lambrusco Rosado</h3>
+              <p>Rosado.</p>
+            </div>
+            <span class="precio">12,50 € / botella</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Cava Brut Nature</h3>
+              <p>Espumoso.</p>
+            </div>
+            <span class="precio">18,00 € / botella</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+
+      <section class="categoria foto-derecha" id="hamburguesas" aria-labelledby="titulo-hamburguesas">
+        <img class="foto" src="img/carta/burgers.jpg" alt="Rollitos rellenos de carne en platos blancos sobre la barra" width="2000" height="1500" loading="lazy" decoding="async">
+        <div>
+        <h2 id="titulo-hamburguesas">Hamburguesas</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Bocata PRO</h3>
+            </div>
+            <span class="precio">7,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Burger APM</h3>
+              <p>Vaca, cabra, jamón ibérico y más.</p>
+            </div>
+            <span class="precio">8,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Burger P’allá</h3>
+              <p>Vaca, cerdo y quesos.</p>
+            </div>
+            <span class="precio">9,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Burger Elpalante</h3>
+              <p>Txuleta, bacon y queso.</p>
+            </div>
+            <span class="precio">12,00 €</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+
+      <section class="categoria foto-izquierda" id="primeros-y-segundos" aria-labelledby="titulo-primeros-y-segundos">
+        <img class="foto" src="img/carta/especiales.jpg" alt="Fuente de pescado a la plancha con un langostino y patatas" width="2000" height="1500" loading="lazy" decoding="async">
+        <div>
+        <h2 id="titulo-primeros-y-segundos">Primeros y segundos</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Patatas bravas o alioli</h3>
+            </div>
+            <span class="precio">5,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Jamón ibérico</h3>
+              <p>Medio plato.</p>
+            </div>
+            <span class="precio">7,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Calamares artesanos</h3>
+            </div>
+            <span class="precio">7,70 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Alitas de pollo</h3>
+            </div>
+            <span class="precio">8,20 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Mejillones</h3>
+              <p>Al vapor o bravos.</p>
+            </div>
+            <span class="precio">8,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Huevos, jamón y fritas</h3>
+            </div>
+            <span class="precio">8,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Nuggets con patatas</h3>
+            </div>
+            <span class="precio">8,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Medio codillo y fritas</h3>
+            </div>
+            <span class="precio">8,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Espárragos navarros</h3>
+              <p>Con mahonesa.</p>
+            </div>
+            <span class="precio">9,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Pimientos de bacalao</h3>
+              <p>5 unidades.</p>
+            </div>
+            <span class="precio">9,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Callos</h3>
+              <p>Con tomate casero.</p>
+            </div>
+            <span class="precio">9,50 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Secreto macerado</h3>
+              <p>Con 18/70 y fritas.</p>
+            </div>
+            <span class="precio">10,90 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Taco de bacalao</h3>
+              <p>Con marisco.</p>
+            </div>
+            <span class="precio">12,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Txuleta pro</h3>
+              <p>500 g, con patatas.</p>
+            </div>
+            <span class="precio">25,00 €</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+
+      <section class="categoria foto-derecha" id="postres" aria-labelledby="titulo-postres">
+        <img class="foto" src="img/carta/postres.jpg" alt="Tarta con cobertura blanca y frutos secos picados" width="1600" height="1200" loading="lazy" decoding="async">
+        <div>
+        <h2 id="titulo-postres">Postres</h2>
+        <ul class="platos" role="list">
+          <li class="plato">
+            <div>
+              <h3>Helados</h3>
+              <p>2 bolas.</p>
+            </div>
+            <span class="precio">4,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Chantilly de chocolate</h3>
+            </div>
+            <span class="precio">3,80 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Tarta de manzana</h3>
+              <p>Con toffee.</p>
+            </div>
+            <span class="precio">5,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Tarta de queso al horno</h3>
+            </div>
+            <span class="precio">4,60 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Queso del pastor</h3>
+            </div>
+            <span class="precio">3,70 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Tarta de whisky</h3>
+            </div>
+            <span class="precio">5,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Croissant</h3>
+            </div>
+            <span class="precio">2,00 €</span>
+          </li>
+          <li class="plato">
+            <div>
+              <h3>Croissant con Nutella</h3>
+            </div>
+            <span class="precio">3,90 €</span>
+          </li>
+        </ul>
+        </div>
+      </section>
+      <!-- carta:fin -->
     </div>
+    <p class="alergenos contenedor">Consulta los alérgenos con el personal.</p>
   </main>
 
   <footer class="pie">
-    <div class="contenedor pie__fila">
-      <span>El Palante · Pje. Aitzbitarte, 4 · Errenteria</span>
-      <span>Aviso de privacidad</span>
+    <div class="contenedor">
+      <address>
+        <div><strong>El Palante</strong> · Pje. Aitzbitarte, 4, 20100 Errenteria</div>
+        <a href="tel:+34625735403">+34 625 735 403</a>
+        <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>
+      </address>
+      <nav class="pie-enlaces" aria-label="Pie de página">
+        <a href="index.html">Portada</a>
+        <a href="carta.html">Carta</a>
+        <a href="galeria.html">Galería</a>
+        <a href="reservar.html">Reservar</a>
+      </nav>
     </div>
   </footer>
 </body>

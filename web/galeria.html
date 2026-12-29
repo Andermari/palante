@@ -1,368 +1,111 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ELPALANTE - GastroBar</title>
-    <link rel="icon" href="icons/favicon.ico" type="image/x-icon">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Galería de fotos | El Palante, gastrobar en Errenteria</title>
+  <meta name="description" content="Fotos de la cocina y la barra de El Palante, gastrobar en Errenteria: pintxos, raciones, ensaladas, tablas de quesos, pescados, guisos, postres y bebidas.">
+  <link rel="canonical" href="https://www.elpalante.example/galeria.html">
 
-    <!-- TailwindCSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: "#FFD700",
-                        dark: "#000000",
-                        grayText: "#4D4D4D",
-                    },
-                    fontFamily: {
-                        sans: ["Montserrat", "sans-serif"]
-                    }
-                }
-            }
-        };
-        
-    </script>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="El Palante">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:url" content="https://www.elpalante.example/galeria.html">
+  <meta property="og:title" content="Galería de fotos | El Palante, gastrobar en Errenteria">
+  <meta property="og:description" content="Fotos de la cocina y la barra de El Palante, gastrobar en Errenteria: pintxos, raciones, ensaladas, tablas de quesos, pescados, guisos, postres y bebidas.">
+  <meta property="og:image" content="https://www.elpalante.example/img/galeria/8.jpg">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1500">
+  <meta property="og:image:alt" content="Plato de carne en salsa con patatas paja">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Galería de fotos | El Palante, gastrobar en Errenteria">
+  <meta name="twitter:description" content="Fotos de la cocina y la barra de El Palante, gastrobar en Errenteria: pintxos, raciones, ensaladas, tablas de quesos, pescados, guisos, postres y bebidas.">
+  <meta name="twitter:image" content="https://www.elpalante.example/img/galeria/8.jpg">
+  <meta name="twitter:image:alt" content="Plato de carne en salsa con patatas paja">
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.css"/>
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icons/favicon.ico">
 
-    <style>
-          @keyframes floatLogo {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(3px); }
-            100% { transform: translateY(0px); }
-        }
-
-        .logo-animado {
-            animation: floatLogo 3s ease-in-out infinite;
-        }
-        .swiper-container {
-            width: 100%;
-            height: 100%;
-        }
-
-        .swiper-slide {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .swiper-button-next,
-        .swiper-button-prev {
-            color: #FFD700;
-        }
-
-        /* Modal Estilos */
-        .modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.9);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-        }
-
-        .modal img {
-            max-width: 90%;
-            max-height: 90%;
-        }
-
-        .modal button {
-            position: absolute;
-            background: rgba(0, 0, 0, 0.5);
-            color: white;
-            font-size: 2rem;
-            border: none;
-            padding: 10px;
-            cursor: pointer;
-        }
-
-        .modal #close-modal { top: 10px; right: 10px; }
-        .modal #prev-image { left: 20px; }
-        .modal #next-image { right: 20px; }
-
-        /* Menú en móvil */
-        .nav-hidden { display: none; }
-
-        /* Efectos de Hover */
-        .grid img, .swiper-slide img {
-            transition: transform 0.3s ease, filter 0.3s ease;
-        }
-
-        .grid img:hover, .swiper-slide img:hover {
-            transform: scale(1.05);
-            filter: brightness(0.7);
-        }
-
-        .grid div {
-            position: relative;
-            overflow: hidden;
-        }
-
-        .grid div::after {
-            content: "";
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(255, 215, 0, 0.3);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-
-        .grid div:hover::after {
-            opacity: 1;
-        }
-    </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&amp;display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/comun.js" defer></script>
 </head>
-<body class="bg-white text-dark font-sans">
+<body>
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
 
-    <header class="fixed w-full top-0 left-0 z-50 bg-white shadow-md">
-        <div class="container mx-auto flex items-center justify-between p-4">
-            <a href="index.html" class="flex items-center space-x-2">
-                <img src="img/logo_1.png" alt="ELPALANTE" class="h-12 logo-animado">
-                <div>
-                    <span class="text-lg font-bold uppercase tracking-widest">ELPALANTE</span>
-                    <p class="text-xs text-grayText uppercase tracking-wide">Gastrobar</p>
-                </div>
-            </a>
-
-            <!-- Botón menú móvil -->
-            <button id="menu-toggle" class="block md:hidden focus:outline-none">
-                <img src="icons/menu.svg" alt="Menú" class="h-8">
-            </button>
-
-            <!-- Menú principal -->
-            <nav id="nav-menu" class="nav-hidden absolute top-16 left-0 w-full bg-white shadow-md md:relative md:top-0 md:flex md:space-x-6 md:w-auto">
-                <ul class="flex flex-col md:flex-row text-lg font-medium">
-                    <li><a href="index.html" class="block py-2 px-4 hover:text-primary transition">Sobre Nosotros</a></li>
-                    <li><a href="carta.html" class="block py-2 px-4 hover:text-primary transition">Carta</a></li>
-                    <li><a href="bodega.html" class="block py-2 px-4 hover:text-primary transition">Bodega</a></li>
-                    <li><a href="infusiones.html" class="block py-2 px-4 hover:text-primary transition">Infusiones</a></li>
-                    <li><a href="galeria.html" class="block py-2 px-4 hover:text-primary transition">Galería</a></li>
-                    <li><a href="equipo.html" class="block py-2 px-4 hover:text-primary transition">Equipo</a></li>
-                    <li><a href="contacto.html" class="block py-2 px-4 hover:text-primary transition">Contacto</a></li>
-                </ul>
-            </nav>
-        </div>
-    </header>
-    
-
-    <!-- 🖼️ Galería -->
-    <section id="galeria" class="mt-16 py-16 px-4 container mx-auto text-center">
-        <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Galería</h2>
-
-        <!-- Carrusel -->
-        <div class="swiper-container mb-12">
-            <div class="swiper-wrapper">
-                <div class="swiper-slide">
-                    <img src="img/galeria/1.jpg" alt="Imagen 1" class="w-full h-80 object-cover rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="zoom-in" onclick="openModal('img/galeria/1.jpg')">
-                </div>
-                <div class="swiper-slide">
-                    <img src="img/galeria/2.jpg" alt="Imagen 2" class="w-full h-80 object-cover rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="zoom-in" onclick="openModal('img/galeria/2.jpg')">
-                </div>
-                <div class="swiper-slide">
-                    <img src="img/galeria/3.jpg" alt="Imagen 3" class="w-full h-80 object-cover rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="zoom-in" onclick="openModal('img/galeria/3.jpg')">
-                </div>
-                <div class="swiper-slide">
-                    <img src="img/galeria/4.jpg" alt="Imagen 4" class="w-full h-80 object-cover rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="zoom-in" onclick="openModal('img/galeria/4.jpg')">
-                </div>
-                <div class="swiper-slide">
-                    <img src="img/galeria/5.jpg" alt="Imagen 5" class="w-full h-80 object-cover rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="zoom-in" onclick="openModal('img/galeria/5.jpg')">
-                </div>
-            </div>
-
-            <div class="swiper-button-next"></div>
-            <div class="swiper-button-prev"></div>
-
-             <!-- Vista en Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <!-- Imágenes de la galería con animaciones -->
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="100">
-                <img src="img/galeria/6.jpg" alt="Imagen 6" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/6.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="200">
-                <img src="img/galeria/7.jpg" alt="Imagen 7" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/7.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="300">
-                <img src="img/galeria/8.jpg" alt="Imagen 8" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/8.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="400">
-                <img src="img/galeria/9.jpg" alt="Imagen 9" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/9.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="500">
-                <img src="img/galeria/10.jpg" alt="Imagen 10" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/10.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="600">
-                <img src="img/galeria/11.jpg" alt="Imagen 11" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/11.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="700">
-                <img src="img/galeria/12.jpg" alt="Imagen 12" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/12.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="800">
-                <img src="img/galeria/13.jpg" alt="Imagen 13" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/13.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="900">
-                <img src="img/galeria/14.jpg" alt="Imagen 14" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/14.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1000">
-                <img src="img/galeria/15.jpg" alt="Imagen 15" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/15.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1100">
-                <img src="img/galeria/16.jpg" alt="Imagen 16" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/16.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1200">
-                <img src="img/galeria/17.jpg" alt="Imagen 17" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/17.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1300">
-                <img src="img/galeria/18.jpg" alt="Imagen 18" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/18.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1400">
-                <img src="img/galeria/19.jpg" alt="Imagen 19" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/19.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1500">
-                <img src="img/galeria/20.jpg" alt="Imagen 20" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/20.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1600">
-                <img src="img/galeria/21.jpg" alt="Imagen 21" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/21.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1700">
-                <img src="img/galeria/22.jpg" alt="Imagen 22" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/22.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1800">
-                <img src="img/galeria/23.jpg" alt="Imagen 23" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/23.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="1900">
-                <img src="img/galeria/24.jpg" alt="Imagen 24" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/24.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2000">
-                <img src="img/galeria/25.jpg" alt="Imagen 25" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/25.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2100">
-                <img src="img/galeria/26.jpg" alt="Imagen 26" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/26.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2200">
-                <img src="img/galeria/27.jpg" alt="Imagen 27" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/27.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2300">
-                <img src="img/galeria/28.jpg" alt="Imagen 28" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/28.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2400">
-                <img src="img/galeria/29.jpg" alt="Imagen 29" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/29.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2500">
-                <img src="img/galeria/30.jpg" alt="Imagen 30" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/30.jpg')">
-            </div>
-            <div class="p-4 bg-white rounded-lg shadow-lg transition-transform hover:scale-105" data-aos="fade-up" data-aos-delay="2600">
-                <img src="img/galeria/31.jpg" alt="Imagen 31" class="w-full h-56 object-cover rounded-lg" onclick="openModal('img/galeria/31.jpg')">
-            </div>
-        </div>
-
-    </section>
-
-
-
-    <!-- Modal para ver imagen en grande -->
-    <div id="modal" class="modal">
-        <button id="close-modal">&times;</button>
-        <button id="prev-image">&larr;</button>
-        <img id="modal-image" src="" alt="Imagen ampliada">
-        <button id="next-image">&rarr;</button>
+  <header class="cabecera">
+    <div class="contenedor">
+      <a class="marca" href="index.html"><img src="img/logo.png" alt="" width="336" height="214" decoding="async">El Palante</a>
+      <button class="menu-boton" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion">
+        <svg class="abrir" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="cerrar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="navegacion" id="navegacion" aria-label="Principal">
+        <ul role="list">
+          <li class="solo-movil"><a href="index.html"><span>Portada</span></a></li>
+          <li><a href="carta.html"><span>Carta</span></a></li>
+          <li><a href="galeria.html" aria-current="page"><span>Galería</span></a></li>
+          <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
+        </ul>
+      </nav>
     </div>
+  </header>
 
-<br>
-<br>
-        <!-- 🦶 Footer -->
-        <footer class="mt-24 py-6 text-center bg-dark text-white">
-            <p>&copy; 2025 ELPALANTE. Todos los derechos reservados.</p>
-        </footer>
+  <main id="contenido" tabindex="-1">
+    <div class="titulo-pagina contenedor">
+      <h1>Galería</h1>
+      <p class="entradilla">Pintxos, raciones y platos de nuestro gastrobar de Errenteria.</p>
+    </div>
+    <ul class="galeria contenedor" role="list">
+      <li><img class="foto" src="img/galeria/11.jpg" alt="Barra con fuentes de pintxos y botellas de vino" width="1600" height="1204" fetchpriority="high" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/8.jpg" alt="Plato de carne en salsa con patatas paja" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/15.jpg" alt="Cazuela de patatas con salsa brava y alioli" width="2040" height="1536" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/27.jpg" alt="Ensaladas de lechuga, tomate y verduras en platos blancos" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/1.jpg" alt="Tres platos de ensaladilla sobre una bandeja dorada" width="1600" height="1200" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/4.jpg" alt="Plato de alubias rojas con guindillas verdes y perejil" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/20.jpg" alt="Tabla de quesos con nueces y barritas de pan" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/25.jpg" alt="Cuñas de queso con nueces y barritas de pan" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/10.jpg" alt="Pintxos de pan con patata, huevo cocido, anchoa, bonito y aceituna" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/9.jpg" alt="Rebozado con patatas fritas sobre una tabla de madera" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/3.jpg" alt="Plato de mejillones abiertos con cebolla morada" width="1280" height="960" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/21.jpg" alt="Seis vasos de bebida de naranja con hielo y hierbabuena en la barra" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/2.jpg" alt="Paella con carne y verduras recién hecha" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/7.jpg" alt="Pintxos con aceitunas, guindillas y huevo rallado junto a una tortilla" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/12.jpg" alt="Dos platos de carne guisada con láminas crujientes de verdura y pan" width="1600" height="1200" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/17.jpg" alt="Cruasanes recién puestos en la barra" width="1200" height="1600" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/14.jpg" alt="Tabla con pescado, un rebozado con salsa blanca y mejillones" width="1200" height="1600" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/22.jpg" alt="Pimientos rojos y carne en lonchas con aros de cebolla fritos" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/13.jpg" alt="Ensalada de hojas verdes con zanahoria, tomate y aguacate" width="1599" height="899" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/24.jpg" alt="Rollitos de masa fina rellenos de carne picada" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/19.jpg" alt="Fuente de ensaladilla decorada con langostinos, pimiento y aceitunas" width="1500" height="2000" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/16.jpg" alt="Tarta horneada en papel, con una porción ya cortada" width="1200" height="1600" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/28.jpg" alt="Tomate con anchoas rodeado de rebanadas de pan tostado" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/6.jpg" alt="Guiso en salsa con aros de cebolla fritos por encima" width="2000" height="1500" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/26.jpg" alt="Ensalada servida dentro de una hoja de col lombarda" width="1920" height="1080" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/30.jpg" alt="Caja de madera con ostras y limones" width="1500" height="2000" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/5.jpg" alt="Plato hondo de sopa de fideos gruesos" width="1500" height="2000" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/29.jpg" alt="Bandeja de horno con una masa dorada rellena de carne picada" width="1920" height="1080" loading="lazy" decoding="async"></li>
+      <li><img class="foto" src="img/galeria/23.jpg" alt="Cuatro ensaladas en platos cuadrados sobre la barra" width="2000" height="1500" loading="lazy" decoding="async"></li>
+    </ul>
+  </main>
 
-
-
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/swiper@9/swiper-bundle.min.js"></script>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>
-        AOS.init();
-    
-        document.addEventListener("DOMContentLoaded", function () {
-            let currentIndex = 0;
-            let images = [];
-    
-            function updateImages() {
-                images = [...document.querySelectorAll(".grid img, .swiper-slide img")];
-            }
-    
-            function openModal(imageSrc) {
-                const modal = document.getElementById("modal");
-                const modalImage = document.getElementById("modal-image");
-                
-                modal.style.display = "flex";
-                modalImage.src = imageSrc;
-    
-                // Buscar la imagen correcta en la lista y actualizar el índice
-                currentIndex = images.findIndex(img => img.src.includes(imageSrc.split('/').pop()));
-            }
-    
-            function closeModal() {
-                document.getElementById("modal").style.display = "none";
-            }
-    
-            function navigate(direction) {
-                currentIndex = (currentIndex + direction + images.length) % images.length;
-                document.getElementById("modal-image").src = images[currentIndex].src;
-            }
-    
-            // Asignar eventos de clic a las imágenes con event delegation
-            document.body.addEventListener("click", function (event) {
-                if (event.target.tagName === "IMG" && event.target.closest(".grid, .swiper-slide")) {
-                    openModal(event.target.src);
-                }
-            });
-    
-            document.getElementById("close-modal").addEventListener("click", closeModal);
-            document.getElementById("prev-image").addEventListener("click", () => navigate(-1));
-            document.getElementById("next-image").addEventListener("click", () => navigate(1));
-    
-            // Cerrar el modal si se hace clic fuera de la imagen
-            document.getElementById("modal").addEventListener("click", function (event) {
-                if (event.target === this) closeModal();
-            });
-    
-            // Esperar a que todas las imágenes estén cargadas antes de inicializar Swiper y el modal
-            setTimeout(() => {
-                updateImages();
-    
-                new Swiper('.swiper-container', {
-                    loop: true,
-                    navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
-                    autoplay: { delay: 5000 },
-                    effect: 'fade',
-                });
-            }, 500);
-        });
-        document.getElementById("menu-toggle").addEventListener("click", function() {
-            var navMenu = document.getElementById("nav-menu");
-            navMenu.classList.toggle("hidden");
-        });
-        function toggleMenu(id) {
-        let content = document.getElementById(id);
-        content.classList.toggle("hidden");
-    }
-    </script>
-    
-<!-- Archivo JS con funciones globales -->
-<script src="js/main.js"></script>
-    
+  <footer class="pie">
+    <div class="contenedor">
+      <address>
+        <div><strong>El Palante</strong> · Pje. Aitzbitarte, 4, 20100 Errenteria</div>
+        <a href="tel:+34625735403">+34 625 735 403</a>
+        <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>
+      </address>
+      <nav class="pie-enlaces" aria-label="Pie de página">
+        <a href="index.html">Portada</a>
+        <a href="carta.html">Carta</a>
+        <a href="galeria.html">Galería</a>
+        <a href="reservar.html">Reservar</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>
