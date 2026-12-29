@@ -3,7 +3,7 @@
 //   node tools/generar-carta.mjs      (desde la raíz del repo)
 //
 // Lee web/data/carta.json y reescribe en web/carta.html solo lo que hay entre estas marcas:
-//   <!-- indice:inicio -->      ... <!-- indice:fin -->       enlaces a las categorías
+//   <!-- indice:inicio -->      ... <!-- indice:fin -->       barra de pestañas de las categorías
 //   <!-- carta:inicio -->       ... <!-- carta:fin -->        categorías y platos
 //   <!-- menu-jsonld:inicio --> ... <!-- menu-jsonld:fin -->  datos estructurados para buscadores
 // El resto de la página se edita a mano. Ejecutarlo dos veces seguidas da el mismo resultado.
@@ -87,10 +87,15 @@ function htmlCategoria(categoria, posicion) {
   return lineas.join('\n');
 }
 
+// Son enlaces normales: sin JavaScript también llevan a su categoría. La pestaña activa la marca js/carta.js.
 const htmlIndice = (categorias) =>
-  categorias
-    .map((c) => `        <a href="#${escapar(c.id)}">${escapar(traducir(c.nombre))}</a>`)
-    .join('\n');
+  [
+    '    <nav class="pestanas" aria-label="Categorías de la carta">',
+    '      <div class="pestanas-lista contenedor">',
+    ...categorias.map((c) => `        <a href="#${escapar(c.id)}">${escapar(traducir(c.nombre))}</a>`),
+    '      </div>',
+    '    </nav>',
+  ].join('\n');
 
 function jsonldMenu(carta) {
   const menu = {

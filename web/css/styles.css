@@ -164,11 +164,28 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .carta-cabecera { display: flex; flex-direction: column; padding-top: 36px; }
 .carta-cabecera > div { display: flex; flex-direction: column; gap: 16px; }
 .carta-cabecera .foto { aspect-ratio: 4 / 3; margin-top: 24px; }
-.indice { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 24px; }
-.indice a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-weight: 500; }
 
-.categoria { padding-top: 56px; }
-.categoria .foto { aspect-ratio: 16 / 10; margin-bottom: 24px; }
+/* Pestañas de categorías. La cabecera del sitio no es fija, así que se pegan arriba del todo. */
+.pestanas {
+  position: sticky; top: 0; z-index: 5; margin-top: 32px;
+  background: var(--fondo); box-shadow: inset 0 -1px var(--linea);
+}
+.pestanas-lista {
+  display: flex; gap: 28px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.pestanas-lista::-webkit-scrollbar { display: none; }
+.pestanas a {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 50px;
+  border-block: 2px solid transparent; color: var(--texto-2); font-weight: 500; white-space: nowrap; text-decoration: none;
+}
+.pestanas a:hover { color: var(--texto); }
+.pestanas a[aria-current] { color: var(--texto); border-bottom-color: var(--texto); }
+.pestanas a:focus-visible { outline-offset: -2px; } /* Por fuera la recortaría el desplazamiento. */
+
+/* El margen, más el relleno de la categoría, deja sitio a las pestañas pegadas. */
+.categoria { padding-top: 56px; scroll-margin-top: 20px; }
+/* La altura máxima deja ver el título al saltar a la categoría con el móvil en horizontal. */
+.categoria .foto { aspect-ratio: 16 / 10; max-height: 45vh; margin-bottom: 24px; }
 .platos { padding-top: 8px; }
 .plato {
   display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
@@ -304,20 +321,21 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .dos-columnas .contacto { font-size: 17px; }
 
   .carta-cabecera {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 1fr auto auto 1fr;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center;
     column-gap: 64px; padding-block: 112px 72px;
   }
-  .carta-cabecera > div { grid-area: 2 / 1; gap: 24px; }
-  .carta-cabecera .foto { grid-area: 1 / 2 / -1 / 3; aspect-ratio: 5 / 4; margin: 0; align-self: center; }
+  .carta-cabecera > div { gap: 24px; }
+  .carta-cabecera .foto { aspect-ratio: 5 / 4; margin: 0; }
   .carta-cabecera .entradilla { max-width: 460px; }
-  .indice { grid-area: 3 / 1; align-content: flex-start; font-size: 17px; }
+  .pestanas { margin-top: 0; }
+  .pestanas-lista { gap: 36px; }
 
-  .categorias-carta { display: flex; flex-direction: column; gap: 136px; padding-top: 40px; }
-  .categoria { display: grid; gap: 72px; align-items: start; padding: 0; scroll-margin-top: 40px; }
+  .categorias-carta { display: flex; flex-direction: column; gap: 136px; padding-top: 72px; }
+  .categoria { display: grid; gap: 72px; align-items: start; padding: 0; scroll-margin-top: 90px; }
   .foto-izquierda { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .foto-derecha { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .foto-derecha .foto { order: 1; }
-  .categoria .foto { aspect-ratio: 4 / 5; margin: 0; }
+  .categoria .foto { aspect-ratio: 4 / 5; max-height: none; margin: 0; }
   .sin-foto .platos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 72px; }
   .alergenos { padding-block: 136px 72px; font-size: 15px; }
 

@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/comun.js" defer></script>
+  <script src="js/carta.js" defer></script>
   <!-- menu-jsonld:inicio -->
 <script type="application/ld+json">
 {
@@ -611,17 +612,20 @@
         <p class="entradilla">Pintxos de barra, raciones para compartir y platos de cocina, hechos al momento en nuestro gastrobar de Errenteria.</p>
       </div>
       <img class="foto" src="img/carta/raciones.jpg" alt="Cucurucho de rebozados fritos con un cuenco de salsa blanca" width="2000" height="1500" fetchpriority="high" decoding="async">
-      <nav class="indice" aria-label="Categorías de la carta">
-        <!-- indice:inicio -->
+    </div>
+
+    <!-- indice:inicio -->
+    <nav class="pestanas" aria-label="Categorías de la carta">
+      <div class="pestanas-lista contenedor">
         <a href="#pintxos">Pintxos</a>
         <a href="#ensaladas">Ensaladas</a>
         <a href="#vinos">Vinos</a>
         <a href="#hamburguesas">Hamburguesas</a>
         <a href="#primeros-y-segundos">Primeros y segundos</a>
         <a href="#postres">Postres</a>
-        <!-- indice:fin -->
-      </nav>
-    </div>
+      </div>
+    </nav>
+    <!-- indice:fin -->
 
     <div class="categorias-carta contenedor">
       <!-- Este bloque lo escribe tools/generar-carta.mjs a partir de data/carta.json. No editar a mano. -->
