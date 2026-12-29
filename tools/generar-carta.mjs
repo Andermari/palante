@@ -8,10 +8,12 @@
 //   <!-- menu-jsonld:inicio --> ... <!-- menu-jsonld:fin -->  datos estructurados para buscadores
 // El resto de la página se edita a mano. Ejecutarlo dos veces seguidas da el mismo resultado.
 // Los platos con "disponible": false no se publican.
+// El servidor local usa la misma función (generarHtml) al pulsar "Publicar" en el panel.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nombresAlergenos } from './lib/carta.mjs';
 
 const DOMINIO = 'https://www.elpalante.example';
 const IDIOMA = 'es';
@@ -49,11 +51,13 @@ function precioVisible(plato) {
 
 function htmlPlato(plato) {
   const descripcion = traducir(plato.descripcion);
+  const alergenos = nombresAlergenos(plato.alergenos);
   return [
     '          <li class="plato">',
     '            <div>',
     `              <h3>${escapar(traducir(plato.nombre))}</h3>`,
     ...(descripcion ? [`              <p>${escapar(descripcion)}</p>`] : []),
+    ...(alergenos.length ? [`              <p>Alérgenos: ${escapar(alergenos.join(', '))}</p>`] : []),
     '            </div>',
     `            <span class="precio">${escapar(precioVisible(plato))}</span>`,
     '          </li>',
@@ -129,26 +133,39 @@ function reemplazar(html, nombre, contenido) {
   return `${html.slice(0, a + inicio.length)}\n${contenido}\n${/^\s*$/.test(sangria) ? sangria : ''}${html.slice(b)}`;
 }
 
-const datos = JSON.parse(readFileSync(RUTA_JSON, 'utf8'));
-const carta = {
+const soloVisibles = (datos) => ({
   ...datos,
   categorias: datos.categorias
     .map((c) => ({ ...c, platos: c.platos.filter((p) => p.disponible !== false) }))
     .filter((c) => c.platos.length > 0),
-};
+});
 
-const original = readFileSync(RUTA_HTML, 'utf8');
-const finDeLinea = original.includes('\r\n') ? '\r\n' : '\n';
-let html = original.replaceAll('\r\n', '\n');
-html = reemplazar(html, 'menu-jsonld', jsonldMenu(carta));
-html = reemplazar(html, 'indice', htmlIndice(carta.categorias));
-html = reemplazar(html, 'carta', carta.categorias.map(htmlCategoria).join('\n\n'));
-html = html.replaceAll('\n', finDeLinea);
-
-const total = carta.categorias.reduce((suma, c) => suma + c.platos.length, 0);
-if (html === original) {
-  console.log(`Sin cambios: ${total} platos en ${carta.categorias.length} categorías.`);
-} else {
-  writeFileSync(RUTA_HTML, html);
-  console.log(`web/carta.html actualizado: ${total} platos en ${carta.categorias.length} categorías.`);
+// Recibe los datos de la carta y la página actual; devuelve la página actualizada, sin escribirla.
+export function generarHtml(datos, original) {
+  const carta = soloVisibles(datos);
+  const finDeLinea = original.includes('\r\n') ? '\r\n' : '\n';
+  let html = original.replaceAll('\r\n', '\n');
+  html = reemplazar(html, 'menu-jsonld', jsonldMenu(carta));
+  html = reemplazar(html, 'indice', htmlIndice(carta.categorias));
+  html = reemplazar(html, 'carta', carta.categorias.map(htmlCategoria).join('\n\n'));
+  return html.replaceAll('\n', finDeLinea);
 }
+
+function ejecutar() {
+  const datos = JSON.parse(readFileSync(RUTA_JSON, 'utf8').replace(/^\uFEFF/, ''));
+  const original = readFileSync(RUTA_HTML, 'utf8');
+  const html = generarHtml(datos, original);
+  const { categorias } = soloVisibles(datos);
+  const total = categorias.reduce((suma, c) => suma + c.platos.length, 0);
+  if (html === original) {
+    console.log(`Sin cambios: ${total} platos en ${categorias.length} categorías.`);
+  } else {
+    writeFileSync(RUTA_HTML, html);
+    console.log(`web/carta.html actualizado: ${total} platos en ${categorias.length} categorías.`);
+  }
+}
+
+// Solo se ejecuta si se llama por línea de comandos, no cuando lo importa el servidor.
+// En Windows la letra de la unidad puede venir en mayúscula o minúscula.
+const mismaRuta = (a, b) => realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase();
+if (process.argv[1] && existsSync(process.argv[1]) && mismaRuta(process.argv[1], fileURLToPath(import.meta.url))) ejecutar();

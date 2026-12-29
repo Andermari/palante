@@ -1,5 +1,6 @@
-﻿diseño/
+diseño/
 _originales/
+datos/
 node_modules/
 .wrangler/
 .dev.vars

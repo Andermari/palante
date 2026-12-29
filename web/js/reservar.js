@@ -1,20 +1,17 @@
-// Formulario de reserva. Todavía no hay servidor: valida los campos y avisa de que hay que llamar.
-// No envía ni guarda ningún dato.
+// Formulario de reserva: valida los campos y envía la petición al bar (POST /api/reservas).
+// Si no hay servidor (página abierta como fichero o alojada sin él) o falla, avisa de que hay que llamar.
 (() => {
   const form = document.getElementById('form-reserva');
   if (!form) return;
 
   const campos = form.elements;
   const aviso = document.getElementById('aviso-reserva');
-  const dos = (n) => String(n).padStart(2, '0');
-  const hoy = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
-  };
-  const ahora = () => {
-    const d = new Date();
-    return `${dos(d.getHours())}:${dos(d.getMinutes())}`;
-  };
+  const recibida = document.getElementById('aviso-recibida');
+  const enviar = form.querySelector('[type="submit"]');
+  // Fecha y hora en el bar, aunque el móvil esté en otra zona horaria.
+  const enElBar = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const hoy = () => enElBar().slice(0, 10);
+  const ahora = () => enElBar().slice(11, 16);
 
   form.noValidate = true; // Los mensajes los ponemos nosotros, junto a cada campo.
   campos.fecha.min = hoy();
@@ -28,6 +25,7 @@
     servicio: () => (campos.servicio.value ? '' : 'Elige comida o cena.'),
     comensales: () => {
       const n = Number(campos.comensales.value);
+      if (n > 100) return 'Para más de 100 personas, llámanos.';
       return Number.isInteger(n) && n >= 1 ? '' : 'Indica cuántos sois, como mínimo 1.';
     },
     hora: () => {
@@ -49,8 +47,7 @@
   // Un campo puede ser un control suelto o un grupo de opciones (servicio).
   const controles = (nombre) => (campos[nombre] instanceof RadioNodeList ? [...campos[nombre]] : [campos[nombre]]);
 
-  const comprobar = (nombre) => {
-    const mensaje = reglas[nombre]();
+  const mostrarError = (nombre, mensaje) => {
     const error = document.getElementById(`error-${nombre}`);
     error.textContent = mensaje;
     error.hidden = !mensaje;
@@ -60,11 +57,13 @@
     });
     return !mensaje;
   };
+  const comprobar = (nombre) => mostrarError(nombre, reglas[nombre]());
   const tieneError = (nombre) => !document.getElementById(`error-${nombre}`).hidden;
 
   // Tras un error, el mensaje se actualiza mientras se corrige.
   form.addEventListener('input', (e) => {
     aviso.hidden = true;
+    recibida.hidden = true;
     const { name } = e.target;
     if (reglas[name] && tieneError(name)) comprobar(name);
     if (name === 'fecha' && tieneError('hora')) comprobar('hora');
@@ -78,11 +77,58 @@
     });
   });
 
-  form.addEventListener('submit', (e) => {
+  const pedir = async () => {
+    const respuesta = await fetch('/api/reservas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fecha: campos.fecha.value,
+        servicio: campos.servicio.value,
+        comensales: Number(campos.comensales.value),
+        hora: campos.hora.value,
+        nombre: campos.nombre.value,
+        telefono: campos.telefono.value,
+        comentario: campos.comentario.value,
+        consentimiento: campos.consentimiento.checked,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return respuesta.json();
+  };
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (enviar.disabled) return;
+    aviso.hidden = true;
+    recibida.hidden = true;
     const malos = Object.keys(reglas).filter((nombre) => !comprobar(nombre));
-    aviso.hidden = malos.length > 0;
-    if (malos.length) controles(malos[0])[0].focus();
-    else aviso.focus();
+    if (malos.length) {
+      controles(malos[0])[0].focus();
+      return;
+    }
+
+    const rotulo = enviar.textContent;
+    enviar.disabled = true;
+    enviar.textContent = 'Enviando…';
+    let resultado = {};
+    try {
+      resultado = await pedir();
+    } catch {
+      // Sin servidor o sin conexión: se muestra el aviso con el teléfono.
+    }
+    enviar.disabled = false;
+    enviar.textContent = rotulo;
+
+    if (resultado.recibida === true) {
+      form.reset();
+      recibida.hidden = false;
+      recibida.focus();
+    } else if (reglas[resultado.campo]) {
+      mostrarError(resultado.campo, resultado.error);
+      controles(resultado.campo)[0].focus();
+    } else {
+      aviso.hidden = false;
+      aviso.focus();
+    }
   });
 })();
