@@ -1,0 +1,6 @@
+﻿diseño/
+_originales/
+node_modules/
+.wrangler/
+.dev.vars
+.env

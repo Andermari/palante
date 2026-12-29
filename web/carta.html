@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carta - ELPALANTE Gastrobar</title>
+  <link rel="icon" href="icons/favicon.ico" type="image/x-icon" />
+
+  <!-- TailwindCSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "#FFD700",
+            dark: "#000000",
+            grayText: "#4D4D4D",
+          },
+          fontFamily: {
+            sans: ["Montserrat", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts & AOS Animations -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css" />
+
+  <style>
+    @keyframes floatLogo {
+      0% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(3px);
+      }
+      100% {
+        transform: translateY(0px);
+      }
+    }
+
+    .logo-animado {
+      animation: floatLogo 3s ease-in-out infinite;
+    }
+
+    .menu-card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .menu-card:hover {
+      transform: scale(1.05);
+      box-shadow: 0px 4px 15px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body class="bg-white text-dark font-sans">
+  <header class="fixed w-full top-0 left-0 z-50 bg-white shadow-md">
+    <div class="container mx-auto flex items-center justify-between p-4">
+      <a href="index.html" class="flex items-center space-x-2">
+        <img src="img/logo_1.png" alt="ELPALANTE" class="h-12 logo-animado" />
+        <div>
+          <span class="text-lg font-bold uppercase tracking-widest">ELPALANTE</span>
+          <p class="text-xs text-grayText uppercase tracking-wide">Gastrobar</p>
+        </div>
+      </a>
+      <button id="menu-toggle" class="block md:hidden focus:outline-none">
+        <img src="icons/menu.svg" alt="Menú" class="h-8" />
+      </button>
+      <nav id="nav-menu" class="nav-hidden absolute top-16 left-0 w-full bg-white shadow-md md:relative md:top-0 md:flex md:space-x-6 md:w-auto hidden">
+        <ul class="flex flex-col md:flex-row text-lg font-medium">
+          <li><a href="index.html" class="block py-2 px-4 hover:text-primary transition">Sobre Nosotros</a></li>
+          <li><a href="carta.html" class="block py-2 px-4 hover:text-primary transition">Carta</a></li>
+          <li><a href="bodega.html" class="block py-2 px-4 hover:text-primary transition">Bodega</a></li>
+          <li><a href="infusiones.html" class="block py-2 px-4 hover:text-primary transition">Infusiones</a></li>
+          <li><a href="galeria.html" class="block py-2 px-4 hover:text-primary transition">Galería</a></li>
+          <li><a href="equipo.html" class="block py-2 px-4 hover:text-primary transition">Equipo</a></li>
+          <li><a href="contacto.html" class="block py-2 px-4 hover:text-primary transition">Contacto</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="mt-16 pt-20 pb-16 px-4 container mx-auto text-center">
+    <h2 class="text-5xl font-bold text-dark mb-6" data-aos="fade-up">Nuestra carta</h2>
+    <section class="py-16 px-6 bg-gray-900 text-white text-center">
+      <div class="container mx-auto max-w-4xl">
+        <h2 class="text-4xl font-bold text-primary mb-6" data-aos="fade-up">✨ Compromiso con la Calidad ✨</h2>
+        <p class="text-lg text-gray-300 mb-6" data-aos="fade-up" data-aos-delay="100">
+          En <span class="text-primary font-bold">ELPALANTE</span>, la pasión por la gastronomía se refleja en cada plato. Seleccionamos <span class="font-bold">ingredientes frescos y de la más alta calidad</span>, trabajando con proveedores de confianza que comparten nuestra filosofía de excelencia.
+        </p>
+        <p class="text-lg text-gray-300 mb-6" data-aos="fade-up" data-aos-delay="200">
+          Nuestro equipo de cocina, formado por <span class="font-bold">chefs experimentados y apasionados</span>, fusiona la tradición culinaria con técnicas innovadoras.
+        </p>
+        <p class="text-lg text-gray-300 mb-6" data-aos="fade-up" data-aos-delay="300">
+          En <span class="text-primary font-bold">ELPALANTE</span>, cada plato es una <span class="font-bold">experiencia sensorial</span>.
+        </p>
+        <p class="text-xl font-bold text-primary" data-aos="fade-up" data-aos-delay="400">
+          Porque en ELPALANTE no solo servimos comida, <br /><span class="italic">creamos momentos memorables a través del sabor.</span> 🍽️✨
+        </p>
+      </div>
+    </section>
+    <a href="docs/carta.pdf" class="bg-primary text-dark py-3 px-6 rounded-full text-lg font-bold shadow-lg hover:bg-yellow-500 transition" data-aos="fade-up" data-aos-delay="200">📥 Descargar Carta en PDF</a>
+
+    <div class="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div onclick="openModalWith('pintxos')" class="menu-card p-6 bg-white rounded-lg shadow-lg text-center cursor-pointer hover:scale-105 hover:bg-primary/30" data-aos="zoom-in">
+        <img src="img/carta/pintxos.jpg" alt="Pintxos" class="w-full h-40 object-cover rounded-lg mb-4" />
+        <h3 class="text-2xl font-bold mb-2">🥘 Pintxos</h3>
+        <p class="text-grayText">Delicias en un bocado con los mejores sabores.</p>
+        <span class="text-primary font-bold text-xl">Desde 1,90€</span>
+      </div>
+      <div onclick="openModalWith('raciones')" class="menu-card p-6 bg-white rounded-lg shadow-lg text-center cursor-pointer hover:scale-105 hover:bg-primary/30" data-aos="zoom-in" data-aos-delay="100">
+        <img src="img/carta/raciones.jpg" alt="Raciones" class="w-full h-40 object-cover rounded-lg mb-4" />
+        <h3 class="text-2xl font-bold mb-2">🍽️ Raciones</h3>
+        <p class="text-grayText">Platos perfectos para compartir y disfrutar.</p>
+        <span class="text-primary font-bold text-xl">Desde 5,90€</span>
+      </div>
+      <div onclick="openModalWith('ensaladas')" class="menu-card p-6 bg-white rounded-lg shadow-lg text-center cursor-pointer hover:scale-105 hover:bg-primary/30" data-aos="zoom-in" data-aos-delay="200">
+        <img src="img/carta/ensaladas.jpg" alt="Ensaladas" class="w-full h-40 object-cover rounded-lg mb-4" />
+        <h3 class="text-2xl font-bold mb-2">🥗 Ensaladas</h3>
+        <p class="text-grayText">Frescura y sabor en cada bocado.</p>
+        <span class="text-primary font-bold text-xl">Desde 9,30€</span>
+      </div>
+      <div onclick="openModalWith('burgers')" class="menu-card p-6 bg-white rounded-lg shadow-lg text-center cursor-pointer hover:scale-105 hover:bg-primary/30" data-aos="zoom-in" data-aos-delay="300">
+        <img src="img/carta/burgers.jpg" alt="Burgers" class="w-full h-40 object-cover rounded-lg mb-4" />
+        <h3 class="text-2xl font-bold mb-2">🍔 Burgers & Bocatas</h3>
+        <p class="text-grayText">Jugosas, sabrosas y únicas.</p>
+        <span class="text-primary font-bold text-xl">Desde 7,90€</span>
+      </div>
+      <div onclick="openModalWith('postres')" class="menu-card p-6 bg-white rounded-lg shadow-lg text-center cursor-pointer hover:scale-105 hover:bg-primary/30" data-aos="zoom-in" data-aos-delay="400">
+        <img src="img/carta/postres.jpg" alt="Postres" class="w-full h-40 object-cover rounded-lg mb-4" />
+        <h3 class="text-2xl font-bold mb-2">🍰 Postres</h3>
+        <p class="text-grayText">Dulces irresistibles para cerrar con broche de oro.</p>
+        <span class="text-primary font-bold text-xl">Desde 3,50€</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="mt-24 py-6 text-center bg-dark text-white">
+    <p>&copy; 2025 ELPALANTE. Todos los derechos reservados.</p>
+  </footer>
+
+  <!-- Modal Dinámico -->
+  <div id="menuModal" class="fixed inset-0 bg-black bg-opacity-70 z-50 hidden items-center justify-center p-4 md:p-10">
+    <div class="bg-white rounded-xl w-full max-w-3xl max-h-full overflow-y-auto shadow-xl relative md:rounded-2xl">
+      <button onclick="closeModal()" class="absolute top-4 right-4 text-dark hover:text-primary text-2xl font-bold">&times;</button>
+      <div class="p-6 md:p-10 text-left" id="modalContent"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+  <script>
+    AOS.init();
+    document.getElementById("menu-toggle").addEventListener("click", function () {
+      document.getElementById("nav-menu").classList.toggle("hidden");
+    });
+
+
+    const menuData = {
+    pintxos: {
+      title: "🥘 Pintxos",
+      items: [
+        "Txistorra de Arbizu - 1.90€",
+        "Croqueta jamón o bacalao - 2€",
+        "Pimiento relleno de bacalao - 2.30€",
+        "Mejillón tigre - 2.30€",
+        "Bolón picante - 2.40€",
+        "Gambas gabardina (3 u.) - 2.20€",
+        "Bocatín de la barra - 2.80€",
+        "Langostinos Panko con all i Oli (3u) - 2.60€",
+        "Bacalao frito campeón - 3.70€",
+        "Morcilla de Burgos con papa y salsa Mery - 2.40€",
+        "Tortilla de bacalao x1 - 4.80€",
+        "Croissant pro con jamón ibérico y quesos plancheado - 4€"
+      ]
+    },
+    ensaladas: {
+      title: "🥗 Ensaladas",
+      items: [
+        "Pikillos, patata, atún, anchoas, aceitunas - 9.50€",
+        "Queso de cabra, frutos secos y magret de pato - 9.80€",
+        "Tomates, atún, anchoas y aceitunas - 9.80€",
+        "Mixta completa - 10.50€"
+      ]
+    },
+    raciones: {
+      title: "🍽️ Raciones",
+      items: [
+        "Patatas bravas o Ali Oli - 5.90€",
+        "Jamón ibérico (1/2 plato) - 7.50€",
+        "Calamares artesanos - 7.70€",
+        "Alitas de pollo - 8.20€",
+        "Mejillones al vapor o bravos - 8.50€",
+        "Nuggets con patatas - 8.90€",
+        "1/2 codillo y fritas - 8.90€",
+        "Espárragos navarros con mahonesa - 9.00€",
+        "Huevos, jamón y fritas - 8.50€",
+        "Pimientos de bacalao (5u) - 9.50€",
+        "Callos con tomate casero - 9.50€",
+        "Secreto macerado con 18/70 y fritas - 10.90€",
+        "Taco de bacalao con marisco - 12.00€",
+        "Txuleta pro 500g con patatas - 25.00€"
+      ]
+    },
+    burgers: {
+      title: "🍔 Burgers & Bocatas",
+      items: [
+        "Bocata PRO - 7.90€",
+        "Burger APM (vaca, cabra, jamón ibérico, etc.) - 8.50€",
+        "Burger Elpalante (txuleta, bacon, queso) - 12.00€",
+        "Burger P’allá (vaca, cerdo, quesos) - 9.90€"
+      ]
+    },
+    postres: {
+      title: "🍰 Postres",
+      items: [
+        "Helados (2 bolas) - 4.00€",
+        "Chantilly de chocolate - 3.80€",
+        "Tarta manzana con toffe - 5.00€",
+        "Tarta de queso al horno - 4.60€",
+        "Queso del pastor - 3.70€",
+        "Tarta de Whisky - 5.00€",
+        "Croissant - 2.00€",
+        "Croissant con Nutella - 3.90€"
+      ]
+    }
+  };
+
+
+  
+    
+
+    function openModalWith(key) {
+      const modal = document.getElementById("menuModal");
+      const content = document.getElementById("modalContent");
+      if (!menuData[key]) return;
+      const section = menuData[key];
+      const itemsHtml = section.items.map(item => `<li class="mb-1">${item}</li>`).join("");
+      content.innerHTML = `
+        <h2 class="text-3xl font-bold mb-4 text-primary">${section.title}</h2>
+        <ul class="list-disc list-inside text-grayText text-lg">
+          ${itemsHtml}
+        </ul>`;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      document.body.classList.add("overflow-hidden");
+    }
+
+    function closeModal() {
+      document.getElementById("menuModal").classList.add("hidden");
+      document.getElementById("menuModal").classList.remove("flex");
+      document.body.classList.remove("overflow-hidden");
+    };
+
+      
+  function openModalWith(key) {
+    const modal = document.getElementById("menuModal");
+    const content = document.getElementById("modalContent");
+
+    if (!menuData[key]) return;
+
+    const section = menuData[key];
+    const itemsHtml = section.items.map(item => `<li class="mb-1">${item}</li>`).join("");
+
+    content.innerHTML = `
+      <h2 class="text-3xl font-bold mb-4 text-primary">${section.title}</h2>
+      <ul class="list-disc list-inside text-grayText text-lg">
+        ${itemsHtml}
+      </ul>
+    `;
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    document.body.classList.add("overflow-hidden");
+  }
+
+  function closeModal() {
+    document.getElementById("menuModal").classList.add("hidden");
+    document.getElementById("menuModal").classList.remove("flex");
+    document.body.classList.remove("overflow-hidden");
+  }
+  </script>
+</body>
+</html>
+
+
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ELPALANTE - GastroBar</title>
+    <link rel="icon" href="icons/favicon.ico" type="image/x-icon">
+
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#FFD700",
+                        dark: "#000000",
+                        grayText: "#4D4D4D",
+                    },
+                    fontFamily: {
+                        sans: ["Montserrat", "sans-serif"]
+                    }
+                }
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <!-- AOS Animations -->
+    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+
+    <style>
+        @keyframes floatLogo {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(3px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .logo-animado {
+            animation: floatLogo 3s ease-in-out infinite;
+        }
+        /* Fondo difuminado */
+        .hero-overlay {
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Clases extra para ocultar el menú en móvil */
+        .nav-hidden { display: none; }
+    </style>
+</head>
+<body class="bg-white text-dark font-sans">
+
+    <header class="fixed w-full top-0 left-0 z-50 bg-white shadow-md">
+        <div class="container mx-auto flex items-center justify-between p-4">
+            <a href="index.html" class="flex items-center space-x-2">
+                <img src="img/logo_1.png" alt="ELPALANTE" class="h-12 logo-animado">
+                <div>
+                    <span class="text-lg font-bold uppercase tracking-widest">ELPALANTE</span>
+                    <p class="text-xs text-grayText uppercase tracking-wide">Gastrobar</p>
+                </div>
+            </a>
+
+            <!-- Botón menú móvil -->
+            <button id="menu-toggle" class="block md:hidden focus:outline-none">
+                <img src="icons/menu.svg" alt="Menú" class="h-8">
+            </button>
+
+            <!-- Menú principal -->
+            <nav id="nav-menu" class="nav-hidden absolute top-16 left-0 w-full bg-white shadow-md md:relative md:top-0 md:flex md:space-x-6 md:w-auto">
+                <ul class="flex flex-col md:flex-row text-lg font-medium">
+                    <li><a href="index.html" class="block py-2 px-4 hover:text-primary transition">Sobre Nosotros</a></li>
+                    <li><a href="carta.html" class="block py-2 px-4 hover:text-primary transition">Carta</a></li>
+                    <li><a href="bodega.html" class="block py-2 px-4 hover:text-primary transition">Bodega</a></li>
+                    <li><a href="infusiones.html" class="block py-2 px-4 hover:text-primary transition">Infusiones</a></li>
+                    <li><a href="galeria.html" class="block py-2 px-4 hover:text-primary transition">Galería</a></li>
+                    <li><a href="equipo.html" class="block py-2 px-4 hover:text-primary transition">Equipo</a></li>
+                    <li><a href="contacto.html" class="block py-2 px-4 hover:text-primary transition">Contacto</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+<!-- 🏠 Hero Section con fondo difuminado -->
+<section class="h-screen flex flex-col items-center justify-center text-center relative bg-cover bg-center" style="background-image: url('img/hero/local-gastrobar.jpg');">
+    <div class="absolute inset-0 hero-overlay"></div>
+    <div class="relative z-10">
+        <img src="img/logo_1.png" alt="ELPALANTE" class="h-24 mb-4">    
+        <h1 class="text-5xl font-bold uppercase tracking-wide text-dark" data-aos="fade-up">Bienvenidos a <span class="text-primary">ELPALANTE</span></h1>
+        <p class="text-lg mt-2 text-grayText opacity-90" data-aos="fade-up">Gastronomía auténtica con un toque moderno</p>
+        <a href="carta.html" class="mt-5 inline-block bg-primary text-dark py-3 px-6 rounded-lg font-semibold hover:bg-yellow-400 transition">🍽️ Ver Nuestra Carta</a>
+    </div>
+</section>
+
+<!-- 🌟 Sobre Nosotros -->
+<section id="sobre" class="py-16 px-4 container mx-auto text-center">
+    <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Nuestra Pasión por la Gastronomía</h2>
+    <p class="text-lg text-grayText max-w-3xl mx-auto leading-relaxed" data-aos="fade-up" data-aos-delay="100">
+        En <span class="text-primary font-bold">ELPALANTE</span>, creemos que la gastronomía es una experiencia que despierta emociones.  
+        Fusionamos <span class="font-bold">ingredientes frescos</span>, técnicas innovadoras y un ambiente acogedor para ofrecer **platos únicos**.  
+    </p>
+
+    <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+        <!-- 🍽️ Cocina de Autor -->
+        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up">
+            <h3 class="text-2xl font-bold text-primary">🍽️ Cocina de Autor</h3>
+            <p class="text-grayText mt-2">Desde pintxos clásicos hasta innovaciones culinarias, cada plato está diseñado para sorprender.</p>
+        </div>
+
+        <!-- 🍷 Bodega Exclusiva -->
+        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up" data-aos-delay="100">
+            <h3 class="text-2xl font-bold text-primary">🍷 Bodega Exclusiva</h3>
+            <p class="text-grayText mt-2">Nuestra selección de vinos es el complemento perfecto para cada comida, con etiquetas seleccionadas de las mejores denominaciones.</p>
+        </div>
+
+        <!-- 🍵 Infusiones Naturales -->
+        <div class="p-6 bg-white rounded-lg shadow-lg" data-aos="fade-up" data-aos-delay="200">
+            <h3 class="text-2xl font-bold text-primary">🍵 Infusiones Naturales</h3>
+            <p class="text-grayText mt-2">Tés y infusiones de alta calidad, perfectos para cerrar una comida con una nota aromática y relajante.</p>
+        </div>
+    </div>
+
+    <p class="text-lg text-grayText max-w-3xl mx-auto leading-relaxed mt-8" data-aos="fade-up" data-aos-delay="300">
+        Además, nuestra filosofía de servicio se basa en un **trato cercano y atento**. Queremos que cada visita sea una experiencia **única e inolvidable**.  
+    </p>
+</section>
+
+    <!-- 🍽️ Menú Destacado -->
+<section id="menu" class="py-16 bg-gray-100 px-4">
+    <div class="container mx-auto text-center">
+        <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Menú Destacado</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
+                <img src="img/index/paella.jpg" alt="Paella de mariscos" class="rounded-t-lg w-full max-h-72 object-cover">
+                <h3 class="text-xl font-semibold text-dark mt-3">Paella de Mariscos</h3>
+            </div>
+            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
+                <img src="img/index/calamares.jpg" alt="Calamares en tempura" class="rounded-t-lg w-full max-h-72 object-cover">
+                <h3 class="text-xl font-semibold text-dark mt-3">Calamares en Tempura</h3>
+            </div>
+            <div class="p-4 bg-white rounded-lg shadow-lg hover:scale-105 transition-transform" data-aos="flip-left">
+                <img src="img/index/bacalao.jpg" alt="Bacalao" class="rounded-t-lg w-full max-h-72 object-cover">
+                <h3 class="text-xl font-semibold text-dark mt-3">Bacalao Tradicional</h3>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+     
+
+   <!-- 📍 Contacto -->
+<section id="contacto" class="py-16 px-4 container mx-auto text-center">
+    <h2 class="text-4xl font-bold text-dark mb-6" data-aos="fade-up">Ubicación & Contacto</h2>
+    <p class="text-lg text-grayText max-w-xl mx-auto" data-aos="fade-up">
+        📍 Pje. Aitzbitarte, 4, 20100 Errenteria, Gipuzkoa.  <br>
+        📞 +34 625 735 403      <br>
+        📧 barflores530@gmail.com  
+    </p>
+
+    <!-- Google Maps -->
+    <div class="w-full h-80 rounded-lg overflow-hidden shadow-lg mt-6" data-aos="fade-up">
+        <iframe class="w-full h-full" 
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2903.180858322364!2d-1.8934679233293008!3d43.31014647109537!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd51a8a1e63b2955%3A0xf1002c796d4b1a96!2sEl%20Palante%20GastroTaberna!5e0!3m2!1ses!2ses!4v1707768999999!5m2!1ses!2ses" 
+            allowfullscreen="" loading="lazy"></iframe>
+    </div>
+</section>
+
+
+
+    <!-- 🦶 Footer -->
+    <footer class="mt-24 py-6 text-center bg-dark text-white">
+        <p>&copy; 2025 ELPALANTE. Todos los derechos reservados.</p>
+    </footer>
+
+    <!-- GSAP & AOS Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>
+        AOS.init();
+        /*
+
+ // Mostrar alerta divertida solo una vez por sesión
+if (!sessionStorage.getItem('alertShown')) {
+  Swal.fire({
+    title: '🌴 ¡Nos vamos de vacaciones! 🌞',
+    html: `
+      <p class="text-gray-800 font-medium text-lg leading-relaxed">
+        <strong>¡Atención, atención!</strong> <br>
+        Del <strong>13 al 20 de agosto</strong> estaremos <span style="color:#1abc9c;">reponiendo energías</span> (¡y bronceándonos un poco!). <br>
+        Pero no te preocupes, <strong>el 21 de agosto</strong> volvemos con las pilas recargadas y más ganas que nunca. <br>
+        ¡Te esperamos a la vuelta! Gracias por tu comprensión 😄✨
+      </p>
+    `,
+    icon: 'info',
+    confirmButtonText: '¡A disfrutar!',
+    confirmButtonColor: '#FFD700',
+    backdrop: 'rgba(0,0,0,0.5)'
+  });
+
+  sessionStorage.setItem('alertShown', 'true');
+}
+*/
+  
+
+        // Menú Responsive
+        document.getElementById("menu-toggle").addEventListener("click", function() {
+            var navMenu = document.getElementById("nav-menu");
+            navMenu.classList.toggle("nav-hidden");
+        });
+        function toggleMenu(id) {
+        let content = document.getElementById(id);
+        content.classList.toggle("hidden");
+    }
+    </script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        gsap.from("#hero-logo", {
+            y: -100,    // Empieza 100px arriba
+            opacity: 0, // Empieza invisible
+            duration: 1.5,
+            ease: "bounce.out" // Rebota suavemente al caer
+        });
+
+        // Animación de "baile" tras caer
+        gsap.to("#hero-logo", {
+            y: "+=5", // Movimiento suave hacia abajo
+            repeat: -1, 
+            yoyo: true, 
+            duration: 2,
+            ease: "easeInOut"
+        });
+    });
+
+  
+
+</script>
+
+
+</body>
+</html>
