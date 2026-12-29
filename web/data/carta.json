@@ -1,0 +1,93 @@
+{
+  "bar": "El Palante",
+  "moneda": "EUR",
+  "idiomas": ["es", "eu", "ca", "en", "fr"],
+  "categorias": [
+    {
+      "id": "pintxos",
+      "nombre": {"es": "Pintxos"},
+      "platos": [
+        {"id": "txistorra-de-arbizu", "nombre": {"es": "Txistorra de Arbizu"}, "descripcion": {"es": ""}, "precio": 1.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "croqueta", "nombre": {"es": "Croqueta"}, "descripcion": {"es": "De jamón o de bacalao."}, "precio": 2.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "pimiento-relleno-de-bacalao", "nombre": {"es": "Pimiento relleno de bacalao"}, "descripcion": {"es": ""}, "precio": 2.3, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "mejillon-tigre", "nombre": {"es": "Mejillón tigre"}, "descripcion": {"es": ""}, "precio": 2.3, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "bolon-picante", "nombre": {"es": "Bolón picante"}, "descripcion": {"es": ""}, "precio": 2.4, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "gambas-gabardina", "nombre": {"es": "Gambas gabardina"}, "descripcion": {"es": "3 unidades."}, "precio": 2.2, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "bocatin-de-la-barra", "nombre": {"es": "Bocatín de la barra"}, "descripcion": {"es": ""}, "precio": 2.8, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "langostinos-panko", "nombre": {"es": "Langostinos panko"}, "descripcion": {"es": "Con alioli. 3 unidades."}, "precio": 2.6, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "bacalao-frito-campeon", "nombre": {"es": "Bacalao frito campeón"}, "descripcion": {"es": ""}, "precio": 3.7, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "morcilla-de-burgos", "nombre": {"es": "Morcilla de Burgos"}, "descripcion": {"es": "Con papa y salsa Mery."}, "precio": 2.4, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tortilla-de-bacalao", "nombre": {"es": "Tortilla de bacalao"}, "descripcion": {"es": "Individual."}, "precio": 4.8, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "croissant-pro", "nombre": {"es": "Croissant pro"}, "descripcion": {"es": "Con jamón ibérico y quesos, a la plancha."}, "precio": 4.0, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
+      "id": "ensaladas",
+      "nombre": {"es": "Ensaladas"},
+      "platos": [
+        {"id": "pikillos", "nombre": {"es": "Pikillos"}, "descripcion": {"es": "Patata, atún, anchoas y aceitunas."}, "precio": 9.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "queso-de-cabra", "nombre": {"es": "Queso de cabra"}, "descripcion": {"es": "Frutos secos y magret de pato."}, "precio": 9.8, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tomates", "nombre": {"es": "Tomates"}, "descripcion": {"es": "Atún, anchoas y aceitunas."}, "precio": 9.8, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "mixta-completa", "nombre": {"es": "Mixta completa"}, "descripcion": {"es": ""}, "precio": 10.5, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
+      "id": "vinos",
+      "nombre": {"es": "Vinos"},
+      "platos": [
+        {"id": "crianza-rioja", "nombre": {"es": "Crianza Rioja"}, "descripcion": {"es": "Tinto."}, "precio": 3.5, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
+        {"id": "ribera-del-duero", "nombre": {"es": "Ribera del Duero"}, "descripcion": {"es": "Tinto."}, "precio": 4.0, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
+        {"id": "azabache-reserva", "nombre": {"es": "Azabache Reserva"}, "descripcion": {"es": "Tinto."}, "precio": 19.5, "formato": {"es": "botella"}, "alergenos": [], "disponible": true},
+        {"id": "rueda-verdejo", "nombre": {"es": "Rueda Verdejo"}, "descripcion": {"es": "Blanco."}, "precio": 3.5, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
+        {"id": "albarino-rias-baixas", "nombre": {"es": "Albariño Rías Baixas"}, "descripcion": {"es": "Blanco."}, "precio": 18.0, "formato": {"es": "botella"}, "alergenos": [], "disponible": true},
+        {"id": "cresta-rosa", "nombre": {"es": "Cresta Rosa"}, "descripcion": {"es": "Rosado."}, "precio": 3.5, "formato": {"es": "copa"}, "alergenos": [], "disponible": true},
+        {"id": "lambrusco-rosado", "nombre": {"es": "Lambrusco Rosado"}, "descripcion": {"es": "Rosado."}, "precio": 12.5, "formato": {"es": "botella"}, "alergenos": [], "disponible": true},
+        {"id": "cava-brut-nature", "nombre": {"es": "Cava Brut Nature"}, "descripcion": {"es": "Espumoso."}, "precio": 18.0, "formato": {"es": "botella"}, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
+      "id": "hamburguesas",
+      "nombre": {"es": "Hamburguesas"},
+      "platos": [
+        {"id": "bocata-pro", "nombre": {"es": "Bocata PRO"}, "descripcion": {"es": ""}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "burger-apm", "nombre": {"es": "Burger APM"}, "descripcion": {"es": "Vaca, cabra, jamón ibérico y más."}, "precio": 8.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "burger-palla", "nombre": {"es": "Burger P’allá"}, "descripcion": {"es": "Vaca, cerdo y quesos."}, "precio": 9.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "burger-elpalante", "nombre": {"es": "Burger Elpalante"}, "descripcion": {"es": "Txuleta, bacon y queso."}, "precio": 12.0, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
+      "id": "primeros-y-segundos",
+      "nombre": {"es": "Primeros y segundos"},
+      "platos": [
+        {"id": "patatas-bravas-o-alioli", "nombre": {"es": "Patatas bravas o alioli"}, "descripcion": {"es": ""}, "precio": 5.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "jamon-iberico", "nombre": {"es": "Jamón ibérico"}, "descripcion": {"es": "Medio plato."}, "precio": 7.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "calamares-artesanos", "nombre": {"es": "Calamares artesanos"}, "descripcion": {"es": ""}, "precio": 7.7, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "alitas-de-pollo", "nombre": {"es": "Alitas de pollo"}, "descripcion": {"es": ""}, "precio": 8.2, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "mejillones", "nombre": {"es": "Mejillones"}, "descripcion": {"es": "Al vapor o bravos."}, "precio": 8.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "huevos-jamon-y-fritas", "nombre": {"es": "Huevos, jamón y fritas"}, "descripcion": {"es": ""}, "precio": 8.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "nuggets-con-patatas", "nombre": {"es": "Nuggets con patatas"}, "descripcion": {"es": ""}, "precio": 8.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "medio-codillo-y-fritas", "nombre": {"es": "Medio codillo y fritas"}, "descripcion": {"es": ""}, "precio": 8.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "esparragos-navarros", "nombre": {"es": "Espárragos navarros"}, "descripcion": {"es": "Con mahonesa."}, "precio": 9.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "pimientos-de-bacalao", "nombre": {"es": "Pimientos de bacalao"}, "descripcion": {"es": "5 unidades."}, "precio": 9.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "callos", "nombre": {"es": "Callos"}, "descripcion": {"es": "Con tomate casero."}, "precio": 9.5, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "secreto-macerado", "nombre": {"es": "Secreto macerado"}, "descripcion": {"es": "Con 18/70 y fritas."}, "precio": 10.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "taco-de-bacalao", "nombre": {"es": "Taco de bacalao"}, "descripcion": {"es": "Con marisco."}, "precio": 12.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "txuleta-pro", "nombre": {"es": "Txuleta pro"}, "descripcion": {"es": "500 g, con patatas."}, "precio": 25.0, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
+      "id": "postres",
+      "nombre": {"es": "Postres"},
+      "platos": [
+        {"id": "helados", "nombre": {"es": "Helados"}, "descripcion": {"es": "2 bolas."}, "precio": 4.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "chantilly-de-chocolate", "nombre": {"es": "Chantilly de chocolate"}, "descripcion": {"es": ""}, "precio": 3.8, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tarta-de-manzana", "nombre": {"es": "Tarta de manzana"}, "descripcion": {"es": "Con toffee."}, "precio": 5.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tarta-de-queso-al-horno", "nombre": {"es": "Tarta de queso al horno"}, "descripcion": {"es": ""}, "precio": 4.6, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "queso-del-pastor", "nombre": {"es": "Queso del pastor"}, "descripcion": {"es": ""}, "precio": 3.7, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tarta-de-whisky", "nombre": {"es": "Tarta de whisky"}, "descripcion": {"es": ""}, "precio": 5.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "croissant", "nombre": {"es": "Croissant"}, "descripcion": {"es": ""}, "precio": 2.0, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "croissant-con-nutella", "nombre": {"es": "Croissant con Nutella"}, "descripcion": {"es": ""}, "precio": 3.9, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    }
+  ]
+}
