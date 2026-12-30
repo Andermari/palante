@@ -1,4 +1,4 @@
-// Panel del gerente: carta, reservas y ajustes. Habla con la API del servidor (/api/...).
+// Panel del gerente: carta, reservas, textos y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -146,7 +146,7 @@
   });
 
   $('cerrar-sesion').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario()) || !(await puedeDejarAjustes())) return;
+    if (!(await puedeDejarFormulario()) || !(await puedeDejarTarjetas())) return;
     try {
       await enCola(() => api('DELETE', 'sesion'));
       window.location.replace(window.location.pathname); // Recargar borra de la página los datos que se veían.
@@ -156,7 +156,7 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['carta', 'reservas', 'ajustes'];
+  const VISTAS = ['carta', 'reservas', 'textos', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
@@ -166,17 +166,23 @@
     for (const v of VISTAS) {
       $(`vista-${v}`).hidden = v !== vista;
       const enlace = document.querySelector(`.p-pestanas a[href="#${v}"]`);
-      if (v === vista) enlace.setAttribute('aria-current', 'page');
-      else enlace.removeAttribute('aria-current');
+      if (v !== vista) {
+        enlace.removeAttribute('aria-current');
+        continue;
+      }
+      enlace.setAttribute('aria-current', 'page');
+      // En un móvil muy estrecho la fila se desplaza: la activa tiene que verse entera.
+      const fila = enlace.parentElement;
+      fila.scrollTo({ left: enlace.offsetLeft - fila.offsetLeft - 20 });
     }
     // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
     if (vista !== 'reservas') $(`vista-${vista}`).querySelector('.p-cabecera').after($('barra-publicar'));
     $('barra-publicar').hidden = !pendiente;
-    ({ carta: cargarCarta, reservas: cargarReservas, ajustes: cargarAjustes })[vista]();
+    ({ carta: cargarCarta, reservas: cargarReservas, textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes') })[vista]();
   }
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
-  // ---------- Cambios sin publicar: carta y ajustes juntos ----------
+  // ---------- Cambios sin publicar: carta, textos y ajustes juntos ----------
   let pendiente = null; // { cambios, detalle } de la última respuesta del servidor.
 
   function pintarBarra({ cambios, detalle }) {
@@ -186,6 +192,7 @@
       detalle.anadidos && plural(detalle.anadidos, 'plato añadido', 'platos añadidos'),
       detalle.modificados && plural(detalle.modificados, 'plato modificado', 'platos modificados'),
       detalle.eliminados && plural(detalle.eliminados, 'plato eliminado', 'platos eliminados'),
+      detalle.textos && plural(detalle.textos, 'texto', 'textos'),
       detalle.ajustes && plural(detalle.ajustes, 'ajuste', 'ajustes'),
     ].filter(Boolean);
     $('barra-publicar').hidden = false;
@@ -194,6 +201,7 @@
       ? `${partes.join(', ')}. La web sigue mostrando la versión anterior.`
       : 'La web muestra lo mismo que ves aquí.';
     // No se usa "disabled": el botón tiene que responder aunque el último cambio se esté guardando todavía.
+    $('aviso-imprimir').hidden = !cambios;
     for (const id of ['publicar', 'descartar']) $(id).setAttribute('aria-disabled', String(!cambios));
   }
 
@@ -235,6 +243,7 @@
         crear('input', { type: 'checkbox', name: 'alergenos', value: a.id }), crear('span', {}, a.nombre))));
     }
     for (const boton of caja.children) boton.setAttribute('aria-pressed', String(boton.dataset.id === categoria));
+    $('imprimir-seccion').href = `../imprimir/${encodeURIComponent(categoria)}.html`;
   }
 
   function elegirCategoria(id) {
@@ -375,7 +384,7 @@
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
   $('publicar').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario('publicar')) || !(await puedeDejarAjustes('publicar'))) return;
+    if (!(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
     await cola;
     if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
     if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
@@ -383,7 +392,9 @@
       await enCola(async () => {
         const { publicados, ...nueva } = await api('POST', 'carta/publicar');
         aplicarCarta(nueva);
-        const [pagina, rotulo] = vista === 'carta' ? ['carta', 'Ver la carta'] : ['index', 'Ver la web'];
+        const [pagina, rotulo] = {
+          carta: ['carta', 'Ver la carta'], textos: ['sobre-nosotros', 'Ver la página'],
+        }[vista] ?? ['index', 'Ver la web'];
         avisar(
           `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
           crear('a', { href: `../${pagina}.html`, target: '_blank', rel: 'noopener' }, rotulo),
@@ -399,7 +410,7 @@
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta y de los ajustes, y volverás a lo que se ve en la web.`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de los textos y de los ajustes, y volverás a lo que se ve en la web.`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -410,7 +421,9 @@
         filas.clear();
         cerrarFormulario();
         aplicarCarta(nueva);
-        if (tarjetasPintadas()) aplicarAjustes(await api('GET', 'ajustes'), { repintar: PUBLICOS });
+        for (const grupo of Object.keys(GRUPOS)) {
+          if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
+        }
       });
       avisar('Cambios descartados.');
     } catch (error) {
@@ -739,15 +752,68 @@
     if (mirando && !$('servicio').hidden) cargarReservas({ callado: true });
   }, 15000);
 
-  // ---------- Ajustes ----------
+  // ---------- Tarjetas: textos y ajustes ----------
   // Cada tarjeta es un formulario que guarda su bloque. Lo público pasa por el borrador; lo privado vale al guardar.
-  const PUBLICOS = ['contacto', 'bar', 'horario'];
+  const PUBLICOS = ['contacto', 'bar', 'horario', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
   const DIAS = [
     ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'],
     ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo'],
   ];
   const TRAMOS = [['comida', 'Comida'], ['cena', 'Cena']];
-  const tarjetas = [...document.querySelectorAll('.p-tarjeta')];
+
+  // ---- Tarjetas de los tres bloques de "Sobre nosotros". La foto solo se enseña.
+  function crearTarjetaBloque(n) {
+    const bloque = `bloque${n}`;
+    const campo = (etiqueta, nombre, rotulo, atributos) => {
+      const id = `a-${bloque}-${nombre}`;
+      return crear('div', { class: 'campo' },
+        crear('label', { for: id }, rotulo),
+        crear(etiqueta, { id, name: nombre, autocomplete: 'off', 'aria-describedby': `error-${id}`, ...atributos }),
+        crear('p', { class: 'error', id: `error-${id}`, hidden: true }));
+    };
+    return crear('form', { class: 'p-tarjeta', id: `form-${bloque}`, 'data-bloque': bloque, 'aria-labelledby': `titulo-${bloque}`, novalidate: true },
+      crear('div', {},
+        crear('h2', { id: `titulo-${bloque}` }, `Bloque ${n}`),
+        crear('p', { class: 'p-secundario' }, 'Foto, título y texto. La foto no se cambia desde aquí.')),
+      crear('div', { class: 'p-con-foto' },
+        crear('img', { id: `foto-${bloque}`, alt: '', width: 96, height: 120 }),
+        crear('div', {},
+          campo('input', 'antetitulo', 'Antetítulo', { type: 'text', maxlength: 60 }),
+          campo('input', 'titulo', 'Título', { type: 'text', maxlength: 80 }))),
+      campo('textarea', 'texto', 'Texto', { rows: 4, maxlength: 400 }),
+      crear('p', { class: 'error', id: `error-a-${bloque}`, role: 'alert', hidden: true }),
+      crear('div', { class: 'p-pie-tarjeta' },
+        crear('button', { class: 'boton p-negro', type: 'submit' }, 'Guardar'),
+        crear('label', { class: 'p-casilla' }, crear('input', { type: 'checkbox', name: 'visible' }), 'Mostrar este bloque en la web')));
+  }
+  $('tarjetas-textos').append(...[1, 2, 3].map(crearTarjetaBloque));
+
+  function contarPresentacion() {
+    const { value, maxLength } = $('a-presentacion-texto');
+    $('cuenta-presentacion').textContent = `${value.length} de ${maxLength} caracteres`;
+  }
+  $('a-presentacion-texto').addEventListener('input', contarPresentacion);
+
+  // Lo que devuelve la API de textos, repartido en tarjetas.
+  function repartirTextos({ presentacion, bloques, ...resto }) {
+    const datos = { ...resto, presentacion: { texto: presentacion } };
+    bloques.forEach(({ imagen, antetitulo, titulo, texto, visible }, i) => {
+      const foto = $(`foto-bloque${i + 1}`);
+      if (!foto.hasAttribute('src')) foto.src = `../${imagen}`;
+      datos[`bloque${i + 1}`] = { antetitulo, titulo, texto, visible };
+    });
+    return datos;
+  }
+
+  // Cada grupo es una pestaña: cómo se lee lo que llega y a dónde se guarda cada tarjeta.
+  const GRUPOS = {
+    textos: {
+      repartir: repartirTextos,
+      ruta: (bloque) => (bloque === 'presentacion' ? 'textos/presentacion' : `textos/bloques/${bloque.slice(-1)}`),
+    },
+    ajustes: { repartir: (datos) => datos, ruta: (bloque) => `ajustes/${bloque}` },
+  };
+  const tarjetasDe = (grupo) => [...$(`tarjetas-${grupo}`).querySelectorAll('.p-tarjeta')];
   const inicial = new Map(); // bloque -> lo que había al pintar la tarjeta, para saber si se ha tocado
 
   const campoDia = (dia, tramo, momento) => $('form-horario').elements[`${dia}.${tramo}.${momento}`];
@@ -810,7 +876,8 @@
     const { elements } = $(`form-${bloque}`);
     if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
     const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
-    return bloque === 'avisos' ? { mismos: elements.mismos.checked, ...textos } : textos;
+    if (bloque === 'avisos') return { mismos: elements.mismos.checked, ...textos };
+    return elements.visible ? { ...textos, visible: elements.visible.checked } : textos;
   }
 
   function pintarTarjeta(bloque, datos) {
@@ -830,18 +897,19 @@
     }
     limpiarTarjeta(bloque);
     ajustarDesactivados();
+    if (bloque === 'presentacion') contarPresentacion();
     inicial.set(bloque, JSON.stringify(leerTarjeta(bloque)));
   }
 
-  const tarjetasPintadas = () => inicial.size > 0;
+  const grupoPintado = (grupo) => tarjetasDe(grupo).some((t) => inicial.has(t.dataset.bloque));
   const tarjetasTocadas = () => [...inicial].filter(([bloque, antes]) => JSON.stringify(leerTarjeta(bloque)) !== antes).map(([bloque]) => bloque);
 
-  async function puedeDejarAjustes(motivo) {
+  async function puedeDejarTarjetas(motivo) {
     const tocadas = tarjetasTocadas();
     if (!tocadas.length) return true;
     const titulos = tocadas.map((bloque) => $(`titulo-${bloque}`).textContent).join(', ');
     return confirmar({
-      titulo: 'Hay ajustes sin guardar',
+      titulo: 'Hay tarjetas sin guardar',
       texto: motivo === 'publicar'
         ? `Lo que has escrito en estas tarjetas no se publicará si no pulsas antes "Guardar": ${titulos}.`
         : `Se perderá lo que has escrito en: ${titulos}.`,
@@ -849,25 +917,26 @@
     });
   }
 
-  async function cargarAjustes() {
-    if (!tarjetasPintadas()) ponerEstado('estado-ajustes', 'Cargando los ajustes…');
+  async function cargarGrupo(grupo) {
+    if (!grupoPintado(grupo)) ponerEstado(`estado-${grupo}`, `Cargando los ${grupo}…`);
     try {
-      aplicarAjustes(await enCola(() => api('GET', 'ajustes')));
+      aplicarGrupo(grupo, await enCola(() => api('GET', grupo)));
     } catch (error) {
-      if (tarjetasPintadas()) avisarError(error);
-      else ponerEstado('estado-ajustes', error.message, cargarAjustes);
+      if (grupoPintado(grupo)) avisarError(error);
+      else ponerEstado(`estado-${grupo}`, error.message, () => cargarGrupo(grupo));
     }
   }
 
   // Las tarjetas que se están escribiendo se respetan, salvo las de "repintar".
-  function aplicarAjustes(ajustes, { repintar = [] } = {}) {
+  function aplicarGrupo(grupo, respuesta, { repintar = [] } = {}) {
+    const datos = GRUPOS[grupo].repartir(respuesta);
     const tocadas = tarjetasTocadas();
-    for (const { dataset: { bloque } } of tarjetas) {
-      if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, ajustes[bloque]);
+    for (const { dataset: { bloque } } of tarjetasDe(grupo)) {
+      if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, datos[bloque]);
     }
-    pintarBarra(ajustes);
-    ponerEstado('estado-ajustes', '');
-    $('tarjetas').hidden = false;
+    pintarBarra(datos);
+    ponerEstado(`estado-${grupo}`, '');
+    $(`tarjetas-${grupo}`).hidden = false;
   }
 
   // ---- Errores: { campo: mensaje }. En el horario el campo es "lunes.cena" y el mensaje va bajo el día.
@@ -910,6 +979,10 @@
     codigo_postal: (v) => (/^\d{5}$/.test(v) ? '' : 'Tiene que tener 5 cifras.'),
     localidad: (v) => (v ? '' : 'Escribe la localidad.'),
     provincia: (v) => (v ? '' : 'Escribe la provincia.'),
+    // Textos: del largo se ocupa el propio campo (maxlength).
+    antetitulo: (v) => (v ? '' : 'Escribe el antetítulo.'),
+    titulo: (v) => (v ? '' : 'Escribe el título.'),
+    texto: (v) => (v ? '' : 'Escribe el texto.'),
     aforo: (v) => (Number.isInteger(v) && v >= 1 && v <= 500 ? '' : 'Indica un número entero entre 1 y 500.'),
   };
 
@@ -940,7 +1013,7 @@
     return errores;
   }
 
-  async function guardarTarjeta(e) {
+  async function guardarTarjeta(grupo, e) {
     e.preventDefault();
     const { bloque } = e.target.dataset;
     const boton = e.target.querySelector('[type="submit"]');
@@ -954,11 +1027,11 @@
     boton.textContent = 'Guardando…';
     try {
       await enCola(async () => {
-        const nuevos = await api('PUT', `ajustes/${bloque}`, datos.mismos ? { mismos: true } : datos);
+        const nuevos = await api('PUT', GRUPOS[grupo].ruta(bloque), datos.mismos ? { mismos: true } : datos);
         // Si mientras tanto se ha seguido escribiendo, se respeta lo nuevo.
         const igual = JSON.stringify(leerTarjeta(bloque)) === JSON.stringify(datos);
         if (!igual) inicial.set(bloque, JSON.stringify(datos));
-        aplicarAjustes(nuevos, { repintar: igual ? [bloque] : [] });
+        aplicarGrupo(grupo, nuevos, { repintar: igual ? [bloque] : [] });
         const pendientes = nuevos.cambiados.some((campo) => campo.split('.')[0] === bloque);
         if (!PUBLICOS.includes(bloque)) avisar('Guardado. Ya está en uso.');
         else avisar(pendientes ? 'Guardado. Se verá en la web al publicar.' : 'Guardado. Es lo mismo que ya se ve en la web.');
@@ -970,7 +1043,9 @@
       boton.textContent = 'Guardar';
     }
   }
-  tarjetas.forEach((t) => t.addEventListener('submit', guardarTarjeta));
+  for (const grupo of Object.keys(GRUPOS)) {
+    tarjetasDe(grupo).forEach((t) => t.addEventListener('submit', (e) => guardarTarjeta(grupo, e)));
+  }
 
   // ---------- Arranque ----------
   (async () => {

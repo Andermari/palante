@@ -45,7 +45,7 @@ function validarPlato(datos, carta) {
     throw new ErrorDatos('Precio: como máximo dos decimales.', { campo: 'precio' });
   }
   if (!carta.categorias.some((c) => c.id === categoria)) {
-    throw new ErrorDatos('Categoría: elige una de las seis de la carta.', { campo: 'categoria' });
+    throw new ErrorDatos('Categoría: elige una de las de la carta.', { campo: 'categoria' });
   }
   if (!Array.isArray(alergenos) || alergenos.some((a) => !ALERGENOS.some((b) => b.id === a))) {
     throw new ErrorDatos('Alérgenos: hay alguno que no está en la lista oficial.', { campo: 'alergenos' });

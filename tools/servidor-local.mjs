@@ -13,7 +13,7 @@ import { dirname, extname, join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { generarPaginas, PAGINAS } from './generar-sitio.mjs';
+import { generarPaginas, paginasDe } from './generar-sitio.mjs';
 import {
   ajustesCambiados, cambiarPrivados, cambiarPublicos, contactoAvisos, enmascararEmail, esPublico, PRIVADOS_INICIALES,
   validarPublicos,
@@ -25,6 +25,7 @@ import {
   ahoraEnElBar, comprobarFecha, comprobarIdReserva, comprobarServicio, decidirReserva, fijarLimite,
   nuevaReserva, resumenServicio, serviciosConPendientes, validarAforo,
 } from './lib/reservas.mjs';
+import { cambiarBloque, cambiarPresentacion, textosCambiados, validarTextos } from './lib/textos.mjs';
 import { exigirCampos } from './lib/validar.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -121,28 +122,54 @@ function cambiarAjustes({ id: bloque, datos }) {
   return verAjustes();
 }
 
-// ---------- Publicar: la carta y los ajustes públicos van juntos ----------
+// ---------- Textos de "Sobre nosotros" ----------
+const leerTextos = () => {
+  const publicados = validarTextos(almacen.leerTextos());
+  return { publicados, borrador: almacen.leerBorradorTextos() ?? publicados };
+};
+
+const verTextos = () => {
+  const { borrador, publicados } = leerTextos();
+  return { ...verPendientes(), cambiados: textosCambiados(borrador, publicados), ...borrador };
+};
+
+function guardarTextos(cambiar) {
+  const { borrador, publicados } = leerTextos();
+  const nuevos = cambiar(borrador);
+  if (textosCambiados(nuevos, publicados).length) almacen.guardarBorradorTextos(nuevos);
+  else almacen.borrarBorradorTextos();
+  return verTextos();
+}
+
+const guardarPresentacion = ({ datos }) => guardarTextos((textos) => cambiarPresentacion(textos, datos));
+const guardarBloque = ({ id, datos }) => guardarTextos((textos) => cambiarBloque(textos, Number(id), datos));
+
+// ---------- Publicar: la carta, los ajustes públicos y los textos van juntos ----------
 function verPendientes() {
   const cartas = leerCartas();
   const ajustes = leerAjustes();
   const { total, ...platos } = contarCambios(cartas.borrador, cartas.publicada);
   const deAjustes = ajustesCambiados(ajustes.borrador, ajustes.publicados).length;
-  return { cambios: total + deAjustes, detalle: { ...platos, ajustes: deAjustes } };
+  const textos = leerTextos();
+  const deTextos = textosCambiados(textos.borrador, textos.publicados).length;
+  return { cambios: total + deAjustes + deTextos, detalle: { ...platos, ajustes: deAjustes, textos: deTextos } };
 }
 
 function borrarBorradores() {
   almacen.borrarBorrador();
   almacen.borrarBorradorAjustes();
+  almacen.borrarBorradorTextos();
 }
 
 function publicar() {
   const { cambios } = verPendientes();
   if (cambios) {
     const ajustes = leerAjustes().borrador;
+    const textos = leerTextos().borrador;
     const carta = { ...leerCartas().borrador, bar: ajustes.bar.nombre };
     // Las páginas se generan antes de escribir nada: si algo falla, la web se queda como estaba.
-    const paginas = generarPaginas({ carta, ajustes }, almacen.leerPaginas(PAGINAS));
-    almacen.publicar({ textoCarta: serializarCarta(carta), ajustes, paginas });
+    const paginas = generarPaginas({ carta, ajustes, textos }, almacen.leerPaginas(paginasDe(carta)));
+    almacen.publicar({ textoCarta: serializarCarta(carta), ajustes, textos, paginas });
     borrarBorradores();
     console.log(`Web publicada: ${cambios} ${cambios === 1 ? 'cambio' : 'cambios'}.`);
   }
@@ -270,6 +297,9 @@ const RUTAS = [
   ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
   ['GET', /^\/api\/ajustes$/, verAjustes],
   ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|avisos|reservas)$/, cambiarAjustes],
+  ['GET', /^\/api\/textos$/, verTextos],
+  ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion],
+  ['PUT', /^\/api\/textos\/bloques\/(\d+)$/, guardarBloque],
   ['GET', /^\/api\/reservas$/, verReservas],
   ['GET', /^\/api\/reservas\/estado$/, verEstado, { publica: true }],
   ['POST', /^\/api\/reservas$/, pedirReserva, { publica: true, antes: limitarPeticiones }],

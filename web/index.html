@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- metadatos:inicio -->
   <title>El Palante | Gastrobar en Errenteria: pintxos y raciones</title>
-  <meta name="description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <meta name="description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en El Palante.">
   <link rel="canonical" href="https://www.elpalante.example/">
 
   <meta property="og:type" content="website">
@@ -13,14 +13,14 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:url" content="https://www.elpalante.example/">
   <meta property="og:title" content="El Palante | Gastrobar en Errenteria: pintxos y raciones">
-  <meta property="og:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <meta property="og:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en El Palante.">
   <meta property="og:image" content="https://www.elpalante.example/img/galeria/11.jpg">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="1204">
   <meta property="og:image:alt" content="Barra con fuentes de pintxos y botellas de vino">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="El Palante | Gastrobar en Errenteria: pintxos y raciones">
-  <meta name="twitter:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a El Palante.">
+  <meta name="twitter:description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en El Palante.">
   <meta name="twitter:image" content="https://www.elpalante.example/img/galeria/11.jpg">
   <meta name="twitter:image:alt" content="Barra con fuentes de pintxos y botellas de vino">
   <!-- metadatos:fin -->
@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/comun.js" defer></script>
+  <script src="js/portada.js" defer></script>
   <!-- restaurante-jsonld:inicio -->
 <script type="application/ld+json">
 {
@@ -93,6 +94,7 @@
           <li class="solo-movil"><a href="index.html" aria-current="page"><span>Portada</span></a></li>
           <li><a href="carta.html"><span>Carta</span></a></li>
           <li><a href="galeria.html"><span>Galería</span></a></li>
+          <li><a href="sobre-nosotros.html"><span>Nosotros</span></a></li>
           <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
         </ul>
       </nav>
@@ -112,53 +114,81 @@
           <a class="boton" href="carta.html">Ver la carta</a>
         </div>
       </div>
-      <img class="foto" src="img/galeria/11.jpg" alt="Barra con fuentes de pintxos y botellas de vino" width="1600" height="1204" fetchpriority="high" decoding="async">
+      <div class="portada-fotos">
+        <div class="marco"><img class="foto" src="img/galeria/11.jpg" alt="Barra con fuentes de pintxos y botellas de vino" width="1600" height="1204" fetchpriority="high" decoding="async"></div>
+        <div class="marco"><img class="foto" src="img/galeria/8.jpg" alt="Plato de carne en salsa con patatas paja" width="2000" height="1500" decoding="async"></div>
+        <div class="marco"><img class="foto" src="img/carta/raciones.jpg" alt="Cucurucho de rebozados fritos con un cuenco de salsa blanca" width="2000" height="1500" decoding="async"></div>
+      </div>
     </section>
 
-    <section class="destacados contenedor" aria-labelledby="titulo-destacados">
-      <h2 class="oculto" id="titulo-destacados">Lo que nos define</h2>
-      <ul role="list">
-        <li><h3>Premio José Corcuera 2023</h3><p>Reconocimiento al bacalao más tradicional.</p></li>
-        <li><h3>Bodega</h3><p>Vinos por copa y por botella para acompañar la carta.</p></li>
-        <li><h3>Cocina de barra</h3><p>Pintxos y raciones para picar algo o quedarse a comer.</p></li>
+    <div class="contenedor">
+      <!-- franja:inicio -->
+      <address class="franja">
+        <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Pje. Aitzbitarte, 4 · Errenteria</span>
+        <a href="tel:+34625735403"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>+34 625 735 403</a>
+        <a class="solo-escritorio" href="mailto:barflores530@gmail.com"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>barflores530@gmail.com</a>
+      </address>
+      <!-- franja:fin -->
+    </div>
+
+    <section class="la-carta contenedor" aria-labelledby="titulo-carta">
+      <div class="la-carta-texto" data-entrada>
+        <h2 id="titulo-carta">La carta</h2>
+        <!-- recuento:inicio -->
+        <p class="parrafo">Sesenta y tres platos y vinos, entre pintxos de barra, raciones para compartir y cocina de siempre.</p>
+        <!-- recuento:fin -->
+        <a class="enlace" href="carta.html">Ver<span class="solo-movil">la</span><span class="solo-escritorio"> la carta</span> entera</a>
+      </div>
+      <!-- categorias:inicio -->
+      <ul class="categorias" role="list">
+        <li data-entrada><a href="carta.html#pintxos"><span class="nombre">Pintxos</span> <span class="desde">desde 1,90 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#ensaladas"><span class="nombre">Ensaladas</span> <span class="desde">desde 9,50 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#vinos"><span class="nombre">Vinos</span> <span class="desde">desde 3,50 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#hamburguesas"><span class="nombre">Hamburguesas</span> <span class="desde">desde 7,90 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#bokatas"><span class="nombre">Bokatas</span> <span class="desde">desde 7,90 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#primeros-y-segundos"><span class="nombre">Primeros y segundos</span> <span class="desde">desde 5,90 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li data-entrada><a href="carta.html#postres"><span class="nombre">Postres</span> <span class="desde">desde 2,00 €<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
       </ul>
+      <!-- categorias:fin -->
     </section>
 
-    <section class="bloque contenedor" aria-labelledby="titulo-cocina">
-      <div class="bloque-titulo">
+    <section class="mesa-hoy" aria-labelledby="titulo-mesa">
+      <div class="contenedor">
+        <h2 id="titulo-mesa" data-entrada>¿Mesa para hoy?</h2>
+        <p data-entrada>Pídela en un minuto. El bar te la confirma por teléfono.</p>
+        <div class="mesa-hoy-acciones" data-entrada>
+          <a class="boton boton-negro" href="reservar.html">Reservar mesa</a>
+          <!-- llamar:inicio -->
+          <a class="enlace" href="tel:+34625735403">o llama al +34 625 735 403</a>
+          <!-- llamar:fin -->
+        </div>
+      </div>
+    </section>
+
+    <section class="premio contenedor" aria-labelledby="titulo-premio">
+      <p class="antetitulo" data-entrada>Premio José Corcuera 2023</p>
+      <h2 id="titulo-premio" data-entrada>Reconocidos por el bacalao más tradicional.</h2>
+    </section>
+
+    <section class="de-cocina contenedor" aria-labelledby="titulo-cocina">
+      <div class="bloque-titulo" data-entrada>
         <h2 id="titulo-cocina">De nuestra cocina</h2>
         <a class="enlace" href="galeria.html">Ver galería</a>
       </div>
       <ul class="cocina" role="list">
-        <li><img class="foto" src="img/galeria/8.jpg" alt="Plato de carne en salsa con patatas paja" width="2000" height="1500" loading="lazy" decoding="async"></li>
-        <li><img class="foto" src="img/galeria/15.jpg" alt="Cazuela de patatas con salsa brava y alioli" width="2040" height="1536" loading="lazy" decoding="async"></li>
-        <li><img class="foto" src="img/galeria/27.jpg" alt="Ensaladas de lechuga, tomate y verduras en platos blancos" width="2000" height="1500" loading="lazy" decoding="async"></li>
-      </ul>
-    </section>
-
-    <section class="bloque contenedor" aria-labelledby="titulo-carta">
-      <div class="bloque-titulo">
-        <h2 id="titulo-carta">La carta</h2>
-        <a class="enlace" href="carta.html">Ver la carta</a>
-      </div>
-      <p class="parrafo">De la txistorra y el bacalao frito de la barra a las raciones para compartir, con vinos y postres.</p>
-      <ul class="categorias" role="list">
-        <li><a href="carta.html#pintxos">Pintxos</a></li>
-        <li><a href="carta.html#ensaladas">Ensaladas</a></li>
-        <li><a href="carta.html#vinos">Vinos</a></li>
-        <li><a href="carta.html#hamburguesas">Hamburguesas</a></li>
-        <li><a href="carta.html#primeros-y-segundos">Primeros y segundos</a></li>
-        <li><a href="carta.html#postres">Postres</a></li>
+        <li data-entrada><img class="foto" src="img/galeria/15.jpg" alt="Cazuela de patatas con salsa brava y alioli" width="2040" height="1536" loading="lazy" decoding="async"></li>
+        <li data-entrada><img class="foto" src="img/galeria/27.jpg" alt="Ensaladas de lechuga, tomate y verduras en platos blancos" width="2000" height="1500" loading="lazy" decoding="async"></li>
+        <li data-entrada><img class="foto" src="img/galeria/20.jpg" alt="Tabla de quesos con nueces y barritas de pan" width="2000" height="1500" loading="lazy" decoding="async"></li>
       </ul>
     </section>
 
     <div class="dos-columnas contenedor">
-      <section class="bloque" aria-labelledby="titulo-equipo">
+      <section class="bloque" aria-labelledby="titulo-equipo" data-entrada>
         <h2 id="titulo-equipo">El equipo</h2>
         <p class="parrafo">Somos un equipo joven, con experiencia en cocina y muchas ganas. Cuidamos cada detalle, desde el producto hasta el trato en la barra.</p>
-        <p class="parrafo">En 2023 recibimos el Premio José Corcuera por nuestro bacalao, de elaboración tradicional.</p>
+        <p><a class="enlace" href="sobre-nosotros.html">Conócenos</a></p>
       </section>
-      <section class="bloque" aria-labelledby="titulo-donde">
+      <section class="bloque" aria-labelledby="titulo-donde" data-entrada>
         <h2 id="titulo-donde">Dónde estamos</h2>
         <!-- donde:inicio -->
         <address class="contacto">
@@ -185,6 +215,7 @@
         <a href="index.html">Portada</a>
         <a href="carta.html">Carta</a>
         <a href="galeria.html">Galería</a>
+        <a href="sobre-nosotros.html">Nosotros</a>
         <a href="reservar.html">Reservar</a>
       </nav>
     </div>

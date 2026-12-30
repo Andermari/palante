@@ -1,19 +1,22 @@
-// Genera las páginas de la web a partir de la carta y de los ajustes publicados.
+// Genera las páginas de la web a partir de la carta, los ajustes y los textos publicados.
 //
 //   node tools/generar-sitio.mjs      (desde la raíz del repo)
 //
-// Lee web/data/carta.json y web/data/ajustes.json y reescribe en las cinco páginas solo lo que hay entre
+// Lee carta.json, ajustes.json y textos.json de web/data/ y reescribe en las páginas de web/ solo lo que hay entre
 // marcas <!-- nombre:inicio --> y <!-- nombre:fin -->. El resto se edita a mano.
+// Las de web/imprimir/ (carta para imprimir) las escribe enteras tools/generar-impresion.mjs.
 // Ejecutarlo dos veces seguidas da el mismo resultado.
 // El servidor local usa la misma función (generarPaginas) al pulsar "Publicar" en el panel.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generarCarta } from './generar-carta.mjs';
+import { enEuros, generarCarta, medidasJpeg, soloVisibles, traducir } from './generar-carta.mjs';
+import { generarImpresion, paginasImpresion } from './generar-impresion.mjs';
 import { agruparHorario, direccionCompleta, direccionCorta, validarPublicos } from './lib/ajustes.mjs';
 import { esPrograma } from './lib/cli.mjs';
 import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { validarTextos } from './lib/textos.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
@@ -30,13 +33,13 @@ const METADATOS = {
   'index.html': ({ bar }) => ({
     ruta: '',
     titulo: `${bar.nombre} | Gastrobar en ${bar.localidad}: pintxos y raciones`,
-    descripcion: `Gastrobar en ${bar.localidad}, ${bar.provincia}. Pintxos de barra, raciones, hamburguesas y vinos por copa o botella. Mira la carta y ven a comer o cenar a ${bar.nombre}.`,
+    descripcion: `Gastrobar en ${bar.localidad}, ${bar.provincia}. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en ${bar.nombre}.`,
     foto: FOTO_BARRA,
   }),
-  'carta.html': ({ bar }) => ({
+  'carta.html': ({ bar }, { categorias }) => ({
     ruta: 'carta.html',
     titulo: `Carta de ${bar.nombre} | Pintxos y raciones en ${bar.localidad}`,
-    descripcion: `Carta con precios del gastrobar ${bar.nombre}, en ${bar.localidad}: pintxos, ensaladas, hamburguesas, primeros y segundos, postres y vinos por copa o por botella.`,
+    descripcion: `Carta con precios del gastrobar ${bar.nombre}, en ${bar.localidad}: ${categorias.map((c) => traducir(c.nombre).toLocaleLowerCase('es')).join(', ')}.`,
     foto: { ruta: 'img/carta/raciones.jpg', ancho: 2000, alto: 1500, alt: 'Cucurucho de rebozados fritos con un cuenco de salsa blanca' },
   }),
   'galeria.html': ({ bar }) => ({
@@ -44,6 +47,12 @@ const METADATOS = {
     titulo: `Galería de fotos | ${bar.nombre}, gastrobar en ${bar.localidad}`,
     descripcion: `Fotos de la cocina y la barra de ${bar.nombre}, gastrobar en ${bar.localidad}: pintxos, raciones, ensaladas, tablas de quesos, pescados, guisos, postres y bebidas.`,
     foto: { ruta: 'img/galeria/8.jpg', ancho: 2000, alto: 1500, alt: 'Plato de carne en salsa con patatas paja' },
+  }),
+  'sobre-nosotros.html': ({ bar }) => ({
+    ruta: 'sobre-nosotros.html',
+    titulo: `Sobre nosotros | ${bar.nombre}, gastrobar en ${bar.localidad}`,
+    descripcion: `Quiénes somos en ${bar.nombre}, gastrobar en ${bar.localidad}: un equipo joven con experiencia en cocina, producto cuidado y trato cercano. Conócenos y reserva mesa.`,
+    foto: FOTO_BARRA,
   }),
   'reservar.html': ({ bar, contacto }) => ({
     ruta: 'reservar.html',
@@ -53,8 +62,8 @@ const METADATOS = {
   }),
 };
 
-function htmlMetadatos(ajustes, pagina) {
-  const { ruta, titulo, descripcion, foto } = METADATOS[pagina](ajustes);
+function htmlMetadatos(ajustes, carta, pagina) {
+  const { ruta, titulo, descripcion, foto } = METADATOS[pagina](ajustes, carta);
   const meta = (atributo, nombre, valor) => `  <meta ${atributo}="${nombre}" content="${escapar(valor)}">`;
   const url = `${DOMINIO}/${ruta}`;
   const imagen = `${DOMINIO}/${foto.ruta}`;
@@ -165,6 +174,75 @@ function htmlDonde({ contacto, bar, horario }) {
   ].join('\n');
 }
 
+// ---------- Portada ----------
+const htmlFranja = ({ contacto, bar }) => [
+  '      <address class="franja">',
+  `        <span>${ICONO_LUGAR}${escapar(bar.calle)} · ${escapar(bar.localidad)}</span>`,
+  `        <a href="${enlaceTelefono(contacto.telefono)}">${ICONO_TELEFONO}${escapar(contacto.telefono)}</a>`,
+  `        <a class="solo-escritorio" href="mailto:${escapar(contacto.email)}">${ICONO_EMAIL}${escapar(contacto.email)}</a>`,
+  '      </address>',
+].join('\n');
+
+const UNIDADES = [
+  'cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce',
+  'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés',
+  'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve',
+];
+const DECENAS = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+
+// Con letra hasta 99, para abrir frase ("Cincuenta platos"); a partir de ahí, con cifras.
+function numeroConLetra(n) {
+  if (n > 99) return String(n);
+  const unidades = n % 10;
+  const texto = UNIDADES[n] ?? DECENAS[Math.floor(n / 10)] + (unidades ? ` y ${UNIDADES[unidades]}` : '');
+  return texto[0].toUpperCase() + texto.slice(1);
+}
+
+// El recuento incluye los vinos, por eso la frase los nombra.
+function htmlRecuento(ajustes, { categorias }) {
+  const total = categorias.reduce((suma, { platos }) => suma + platos.length, 0);
+  return `        <p class="parrafo">${numeroConLetra(total)} platos y vinos, entre pintxos de barra, raciones para compartir y cocina de siempre.</p>`;
+}
+
+const FLECHA = icono('<path d="M5 12h14M13 6l6 6-6 6"/>');
+const htmlCategorias = (ajustes, { categorias }) => [
+  '      <ul class="categorias" role="list">',
+  ...categorias.map(({ id, nombre, platos }) => {
+    const minimo = enEuros(Math.min(...platos.map((p) => p.precio)));
+    return `        <li data-entrada><a href="carta.html#${escapar(id)}"><span class="nombre">${escapar(traducir(nombre))}</span> <span class="desde">desde ${minimo}${FLECHA}</span></a></li>`;
+  }),
+  '      </ul>',
+].join('\n');
+
+const htmlLlamar = ({ contacto }) =>
+  `          <a class="enlace" href="${enlaceTelefono(contacto.telefono)}">o llama al ${escapar(contacto.telefono)}</a>`;
+
+// ---------- Sobre nosotros ----------
+const htmlPresentacion = (ajustes, carta, { presentacion }) => `      <p>${escapar(presentacion)}</p>`;
+
+// Solo la primera foto se carga de entrada. El lado de cada foto en escritorio lo decide el CSS.
+function htmlHistoria({ imagen, imagen_alt: alt, antetitulo, titulo, texto }, posicion) {
+  const { ancho, alto } = medidasJpeg(imagen);
+  const carga = posicion === 0 ? '' : ' loading="lazy"';
+  return [
+    '      <section class="historia">',
+    `        <img class="foto" src="${escapar(imagen)}" alt="${escapar(alt)}" width="${ancho}" height="${alto}"${carga} decoding="async" data-entrada>`,
+    '        <div data-entrada>',
+    `          <p class="antetitulo">${escapar(antetitulo)}</p>`,
+    `          <h2>${escapar(titulo)}</h2>`,
+    `          <p class="parrafo">${escapar(texto)}</p>`,
+    '        </div>',
+    '      </section>',
+  ].join('\n');
+}
+
+function htmlHistorias(ajustes, carta, { bloques }) {
+  const visibles = bloques.filter((b) => b.visible);
+  if (!visibles.length) return '';
+  return ['    <div class="historias contenedor">', ...visibles.map(htmlHistoria), '    </div>'].join('\n');
+}
+
+// ---------- Reservar ----------
 const htmlSinJavaScript = ({ contacto }) =>
   `        <noscript><p class="aviso">Para reservar, llámanos al ${htmlTelefono(contacto.telefono)}.</p></noscript>`;
 const htmlCerradas = ({ contacto }) =>
@@ -175,13 +253,17 @@ const htmlSinServicio = ({ contacto }) =>
   `          <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>Las reservas por la web estarán disponibles pronto. Mientras tanto, llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
 
 // ---------- Páginas ----------
-// Qué función escribe cada bloque marcado de cada página.
-const comunes = (pagina) => ({ metadatos: (a) => htmlMetadatos(a, pagina), marca: (a) => htmlMarca(a), pie: htmlPie });
+// Qué función escribe cada bloque marcado de cada página. Reciben los ajustes, la carta sin los platos ocultos y los textos.
+const comunes = (pagina) => ({ metadatos: (a, carta) => htmlMetadatos(a, carta, pagina), marca: (a) => htmlMarca(a), pie: htmlPie });
 const BLOQUES = {
   'index.html': {
     ...comunes('index.html'),
     'restaurante-jsonld': jsonldRestaurante,
     antetitulo: ({ bar }) => `        <p class="antetitulo">Gastrobar en ${escapar(bar.localidad)}</p>`,
+    franja: htmlFranja,
+    recuento: htmlRecuento,
+    categorias: htmlCategorias,
+    llamar: htmlLlamar,
     donde: htmlDonde,
   },
   'carta.html': {
@@ -191,6 +273,12 @@ const BLOQUES = {
   'galeria.html': {
     ...comunes('galeria.html'),
     entradilla: ({ bar }) => `      <p class="entradilla">Pintxos, raciones y platos de nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
+  },
+  'sobre-nosotros.html': {
+    ...comunes('sobre-nosotros.html'),
+    presentacion: htmlPresentacion,
+    historias: htmlHistorias,
+    llamar: htmlLlamar,
   },
   'reservar.html': {
     ...comunes('reservar.html'),
@@ -206,30 +294,39 @@ const BLOQUES = {
   },
 };
 
-export const PAGINAS = Object.keys(BLOQUES);
+const CON_MARCAS = Object.keys(BLOQUES);
+export const paginasDe = (carta) => [...CON_MARCAS, ...paginasImpresion(carta)];
 
-// "originales" es { 'index.html': texto, ... }. Devuelve lo mismo con las páginas actualizadas, sin escribirlas.
-export function generarPaginas({ carta, ajustes }, originales) {
+// "originales" es { 'index.html': texto, ... }, con las páginas de paginasDe(carta); las de imprimir/ pueden faltar (null).
+// Devuelve lo mismo con las páginas actualizadas, sin escribirlas.
+export function generarPaginas({ carta, ajustes, textos }, originales) {
   const publicos = validarPublicos(ajustes);
-  return Object.fromEntries(PAGINAS.map((pagina) => {
-    const original = originales[pagina];
-    const finDeLinea = original.includes('\r\n') ? '\r\n' : '\n';
-    let html = original.replaceAll('\r\n', '\n');
+  const publicados = validarTextos(textos);
+  const visible = soloVisibles(carta);
+  const conMarcas = CON_MARCAS.map((pagina) => {
+    let html = originales[pagina].replaceAll('\r\n', '\n');
     for (const [bloque, escribir] of Object.entries(BLOQUES[pagina])) {
-      html = reemplazar(html, bloque, escribir(publicos), pagina);
+      html = reemplazar(html, bloque, escribir(publicos, visible, publicados), pagina);
     }
     // El nombre del bar sale siempre de los ajustes.
     if (pagina === 'carta.html') html = generarCarta({ ...carta, bar: publicos.bar.nombre }, html);
-    return [pagina, html.replaceAll('\n', finDeLinea)];
-  }));
+    return [pagina, html];
+  });
+  const paginas = [...conMarcas, ...Object.entries(generarImpresion(carta, publicos))];
+  // Cada página conserva sus saltos de línea: en Windows, git puede haberlos puesto como \r\n.
+  return Object.fromEntries(paginas.map(([pagina, html]) =>
+    [pagina, originales[pagina]?.includes('\r\n') ? html.replaceAll('\n', '\r\n') : html]));
 }
 
 export function ejecutar() {
   const leer = (...ruta) => readFileSync(join(WEB, ...ruta), 'utf8');
   const leerDatos = (nombre) => JSON.parse(leer('data', nombre).replace(/^\uFEFF/, ''));
-  const originales = Object.fromEntries(PAGINAS.map((p) => [p, leer(p)]));
-  const nuevas = generarPaginas({ carta: leerDatos('carta.json'), ajustes: leerDatos('ajustes.json') }, originales);
-  const cambiadas = PAGINAS.filter((p) => nuevas[p] !== originales[p]);
+  const carta = leerDatos('carta.json');
+  const paginas = paginasDe(carta);
+  const originales = Object.fromEntries(paginas.map((p) => [p, existsSync(join(WEB, p)) ? leer(p) : null]));
+  const nuevas = generarPaginas({ carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json') }, originales);
+  const cambiadas = paginas.filter((p) => nuevas[p] !== originales[p]);
+  mkdirSync(join(WEB, 'imprimir'), { recursive: true });
   for (const pagina of cambiadas) writeFileSync(join(WEB, pagina), nuevas[pagina]);
   console.log(cambiadas.length ? `Páginas actualizadas: ${cambiadas.join(', ')}.` : 'Sin cambios: las páginas ya están al día.');
 }

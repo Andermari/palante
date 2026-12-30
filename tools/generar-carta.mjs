@@ -17,10 +17,10 @@ import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
 const IDIOMA = 'es';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
-const traducir = (campo) => campo?.[IDIOMA] ?? '';
+export const traducir = (campo) => campo?.[IDIOMA] ?? '';
 
 // Ancho y alto reales de un JPEG, leídos de su cabecera (bloque SOF).
-function medidasJpeg(rutaRelativa) {
+export function medidasJpeg(rutaRelativa) {
   const ruta = join(WEB, rutaRelativa);
   if (!existsSync(ruta)) throw new Error(`No existe la foto ${rutaRelativa} (se busca dentro de web/)`);
   const b = readFileSync(ruta);
@@ -37,8 +37,16 @@ function medidasJpeg(rutaRelativa) {
   throw new Error(`No se pueden leer las medidas de ${rutaRelativa}`);
 }
 
-function precioVisible(plato) {
-  const precio = `${plato.precio.toFixed(2).replace('.', ',')}\u00a0€`;
+// Foto muy alargada (el doble de ancha que de alta, o más): se enseña entera y encima de los platos, sin recortar.
+export function esApaisada(rutaRelativa) {
+  const { ancho, alto } = medidasJpeg(rutaRelativa);
+  return ancho >= alto * 2;
+}
+
+export const enEuros = (importe) => `${importe.toFixed(2).replace('.', ',')}\u00a0€`;
+
+export function precioVisible(plato) {
+  const precio = enEuros(plato.precio);
   return plato.formato ? `${precio} / ${traducir(plato.formato)}` : precio;
 }
 
@@ -57,10 +65,11 @@ function htmlPlato(plato) {
   ].join('\n');
 }
 
-function htmlCategoria(categoria, posicion) {
+function htmlCategoria(categoria, fotosAntes) {
   const id = escapar(categoria.id);
-  // Las fotos alternan de lado en escritorio según la posición de la categoría.
-  const clase = !categoria.imagen ? 'sin-foto' : posicion % 2 === 0 ? 'foto-izquierda' : 'foto-derecha';
+  // Las fotos alternan de lado en escritorio; no cuentan las categorías sin foto ni las que la llevan encima.
+  const conLado = categoria.imagen && !esApaisada(categoria.imagen);
+  const clase = !conLado ? `sin-foto${categoria.imagen ? ' foto-encima' : ''}` : fotosAntes % 2 === 0 ? 'foto-izquierda' : 'foto-derecha';
   const lineas = [`      <section class="categoria ${clase}" id="${id}" aria-labelledby="titulo-${id}">`];
   if (categoria.imagen) {
     const { ancho, alto } = medidasJpeg(categoria.imagen);
@@ -117,7 +126,7 @@ const jsonldMenu = (carta) =>
     })),
   });
 
-const soloVisibles = (datos) => ({
+export const soloVisibles = (datos) => ({
   ...datos,
   categorias: datos.categorias
     .map((c) => ({ ...c, platos: c.platos.filter((p) => p.disponible !== false) }))
@@ -129,7 +138,8 @@ export function generarCarta(datos, original) {
   const carta = soloVisibles(datos);
   let html = reemplazar(original, 'menu-jsonld', jsonldMenu(carta), 'carta.html');
   html = reemplazar(html, 'indice', htmlIndice(carta.categorias), 'carta.html');
-  return reemplazar(html, 'carta', carta.categorias.map(htmlCategoria).join('\n\n'), 'carta.html');
+  const categorias = carta.categorias.map((c, i) => htmlCategoria(c, carta.categorias.slice(0, i).filter((x) => x.imagen && !esApaisada(x.imagen)).length));
+  return reemplazar(html, 'carta', categorias.join('\n\n'), 'carta.html');
 }
 
 if (esPrograma(import.meta.url)) import('./generar-sitio.mjs').then(({ ejecutar }) => ejecutar());

@@ -1,0 +1,29 @@
+{
+  "presentacion": "Somos un equipo joven, con experiencia en cocina y mucha ilusión puesta en este proyecto. Cuidamos cada detalle, desde el producto hasta el ambiente de la barra, y el trato cercano es parte de la casa.",
+  "bloques": [
+    {
+      "imagen": "img/equipo/premio-bacalao.jpg",
+      "imagen_alt": "Dos personas posan con un diploma ante un panel de patrocinadores",
+      "antetitulo": "Premio José Corcuera 2023",
+      "titulo": "El bacalao más tradicional",
+      "texto": "En 2023 recibimos el Premio José Corcuera al bacalao más tradicional. Lo cocinamos con la técnica de siempre y un toque propio, y sigue en la carta.",
+      "visible": true
+    },
+    {
+      "imagen": "img/equipo/apm-meme.jpg",
+      "imagen_alt": "Un hombre sonríe con un ramo de flores y un trofeo con el número 2",
+      "antetitulo": "En la tele",
+      "titulo": "Una frase que se hizo meme",
+      "texto": "Una frase nuestra salió en el programa APM y acabó entre sus memes más repetidos. Sin buscarlo, El Palante se dio a conocer en toda España.",
+      "visible": true
+    },
+    {
+      "imagen": "img/equipo/relaciones-profesionales.jpg",
+      "imagen_alt": "Dos hombres posan sonrientes en un aeropuerto",
+      "antetitulo": "De dónde venimos",
+      "titulo": "Cocinas de Europa",
+      "texto": "Antes de abrir El Palante trabajamos en restaurantes de varios países de Europa y junto a cocineros con estrella Michelin. Esa experiencia está en cada plato.",
+      "visible": true
+    }
+  ]
+}

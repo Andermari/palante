@@ -1,0 +1,119 @@
+/* Carta para imprimir (web/imprimir/). Usa las variables y los botones de styles.css.
+   Las medidas de letra van en px: 12 px son 9 pt en papel y 15 px son 11,25 pt.
+   tools/generar-impresion.mjs reparte los platos en hojas contando con estas medidas: si cambias una, revisa allí. */
+
+@page { size: A4; margin: 17mm 19mm 15mm; }
+
+.para-imprimir { --gris: #5e5e5e; --linea-papel: #767676; display: block; min-height: 0; background: #ececec; }
+
+/* ---------- Barra (no se imprime) ---------- */
+.barra { position: sticky; top: 0; z-index: 5; background: var(--fondo); border-bottom: 1px solid var(--linea); }
+.barra-principal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 10px 20px; }
+.barra-nombre { margin-right: auto; font-weight: 600; letter-spacing: 0.1em; overflow-wrap: anywhere; }
+.barra .boton { height: 44px; font-size: 15px; }
+.barra-secciones { border-top: 1px solid var(--linea); }
+.barra-secciones > div { display: flex; gap: 24px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.barra-secciones a {
+  flex: none; display: inline-flex; align-items: center; height: 44px; border-block: 2px solid transparent;
+  font-size: 14px; font-weight: 500; color: var(--gris); text-decoration: none; white-space: nowrap;
+}
+.barra-secciones a:hover { color: var(--texto); }
+.barra-secciones a[aria-current] { color: var(--texto); border-bottom-color: var(--texto); }
+.barra-secciones a:focus-visible { outline-offset: -2px; }
+@media (scripting: none) { .barra .boton { display: none; } }
+
+/* ---------- Hoja ---------- */
+/* Altura mínima, nunca fija: si algo no cabe, la hoja crece y el navegador la sigue en la siguiente. */
+.hoja { display: flex; flex-direction: column; background: var(--fondo); overflow-wrap: anywhere; }
+.hoja p, .hoja h2, .hoja h3 { letter-spacing: 0; }
+.hoja li, .hoja header, .hoja-pie, .lado { break-inside: avoid; }
+.hoja h2, .hoja h3, .portadilla, .cabecera-hoja { break-after: avoid; }
+.importe { flex: none; font-weight: 500; white-space: nowrap; }
+.rotulo { font-size: 12px; font-weight: 500; text-transform: uppercase; color: var(--gris); }
+.hoja .rotulo { letter-spacing: 0.2em; }
+.cabecera-hoja { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.nombre-bar { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; letter-spacing: 0.12em; }
+.nombre-bar img { flex: none; width: 40px; height: 26px; object-fit: contain; }
+.hoja-pie {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  margin-top: auto; padding-top: 14px; font-size: 12px; line-height: 1.4; color: var(--gris);
+}
+/* La línea del pie va aparte para dejar aire por encima aunque la hoja esté llena. */
+.columnas, .cuerpo { padding-bottom: 20px; }
+.hoja-pie { border-top: 1px solid var(--texto); }
+.numeracion { flex: none; font-weight: 500; color: var(--texto); }
+
+/* ---------- Clásica: carta completa ---------- */
+.portadilla { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-bottom: 30px; text-align: center; }
+.portadilla img { width: 76px; height: 48px; object-fit: contain; }
+.portadilla h1 { font-size: 32px; font-weight: 500; line-height: 1.2; letter-spacing: 0.12em; }
+.clasica .cabecera-hoja { padding-bottom: 30px; }
+.columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; align-items: start; }
+.columnas section + section { margin-top: 30px; }
+.columnas h2 {
+  margin-bottom: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--texto);
+  font-size: 13px; font-weight: 600; line-height: 1.2; text-transform: uppercase;
+}
+.hoja.clasica h2 { letter-spacing: 0.14em; }
+.columnas li + li { margin-top: 9px; }
+.columnas li > div { display: flex; align-items: baseline; gap: 6px; font-size: 15px; line-height: 1.3; }
+.columnas h3 { min-width: 0; font-size: inherit; font-weight: 500; line-height: inherit; }
+.puntos { flex: 1; min-width: 14px; border-bottom: 1px dotted var(--linea-papel); transform: translateY(-4px); }
+.columnas p { margin-top: 1px; font-size: 12.5px; line-height: 1.35; color: var(--gris); }
+
+/* ---------- Editorial: una sección ---------- */
+.editorial .cabecera-hoja { padding-bottom: 14px; border-bottom: 1px solid var(--texto); }
+.cuerpo { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 48px; align-items: start; padding-top: 40px; }
+.lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.numero { font-size: 13px; font-weight: 600; color: var(--gris); }
+.editorial h1, .titulo { font-size: 38px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; }
+.hoja .titulo { letter-spacing: -0.03em; }
+.rayita { width: 40px; height: 6px; background: var(--marca); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.lado .foto { margin-top: 12px; aspect-ratio: 4 / 5; border-radius: 2px; }
+.cuerpo ul { border-top: 1px solid var(--linea-papel); }
+.cuerpo li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 20px;
+  padding: 11px 0; border-bottom: 1px solid var(--linea-papel); font-size: 16px; line-height: 1.25;
+}
+.cuerpo li > div { min-width: 0; }
+.cuerpo h2 { font-size: 17px; font-weight: 500; line-height: 1.25; }
+.cuerpo li p { margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--gris); }
+
+.titulo-largo h1, .titulo-largo .titulo { font-size: 28px; }
+
+/* Sin foto, o con una muy alargada: el título, más grande, encima, y la lista a todo el ancho. */
+.titulo-encima .cuerpo { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+.titulo-encima h1, .titulo-encima .titulo { font-size: 56px; }
+/* La foto alargada, entera y del ancho de una columna. */
+.titulo-encima .foto { width: 301px; aspect-ratio: auto; }
+.dos-listas .cuerpo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dos-listas .lado { grid-column: 1 / -1; }
+
+/* ---------- Pantalla ---------- */
+@media screen {
+  .para-imprimir main { padding: 32px 16px 48px; }
+  .hoja { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 17mm 19mm 15mm; box-shadow: 0 1px 4px rgb(0 0 0 / 14%); }
+  .hoja + .hoja { margin-top: 24px; }
+}
+
+/* En el móvil no cabe un A4 legible: la misma hoja, a una columna. Al imprimir sigue saliendo en A4. */
+@media screen and (max-width: 849px) {
+  .para-imprimir main { padding: 12px 12px 32px; }
+  .barra-principal .boton { flex: 1 1 100%; }
+  .hoja { width: 100%; min-height: 0; padding: 32px 20px 24px; }
+  .hoja + .hoja { margin-top: 12px; }
+  .columnas, .cuerpo, .dos-listas .cuerpo { grid-template-columns: minmax(0, 1fr); row-gap: 30px; }
+  .dos-listas ul + ul { margin-top: -30px; border-top: 0; } /* Las dos listas, seguidas. */
+  .lado .foto { aspect-ratio: 4 / 3; }
+  .titulo-encima .foto { width: 100%; max-width: max-content; aspect-ratio: auto; }
+  .titulo-encima h1, .titulo-encima .titulo { font-size: 44px; }
+  .hoja-pie { flex-direction: column; gap: 4px; }
+}
+
+/* ---------- Papel ---------- */
+@media print {
+  .para-imprimir { background: none; }
+  .barra { display: none; }
+  .hoja { min-height: 264mm; } /* Un milímetro menos que el hueco útil, para que nunca sobre una hoja en blanco. */
+  .hoja + .hoja { break-before: page; }
+}

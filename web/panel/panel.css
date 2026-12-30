@@ -34,12 +34,16 @@
 .p-lateral .marca { padding: 10px 0 10px 20px; }
 @media (min-width: 350px) { .p-lateral .marca { white-space: nowrap; } }
 @media (max-width: 349px) { .p-lateral .marca img { display: none; } }
-.p-pestanas { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 24px; padding: 0 20px; border-top: 1px solid var(--linea); }
+.p-pestanas { grid-row: 2; grid-column: 1 / -1; 
+  display: flex; gap: clamp(14px, 5vw, 24px); min-width: 0; padding: 0 20px; border-top: 1px solid var(--linea);
+  overflow-x: auto; scrollbar-width: none;
+}
 .p-pestanas a {
-  display: flex; align-items: center; min-height: 52px; margin-bottom: -1px; border-bottom: 1px solid transparent;
+  flex: none; display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid transparent;
   font-weight: 500; color: var(--texto-2); text-decoration: none;
 }
 .p-pestanas .p-icono { display: none; }
+.p-pestanas a:focus-visible { outline-offset: -2px; } /* Por fuera la recortaría el desplazamiento. */
 .p-pestanas a:hover { color: var(--texto); }
 .p-pestanas a[aria-current] { border-color: var(--texto); color: var(--texto); }
 .p-salidas { display: flex; padding-right: 10px; }
@@ -74,6 +78,9 @@
 }
 .p-chips button:hover { border-color: var(--texto); }
 .p-chips button[aria-pressed='true'] { border-color: var(--texto); background: var(--texto); color: var(--fondo); }
+
+.p-imprimir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.p-imprimir .boton { padding: 0 16px; }
 
 /* ---------- Lista de platos ---------- */
 .p-fila {
@@ -161,7 +168,21 @@
 .p-interruptor input:checked { background: var(--texto); }
 .p-interruptor input:checked::before { margin-left: 20px; }
 
-/* Horario: por defecto, un día debajo de otro; si la tarjeta es ancha, una tabla. */
+/* ---------- Textos ---------- */
+.p-textos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.p-cabecera h1 + .p-secundario { margin-top: 6px; }
+.p-con-foto { display: flex; align-items: flex-start; gap: 20px; }
+.p-con-foto img { flex: none; width: 96px; height: 120px; object-fit: cover; border-radius: 4px; background: var(--superficie); }
+.p-con-foto > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 379px) {
+  .p-con-foto { gap: 14px; }
+  .p-con-foto img { width: 72px; height: 90px; }
+}
+.p-pie-tarjeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.p-pie-tarjeta .p-casilla { align-self: center; }
+
+/* ---------- Horario ---------- */
+/* Por defecto, un día debajo de otro; si la tarjeta es ancha, una tabla. */
 .p-horario { container-type: inline-size; }
 #dias { border-top: 1px solid var(--linea); }
 .p-horario-titulos { display: none; }
@@ -272,9 +293,10 @@
   .p-alergenos .p-casilla { min-height: 36px; }
   .p-ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
   .p-ajustes > div { gap: 20px; }
+  .p-textos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   #sin-plato { display: flex; flex-direction: column; gap: 12px; }
 }
 
 /* Hueco al final para que el mensaje flotante no tape los últimos botones. */
-#vista-reservas .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
+#vista-reservas .p-principal, #vista-textos .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
 @media (min-width: 1100px) { .p-vista-carta { padding-bottom: 0; } .p-vista-carta .p-principal { padding-bottom: 88px; } }

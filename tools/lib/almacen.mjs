@@ -1,6 +1,6 @@
 // Guarda y lee los datos de la demo en ficheros. No sabe nada de reglas de negocio.
 // Las operaciones son síncronas a propósito: entre leer y escribir no se cuela otra petición.
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const esperar = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -42,12 +42,16 @@ function leerJson(ruta, siNoExiste) {
   }
 }
 
+const leerSiExiste = (ruta) => (existsSync(ruta) ? readFileSync(ruta, 'utf8') : null);
+
 export function crearAlmacen(raiz) {
   const rutas = {
     carta: join(raiz, 'web', 'data', 'carta.json'),
     ajustes: join(raiz, 'web', 'data', 'ajustes.json'),
+    textos: join(raiz, 'web', 'data', 'textos.json'),
     borrador: join(raiz, 'datos', 'carta.borrador.json'),
     borradorAjustes: join(raiz, 'datos', 'ajustes.borrador.json'),
+    borradorTextos: join(raiz, 'datos', 'textos.borrador.json'),
     privados: join(raiz, 'datos', 'ajustes-privados.json'),
     reservas: join(raiz, 'datos', 'reservas.json'),
     aforo: join(raiz, 'datos', 'aforo.json'),
@@ -60,12 +64,13 @@ export function crearAlmacen(raiz) {
   return {
     leerPublicada: () => leerJson(rutas.carta),
     leerAjustes: () => leerJson(rutas.ajustes),
-    leerPaginas: (paginas) => Object.fromEntries(paginas.map((p) => [p, readFileSync(rutaPagina(p), 'utf8')])),
+    leerTextos: () => leerJson(rutas.textos),
+    leerPaginas: (paginas) => Object.fromEntries(paginas.map((p) => [p, leerSiExiste(rutaPagina(p))])),
     // Publica todo o nada: si falla algún fichero, se recuperan los que ya se habían escrito.
     // Los datos van al final: mientras no cambien, el borrador sigue contando como pendiente.
-    publicar({ textoCarta, ajustes, paginas }) {
+    publicar({ textoCarta, ajustes, textos, paginas }) {
       const escritos = [];
-      const escribir = (ruta, contenido, anterior = readFileSync(ruta, 'utf8')) => {
+      const escribir = (ruta, contenido, anterior = leerSiExiste(ruta)) => {
         if (contenido === anterior) return;
         escribirAtomico(ruta, contenido);
         escritos.push([ruta, anterior]);
@@ -78,8 +83,12 @@ export function crearAlmacen(raiz) {
         for (const [pagina, html] of Object.entries(paginas)) escribir(rutaPagina(pagina), html);
         escribirDatos(rutas.carta, textoCarta);
         escribirDatos(rutas.ajustes, enTexto(ajustes));
+        escribirDatos(rutas.textos, enTexto(textos));
       } catch (error) {
-        for (const [ruta, anterior] of escritos.reverse()) escribirAtomico(ruta, anterior);
+        for (const [ruta, anterior] of escritos.reverse()) {
+          if (anterior === null) rmSync(ruta, { force: true });
+          else escribirAtomico(ruta, anterior);
+        }
         throw error;
       }
     },
@@ -90,6 +99,9 @@ export function crearAlmacen(raiz) {
     leerBorradorAjustes: () => leerJson(rutas.borradorAjustes, null),
     guardarBorradorAjustes: (ajustes) => guardar(rutas.borradorAjustes, ajustes),
     borrarBorradorAjustes: () => rmSync(rutas.borradorAjustes, { force: true }),
+    leerBorradorTextos: () => leerJson(rutas.borradorTextos, null),
+    guardarBorradorTextos: (textos) => guardar(rutas.borradorTextos, textos),
+    borrarBorradorTextos: () => rmSync(rutas.borradorTextos, { force: true }),
     leerPrivados: () => leerJson(rutas.privados, {}),
     guardarPrivados: (privados) => guardar(rutas.privados, privados),
     leerReservas: () => leerJson(rutas.reservas, []),

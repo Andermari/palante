@@ -64,6 +64,27 @@
       ]
     },
     {
+      "id": "bokatas",
+      "nombre": {"es": "Bokatas"},
+      "imagen": "img/galeria/32.jpg",
+      "imagen_alt": "Bocadillo de huevo cocido en pan de barra",
+      "platos": [
+        {"id": "tortilla-de-bacalao-2", "nombre": {"es": "Tortilla de bacalao"}, "descripcion": {"es": "Tortilla de bacalao."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "marquesia", "nombre": {"es": "Marquesia"}, "descripcion": {"es": "Bacon, quesos y pimientos verdes a la plancha."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "vegetal-de-atun", "nombre": {"es": "Vegetal de atún"}, "descripcion": {"es": "Tomate, mezclum, cebolla, atún, all i oli y huevo cocido."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "jamon-iberico-y-queso", "nombre": {"es": "Jamón ibérico y queso"}, "descripcion": {"es": "Jamón ibérico y queso, plancheado."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "arribi", "nombre": {"es": "Arribi"}, "descripcion": {"es": "Lomo, cebolla, quesos, bacon, patatas fritas, all i oli y un huevo frito."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "tortilla-de-chorizo", "nombre": {"es": "Tortilla de chorizo"}, "descripcion": {"es": "Tortilla de chorizo."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "pollo-all-i-oli", "nombre": {"es": "Pollo all i oli"}, "descripcion": {"es": "Pechuga de pollo, all i oli y bacon."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "donostiarra", "nombre": {"es": "Donostiarra"}, "descripcion": {"es": "Atún, anchoas y mahonesa."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "solomo", "nombre": {"es": "Solomo"}, "descripcion": {"es": "Lomo con quesos y pimientos rojos."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "iberico-green", "nombre": {"es": "Ibérico green"}, "descripcion": {"es": "Jamón ibérico con queso, pimientos verdes planchados y aceite de oliva."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "pollo-top", "nombre": {"es": "Pollo top"}, "descripcion": {"es": "Pechuga rebozada con cebolla pochada, quesos y pimientos verdes."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "norte-al-sur", "nombre": {"es": "Norte al sur"}, "descripcion": {"es": "Bonito con tomate natural, aceite de oliva, anchoas y pimientos del piquillo."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
+        {"id": "palante-clasico", "nombre": {"es": "Palante clásico"}, "descripcion": {"es": "Pechugas rebozadas con cebolla, un huevo y salsa de tomate."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true}
+      ]
+    },
+    {
       "id": "primeros-y-segundos",
       "nombre": {"es": "Primeros y segundos"},
       "imagen": "img/carta/especiales.jpg",

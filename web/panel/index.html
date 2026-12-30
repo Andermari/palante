@@ -51,6 +51,7 @@
       <nav class="p-pestanas" aria-label="Panel">
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
         <a href="#reservas"><svg class="p-icono" aria-hidden="true"><use href="#i-calendario"/></svg>Reservas</a>
+        <a href="#textos"><svg class="p-icono" aria-hidden="true"><use href="#i-editar"/></svg>Textos</a>
         <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
       </nav>
       <div class="p-salidas">
@@ -74,6 +75,11 @@
           </div>
         </div>
         <div class="p-chips" id="categorias" role="group" aria-label="Categorías"></div>
+        <div class="p-imprimir">
+          <a class="boton p-borde" href="../imprimir/carta.html" target="_blank" rel="noopener">Imprimir carta</a>
+          <a class="boton p-borde" id="imprimir-seccion" href="../imprimir/carta.html" target="_blank" rel="noopener">Imprimir esta sección</a>
+          <p class="p-secundario" id="aviso-imprimir" role="status" hidden>La carta impresa muestra lo publicado, sin los cambios pendientes.</p>
+        </div>
         <p class="p-estado" id="estado-carta" role="status"></p>
         <div id="tabla-platos" hidden>
           <div class="p-fila p-titulos" aria-hidden="true"><span>Plato</span><span>Precio (€)</span><span>Estado</span><span></span></div>
@@ -175,6 +181,35 @@
       </div>
     </main>
 
+    <!-- Textos de "Sobre nosotros": las tarjetas de los bloques las pinta panel.js -->
+    <main class="p-vista" id="vista-textos" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Textos</h1>
+            <p class="p-secundario">Lo que se lee en la página Sobre nosotros. Cambia en la web al pulsar Publicar.</p>
+          </div>
+        </div>
+        <p class="p-estado" id="estado-textos" role="status"></p>
+        <div class="p-textos" id="tarjetas-textos" hidden>
+          <form class="p-tarjeta" id="form-presentacion" data-bloque="presentacion" aria-labelledby="titulo-presentacion" novalidate>
+            <div>
+              <h2 id="titulo-presentacion">Presentación</h2>
+              <p class="p-secundario">El párrafo que abre la página.</p>
+            </div>
+            <div class="campo">
+              <label for="a-presentacion-texto">Texto</label>
+              <textarea id="a-presentacion-texto" name="texto" rows="6" maxlength="400" aria-describedby="cuenta-presentacion error-a-presentacion-texto"></textarea>
+              <p class="p-secundario" id="cuenta-presentacion"></p>
+              <p class="error" id="error-a-presentacion-texto" hidden></p>
+            </div>
+            <p class="error" id="error-a-presentacion" role="alert" hidden></p>
+            <button class="boton p-negro" type="submit">Guardar</button>
+          </form>
+        </div>
+      </div>
+    </main>
+
     <!-- Ajustes: el horario lo pinta panel.js, y la barra de publicar es la misma que la de Carta -->
     <main class="p-vista" id="vista-ajustes" hidden>
       <div class="p-principal">
@@ -182,7 +217,7 @@
           <h1>Ajustes</h1>
         </div>
         <p class="p-estado" id="estado-ajustes" role="status"></p>
-        <div class="p-ajustes" id="tarjetas" hidden>
+        <div class="p-ajustes" id="tarjetas-ajustes" hidden>
           <div>
             <form class="p-tarjeta" id="form-contacto" data-bloque="contacto" aria-labelledby="titulo-contacto" novalidate>
               <div>
