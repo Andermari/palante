@@ -6,7 +6,7 @@
     {
       "id": "pintxos",
       "nombre": {"es": "Pintxos"},
-      "imagen": "img/galeria/11.jpg",
+      "imagen": "img/galeria/11.webp",
       "imagen_alt": "Barra con fuentes de pintxos y botellas de vino",
       "platos": [
         {"id": "txistorra-de-arbizu", "nombre": {"es": "Txistorra de Arbizu"}, "descripcion": {"es": ""}, "precio": 1.9, "formato": null, "alergenos": [], "disponible": true},
@@ -26,7 +26,7 @@
     {
       "id": "ensaladas",
       "nombre": {"es": "Ensaladas"},
-      "imagen": "img/galeria/27.jpg",
+      "imagen": "img/galeria/27.webp",
       "imagen_alt": "Ensaladas de lechuga, tomate y verduras en platos blancos sobre la barra",
       "platos": [
         {"id": "pikillos", "nombre": {"es": "Pikillos"}, "descripcion": {"es": "Patata, atún, anchoas y aceitunas."}, "precio": 9.5, "formato": null, "alergenos": [], "disponible": true},
@@ -54,7 +54,7 @@
     {
       "id": "hamburguesas",
       "nombre": {"es": "Hamburguesas"},
-      "imagen": "img/carta/burgers.jpg",
+      "imagen": "img/carta/burgers.webp",
       "imagen_alt": "Rollitos rellenos de carne en platos blancos sobre la barra",
       "platos": [
         {"id": "bocata-pro", "nombre": {"es": "Bocata PRO"}, "descripcion": {"es": ""}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
@@ -66,7 +66,7 @@
     {
       "id": "bokatas",
       "nombre": {"es": "Bokatas"},
-      "imagen": "img/galeria/32.jpg",
+      "imagen": "img/galeria/32.webp",
       "imagen_alt": "Bocadillo de huevo cocido en pan de barra",
       "platos": [
         {"id": "tortilla-de-bacalao-2", "nombre": {"es": "Tortilla de bacalao"}, "descripcion": {"es": "Tortilla de bacalao."}, "precio": 7.9, "formato": null, "alergenos": [], "disponible": true},
@@ -87,7 +87,7 @@
     {
       "id": "primeros-y-segundos",
       "nombre": {"es": "Primeros y segundos"},
-      "imagen": "img/carta/especiales.jpg",
+      "imagen": "img/carta/especiales.webp",
       "imagen_alt": "Fuente de pescado a la plancha con un langostino y patatas",
       "platos": [
         {"id": "patatas-bravas-o-alioli", "nombre": {"es": "Patatas bravas o alioli"}, "descripcion": {"es": ""}, "precio": 5.9, "formato": null, "alergenos": [], "disponible": true},
@@ -109,7 +109,7 @@
     {
       "id": "postres",
       "nombre": {"es": "Postres"},
-      "imagen": "img/carta/postres.jpg",
+      "imagen": "img/carta/postres.webp",
       "imagen_alt": "Tarta con cobertura blanca y frutos secos picados",
       "platos": [
         {"id": "helados", "nombre": {"es": "Helados"}, "descripcion": {"es": "2 bolas."}, "precio": 4.0, "formato": null, "alergenos": [], "disponible": true},

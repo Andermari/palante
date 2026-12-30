@@ -1,5 +1,6 @@
 // Reglas de la carta. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP,
 // para poder llevarlas más adelante a otro alojamiento sin cambiarlas.
+import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
@@ -92,7 +93,39 @@ export function contarCambios(borrador, publicada) {
     else if (camposDistintos(plato, antes.get(id)).length) cambios.modificados += 1;
   }
   for (const id of antes.keys()) if (!ahora.has(id)) cambios.eliminados += 1;
-  return { ...cambios, total: cambios.anadidos + cambios.modificados + cambios.eliminados };
+  const secciones = seccionesDistintas(borrador, publicada, ['imagen']);
+  return { ...cambios, secciones, total: cambios.anadidos + cambios.modificados + cambios.eliminados + secciones };
+}
+
+// Cuántas secciones tienen distinta la foto (y, si se pide, su descripción).
+export const seccionesDistintas = (borrador, publicada, campos = ['imagen', 'imagen_alt']) => borrador.categorias.filter((c) => {
+  const previa = publicada.categorias.find((x) => x.id === c.id);
+  return campos.some((campo) => (c[campo] ?? null) !== (previa?.[campo] ?? null));
+}).length;
+
+// Lo mismo, contado con nombres. Una categoría que falta entera se dice una vez, con cuántos platos lleva.
+export function resumirCarta(borrador, publicada) {
+  const antes = platosPorId(publicada);
+  const ahora = platosPorId(borrador);
+  const solas = (una, otra) => una.categorias.filter((c) => !otra.categorias.some((x) => x.id === c.id));
+  const enteras = (accion, categorias) => categorias.map((c) =>
+    `${accion} la categoría ${c.nombre[IDIOMA]} y ${c.platos.length === 1 ? 'su plato' : `sus ${c.platos.length} platos`}.`);
+  const [quitadas, nuevas] = [solas(publicada, borrador), solas(borrador, publicada)];
+  const nombres = (platos, menos = []) => platos.filter((p) => !menos.some((c) => c.id === p.categoria)).map((p) => p.nombre);
+  const plato = { uno: 'un plato', varios: 'platos' };
+  const nombreDe = (id) => publicada.categorias.find((c) => c.id === id)?.nombre[IDIOMA] ?? id;
+  const cual = ({ imagen }) => imagen?.replace(/\.\w+$/, ''); // La misma foto en otro formato no es otra foto.
+  const conOtraFoto = borrador.categorias
+    .filter((c) => publicada.categorias.some((x) => x.id === c.id && cual(x) !== cual(c)))
+    .map((c) => nombreDe(c.id));
+  return [
+    ...enteras('Quitaría', quitadas),
+    frase('Quitaría', nombres([...antes.values()].filter((p) => !ahora.has(p.id)), quitadas), plato),
+    ...enteras('Añadiría', nuevas),
+    frase('Añadiría', nombres([...ahora.values()].filter((p) => !antes.has(p.id)), nuevas), plato),
+    frase('Cambiaría', nombres([...ahora.values()].filter((p) => antes.has(p.id) && camposDistintos(p, antes.get(p.id)).length)), plato),
+    frase('Cambiaría la foto de', conOtraFoto, { uno: 'una sección', varios: 'secciones' }),
+  ];
 }
 
 // Lo que el panel necesita para pintar la carta.
@@ -188,9 +221,38 @@ export function eliminarPlato(borrador, id) {
   return conPlatos(borrador, categoria.id, (platos) => platos.filter((p) => p.id !== id));
 }
 
+// ---------- Foto de cada sección ----------
+export const usaFoto = (carta, imagen) => carta.categorias.some((c) => c.imagen === imagen);
+
+// "foto" es una de la galería, o null para dejar la sección sin foto.
+export function ponerFoto(borrador, id, foto) {
+  const categoria = borrador.categorias.find((c) => c.id === id);
+  if (!categoria) throw new ErrorDatos('Esa sección no está en la carta.', { estado: 404 });
+  if ((categoria.imagen ?? null) === (foto?.imagen ?? null)) return borrador;
+  const nueva = { imagen: foto?.imagen ?? null, imagen_alt: foto?.descripcion ?? null };
+  return { ...borrador, categorias: borrador.categorias.map((c) => (c.id === id ? { ...c, ...nueva } : c)) };
+}
+
+// Las secciones que usan una foto que va a desaparecer vuelven a la publicada.
+export const cartaSinFotos = (borrador, publicada, perdidas) => ({
+  ...borrador,
+  categorias: borrador.categorias.map((c) => {
+    if (!perdidas.includes(c.imagen)) return c;
+    const previa = publicada.categorias.find((x) => x.id === c.id);
+    return { ...c, imagen: previa?.imagen ?? null, imagen_alt: previa?.imagen_alt ?? null };
+  }),
+});
+
+// Al cambiar la descripción de una foto, la siguen las secciones que usaban la anterior; un texto propio se respeta.
+export const describirFotoDeSecciones = (borrador, { imagen, descripcion: antes }, ahora) => ({
+  ...borrador,
+  categorias: borrador.categorias.map((c) =>
+    (c.imagen === imagen && (c.imagen_alt ?? '') === antes ? { ...c, imagen_alt: ahora } : c)),
+});
+
 // ---------- Texto de carta.json ----------
 // Un plato por línea, para que en git se vea qué plato cambió.
-function enLinea(valor, clave) {
+export function enLinea(valor, clave) {
   if (Array.isArray(valor)) return `[${valor.map((v) => enLinea(v)).join(', ')}]`;
   if (valor && typeof valor === 'object') {
     return `{${Object.entries(valor).map(([k, v]) => `${JSON.stringify(k)}: ${enLinea(v, k)}`).join(', ')}}`;

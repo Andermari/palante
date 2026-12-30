@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="panel.css">
+  <script src="convertir.js" defer></script>
   <script src="panel.js" defer></script>
 </head>
 <body>
@@ -23,6 +24,11 @@
     <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
     <symbol id="i-eliminar" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-imagen" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-email" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></symbol>
+    <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
@@ -51,7 +57,10 @@
       <nav class="p-pestanas" aria-label="Panel">
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
         <a href="#reservas"><svg class="p-icono" aria-hidden="true"><use href="#i-calendario"/></svg>Reservas</a>
+        <a href="#clientes"><svg class="p-icono" aria-hidden="true"><use href="#i-personas"/></svg>Clientes</a>
+        <a href="#galeria"><svg class="p-icono" aria-hidden="true"><use href="#i-imagen"/></svg>Galería</a>
         <a href="#textos"><svg class="p-icono" aria-hidden="true"><use href="#i-editar"/></svg>Textos</a>
+        <a href="#emails"><svg class="p-icono" aria-hidden="true"><use href="#i-email"/></svg>Emails</a>
         <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
       </nav>
       <div class="p-salidas">
@@ -65,8 +74,9 @@
       <div class="p-principal">
         <div class="p-cabecera">
           <h1>Carta</h1>
-          <button class="boton p-borde p-con-icono" type="button" id="anadir"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir plato</button>
+          <button class="boton p-borde p-con-icono" type="button" id="anadir" data-parte="carta"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir plato</button>
         </div>
+        <div id="desfasados" hidden></div>
         <div class="p-publicar" id="barra-publicar">
           <p id="cambios" role="status"><strong></strong> <span></span></p>
           <div>
@@ -83,7 +93,7 @@
         <p class="p-estado" id="estado-carta" role="status"></p>
         <div id="tabla-platos" hidden>
           <div class="p-fila p-titulos" aria-hidden="true"><span>Plato</span><span>Precio (€)</span><span>Estado</span><span></span></div>
-          <ul id="platos" role="list" aria-label="Platos"></ul>
+          <fieldset class="p-conjunto" data-parte="carta" aria-label="Platos"><ul id="platos" role="list" aria-label="Platos"></ul></fieldset>
         </div>
       </div>
       <aside class="p-edicion" aria-labelledby="titulo-plato">
@@ -141,8 +151,79 @@
       <div class="p-principal p-principal-reservas">
         <div class="p-cabecera">
           <h1>Reservas</h1>
-          <button class="boton p-borde" type="button" id="actualizar">Actualizar</button>
+          <button class="boton p-borde p-con-icono" type="button" id="anadir-reserva"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir reserva</button>
         </div>
+        <form class="p-tarjeta" id="form-mesa" aria-labelledby="titulo-mesa" novalidate hidden>
+          <div class="p-cabecera">
+            <h2 id="titulo-mesa" tabindex="-1"></h2>
+            <button class="p-boton-icono" type="button" id="cerrar-mesa" aria-label="Cerrar sin guardar"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+          </div>
+          <div class="p-campos">
+            <div class="campo">
+              <label for="m-fecha">Fecha</label>
+              <input type="date" id="m-fecha" name="fecha" aria-describedby="error-m-fecha">
+              <p class="error" id="error-m-fecha" hidden></p>
+            </div>
+            <fieldset class="campo">
+              <legend>Servicio</legend>
+              <div class="opciones">
+                <label><input type="radio" name="servicio" value="comida"><span>Comida</span></label>
+                <label><input type="radio" name="servicio" value="cena"><span>Cena</span></label>
+              </div>
+            </fieldset>
+            <div class="campo">
+              <label for="m-hora">Hora</label>
+              <input type="time" id="m-hora" name="hora" aria-describedby="error-m-hora">
+              <p class="error" id="error-m-hora" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="m-comensales">Comensales</label>
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" id="m-comensales" name="comensales" aria-describedby="error-m-comensales">
+              <p class="error" id="error-m-comensales" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="m-nombre">Nombre</label>
+              <input type="text" id="m-nombre" name="nombre" maxlength="80" autocomplete="off" aria-describedby="error-m-nombre">
+              <p class="error" id="error-m-nombre" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="m-telefono">Teléfono (opcional)</label>
+              <input type="tel" id="m-telefono" name="telefono" maxlength="25" autocomplete="off" aria-describedby="error-m-telefono">
+              <p class="error" id="error-m-telefono" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="m-email">Email (opcional)</label>
+              <input type="email" id="m-email" name="email" maxlength="120" autocomplete="off" aria-describedby="error-m-email">
+              <p class="error" id="error-m-email" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="m-comentario">Comentario (opcional)</label>
+              <input type="text" id="m-comentario" name="comentario" maxlength="500" autocomplete="off" placeholder="Trona, alergias, terraza" aria-describedby="error-m-comentario">
+              <p class="error" id="error-m-comentario" hidden></p>
+            </div>
+            <fieldset class="campo" id="m-estado">
+              <legend>Estado</legend>
+              <div class="opciones">
+                <label><input type="radio" name="estado" value="aceptada"><span>Aceptada</span></label>
+                <label><input type="radio" name="estado" value="pendiente"><span>Pendiente</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="campo" id="m-peso">
+              <legend>Qué van a tomar</legend>
+              <div class="opciones p-pesos">
+                <label><input type="radio" name="peso" value="1"><span>Menú o carta (1)</span></label>
+                <label><input type="radio" name="peso" value="0.5"><span>Bocadillo o ligero (0,5)</span></label>
+              </div>
+            </fieldset>
+            <p class="p-secundario" id="m-nota-pendiente">Mientras esté pendiente ocupa una plaza por comensal. Al aceptarla se elige qué van a tomar.</p>
+          </div>
+          <div id="m-aviso">
+            <label class="p-casilla"><input type="checkbox" name="avisar" aria-describedby="m-aviso-apagado"><span id="m-aviso-texto"></span></label>
+            <p class="p-secundario" id="m-aviso-apagado">El email "Reserva confirmada" está apagado en Emails: no se enviará.</p>
+          </div>
+          <p class="error" id="error-m" role="alert" hidden></p>
+          <button class="boton p-negro" type="submit">Guardar reserva</button>
+        </form>
         <div id="pendientes" hidden>
           <h2 class="p-subtitulo">Peticiones sin responder</h2>
           <ul class="p-chips" id="lista-pendientes" role="list"></ul>
@@ -159,6 +240,7 @@
               <label><input type="radio" name="r-servicio" value="cena"><span>Cena</span></label>
             </div>
           </fieldset>
+          <button class="p-ver-mas" type="button" id="actualizar">Actualizar</button>
         </div>
         <p class="p-estado" id="estado-reservas" role="status"></p>
         <div id="servicio" hidden>
@@ -181,13 +263,95 @@
       </div>
     </main>
 
+    <!-- Clientes: la lista y la ficha las pinta panel.js. Salen de las reservas. -->
+    <main class="p-vista" id="vista-clientes" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <h1>Clientes</h1>
+          <button class="boton p-borde" type="button" id="descargar-clientes">Descargar clientes (CSV)</button>
+        </div>
+        <p class="p-secundario">Datos de las reservas. Úsalos solo para gestionar las reservas; para enviar publicidad hace falta el permiso del cliente.</p>
+        <p class="p-estado" id="estado-clientes" role="status"></p>
+        <div id="lista-clientes" hidden>
+          <div class="p-buscar">
+            <div class="campo">
+              <label for="c-buscar">Buscar por nombre, teléfono o email</label>
+              <input type="search" id="c-buscar" autocomplete="off">
+            </div>
+            <p class="p-secundario" id="cuenta-clientes" role="status"></p>
+          </div>
+          <div class="p-tabla-clientes">
+            <div class="p-cliente p-titulos-clientes" aria-hidden="true"><span>Nombre</span><span>Teléfono y email</span><span>Reservas</span><span>Comensales</span><span>Última</span><span>Próxima</span><span>Canceladas</span><span>Cumpleaños</span></div>
+            <ul id="clientes" role="list" aria-label="Clientes"></ul>
+          </div>
+        </div>
+        <section id="ficha-cliente" aria-labelledby="nombre-cliente" hidden>
+          <button class="p-ver-mas" type="button" id="volver-clientes">Volver a la lista</button>
+          <h2 id="nombre-cliente" tabindex="-1"></h2>
+          <dl class="p-ficha" id="datos-cliente"></dl>
+          <h3 class="p-subtitulo">Historial de reservas</h3>
+          <ul class="p-filas" id="historial-cliente" role="list"></ul>
+          <div class="p-borrar-cliente">
+            <button class="boton p-borde p-peligro" type="button" id="borrar-cliente">Borrar cliente</button>
+            <p class="p-secundario">Quita sus reservas, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
+            <p class="error" id="error-cliente" role="alert" hidden></p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Galería: las fotos, las subidas y las secciones las pinta panel.js -->
+    <main class="p-vista" id="vista-galeria" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Galería</h1>
+            <p class="p-secundario">Las fotos de la web. Los cambios se ven al pulsar Publicar.</p>
+          </div>
+        </div>
+        <p class="p-estado" id="estado-galeria" role="status"></p>
+        <div class="p-galeria" id="tarjetas-galeria" hidden>
+          <section class="p-tarjeta p-anadir-fotos" aria-labelledby="titulo-subir">
+            <div>
+              <h2 id="titulo-subir">Añadir fotos</h2>
+              <p class="p-secundario">JPG o PNG del móvil o del ordenador. Al subirlas se reducen y se guardan en WebP, con su miniatura.</p>
+            </div>
+            <fieldset class="p-conjunto" data-parte="galeria" aria-label="Elegir fotos">
+            <div class="p-soltar" id="soltar">
+              <input type="file" id="ficheros" accept="image/jpeg,image/png,image/webp" multiple hidden>
+              <button class="boton p-negro p-con-icono" type="button" id="elegir-fotos"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Elegir fotos</button>
+              <p class="p-secundario">o arrástralas aquí</p>
+            </div>
+            </fieldset>
+            <ul class="p-subidas" id="subidas" role="list" aria-label="Fotos que se están subiendo" hidden></ul>
+          </section>
+          <section class="p-tarjeta p-lista-fotos" aria-labelledby="titulo-fotos">
+            <div>
+              <h2 id="titulo-fotos">Fotos de la galería</h2>
+              <p class="p-secundario" id="cuenta-fotos"></p>
+            </div>
+            <fieldset class="p-conjunto" data-parte="galeria" aria-label="Fotos"><ol class="p-filas" id="fotos" role="list"></ol></fieldset>
+            <button class="p-ver-mas" type="button" id="ver-fotos" hidden></button>
+            <p class="oculto" id="aviso-orden" role="status"></p>
+          </section>
+          <section class="p-tarjeta p-secciones" aria-labelledby="titulo-secciones">
+            <div>
+              <h2 id="titulo-secciones">Foto de cada sección</h2>
+              <p class="p-secundario">La que acompaña a cada sección en la carta web y en la carta impresa. Se elige entre las fotos de la galería.</p>
+            </div>
+            <fieldset class="p-conjunto" data-parte="carta" aria-label="Secciones"><ul class="p-filas" id="secciones" role="list"></ul></fieldset>
+          </section>
+        </div>
+      </div>
+    </main>
+
     <!-- Textos de "Sobre nosotros": las tarjetas de los bloques las pinta panel.js -->
     <main class="p-vista" id="vista-textos" hidden>
       <div class="p-principal">
         <div class="p-cabecera">
           <div>
             <h1>Textos</h1>
-            <p class="p-secundario">Lo que se lee en la página Sobre nosotros. Cambia en la web al pulsar Publicar.</p>
+            <p class="p-secundario">Lo que se lee en la página Sobre nosotros, con sus fotos. Cambia en la web al pulsar Publicar.</p>
           </div>
         </div>
         <p class="p-estado" id="estado-textos" role="status"></p>
@@ -205,6 +369,88 @@
             </div>
             <p class="error" id="error-a-presentacion" role="alert" hidden></p>
             <button class="boton p-negro" type="submit">Guardar</button>
+          </form>
+        </div>
+      </div>
+    </main>
+
+    <!-- Emails: la lista, la vista previa y los últimos emails los pinta panel.js. No pasan por Publicar. -->
+    <main class="p-vista" id="vista-emails" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Emails</h1>
+            <p class="p-secundario">Los mensajes que la web envía sola. Los cambios valen desde que pulsas Guardar.</p>
+          </div>
+        </div>
+        <p class="p-aviso-demo" id="aviso-demo" hidden>En esta demo los emails no se envían: se guardan para que los veas.</p>
+        <p class="p-estado" id="estado-emails" role="status"></p>
+        <div class="p-emails" id="tarjetas-emails" hidden>
+          <section class="p-tarjeta p-lista-emails" aria-labelledby="titulo-lista-emails">
+            <div>
+              <h2 id="titulo-lista-emails">Emails que envía la web</h2>
+              <p class="p-secundario">Elige uno para cambiar su texto.</p>
+            </div>
+            <ul id="lista-emails" role="list"></ul>
+          </section>
+          <form class="p-tarjeta p-editor-email" id="form-email" aria-labelledby="titulo-email" novalidate>
+            <div>
+              <h2 id="titulo-email" tabindex="-1"></h2>
+              <p class="p-secundario" id="descripcion-email"></p>
+            </div>
+            <label class="p-interruptor">Enviar este email<input type="checkbox" role="switch" name="activo"></label>
+            <div class="campo">
+              <label for="e-asunto">Asunto</label>
+              <input type="text" id="e-asunto" name="asunto" maxlength="120" autocomplete="off" aria-describedby="error-e-asunto">
+              <p class="error" id="error-e-asunto" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="e-texto">Texto</label>
+              <textarea id="e-texto" name="texto" rows="11" maxlength="1500" aria-describedby="error-e-texto"></textarea>
+              <p class="error" id="error-e-texto" hidden></p>
+            </div>
+            <div class="p-variables" role="group" aria-labelledby="titulo-variables" aria-describedby="nota-variables">
+              <p id="titulo-variables">Datos que se rellenan solos</p>
+              <div id="variables"></div>
+              <p class="p-secundario" id="nota-variables">Pulsa uno para insertarlo donde está el cursor.</p>
+            </div>
+            <p class="error" id="error-email" role="alert" hidden></p>
+            <div class="p-acciones-email">
+              <button class="boton p-negro" type="submit">Guardar</button>
+              <button class="boton p-borde" type="button" id="probar-email">Enviarme una prueba</button>
+              <button class="p-ver-mas" type="button" id="restaurar-email">Volver al texto original</button>
+            </div>
+          </form>
+          <div class="p-lado-emails">
+            <section class="p-tarjeta" aria-labelledby="titulo-previa">
+              <div>
+                <h2 id="titulo-previa"></h2>
+                <p class="p-secundario" id="nota-previa">Con datos de ejemplo.</p>
+              </div>
+              <div class="p-previa" id="previa"></div>
+            </section>
+            <section class="p-tarjeta" aria-labelledby="titulo-ultimos">
+              <div>
+                <h2 id="titulo-ultimos">Últimos emails</h2>
+                <p class="p-secundario" id="sin-ultimos">Todavía no hay ninguno.</p>
+              </div>
+              <ul class="p-filas" id="ultimos" role="list"></ul>
+            </section>
+          </div>
+          <form class="p-tarjeta p-firma" id="form-firma" aria-labelledby="titulo-firma" novalidate>
+            <div>
+              <h2 id="titulo-firma">Firma</h2>
+              <p class="p-secundario">Se añade al final de todos los emails.</p>
+            </div>
+            <div class="campo">
+              <label for="e-firma">Texto de la firma</label>
+              <textarea id="e-firma" name="firma" rows="4" maxlength="300" aria-describedby="error-e-firma"></textarea>
+              <p class="error" id="error-e-firma" role="alert" hidden></p>
+            </div>
+            <div class="p-acciones-email">
+              <button class="boton p-negro" type="submit">Guardar</button>
+              <button class="p-ver-mas" type="button" id="restaurar-firma">Volver al texto original</button>
+            </div>
           </form>
         </div>
       </div>
@@ -332,12 +578,38 @@
     <button class="p-boton-icono" type="button" aria-label="Cerrar mensaje"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
   </div>
 
+  <dialog class="p-dialogo p-selector" id="selector" aria-labelledby="selector-titulo">
+    <form method="dialog">
+      <div class="p-cabecera">
+        <h2 id="selector-titulo"></h2>
+        <button class="p-boton-icono" aria-label="Cerrar sin cambiar"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+      </div>
+      <ul id="selector-fotos" role="list"></ul>
+    </form>
+  </dialog>
+
+  <dialog class="p-dialogo p-visor" id="visor" aria-labelledby="visor-titulo">
+    <form method="dialog">
+      <div class="p-cabecera">
+        <h2 id="visor-titulo"></h2>
+        <button class="p-boton-icono" aria-label="Cerrar el email"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+      </div>
+      <p class="p-secundario" id="visor-datos"></p>
+      <iframe id="visor-email" title="Contenido del email" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+      <details>
+        <summary>Versión en texto</summary>
+        <pre id="visor-texto"></pre>
+      </details>
+    </form>
+  </dialog>
+
   <dialog class="p-dialogo" id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">
     <form method="dialog">
       <h2 id="dialogo-titulo"></h2>
       <p id="dialogo-texto"></p>
+      <label class="p-casilla" hidden><input type="checkbox" id="dialogo-casilla"><span id="dialogo-casilla-texto"></span></label>
       <div class="p-acciones">
-        <button class="boton p-borde" value="no">Cancelar</button>
+        <button class="boton p-borde" value="no" id="dialogo-no">Cancelar</button>
         <button class="boton" value="si" id="dialogo-si"></button>
       </div>
     </form>

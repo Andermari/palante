@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <title>Darse de baja | El Palante</title>
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <!-- La dirección de esta página lleva un código secreto. Por eso no carga nada de otras webs (tampoco la fuente de Google)
+       y no dice de dónde viene quien sale por un enlace. -->
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icons/favicon.ico">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/comun.js" defer></script>
+  <script src="js/enlace.js" defer></script>
+  <script src="js/baja.js" defer></script>
+</head>
+<body class="fuente-propia">
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <!-- marca:inicio -->
+      <a class="marca" href="index.html"><img src="img/logo.png" alt="" width="336" height="214" decoding="async">El Palante</a>
+      <!-- marca:fin -->
+      <button class="menu-boton" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="navegacion">
+        <svg class="abrir" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="cerrar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="navegacion" id="navegacion" aria-label="Principal">
+        <ul role="list">
+          <li class="solo-movil"><a href="index.html"><span>Portada</span></a></li>
+          <li><a href="carta.html"><span>Carta</span></a></li>
+          <li><a href="galeria.html"><span>Galería</span></a></li>
+          <li><a href="sobre-nosotros.html"><span>Nosotros</span></a></li>
+          <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <div class="gestion contenedor">
+        <h1>Darse de baja</h1>
+        <div id="explicacion" hidden>
+        <!-- baja-de:inicio -->
+        <p class="entradilla">Si te das de baja, El Palante dejará de escribirte por tu cumpleaños y borrará la fecha.</p>
+        <!-- baja-de:fin -->
+        </div>
+        <!-- sin-javascript:inicio -->
+        <noscript><p class="aviso">Esta página necesita JavaScript. Si no puedes activarlo, llámanos al <a href="tel:+34625735403">+34 625 735 403</a>.</p></noscript>
+        <!-- sin-javascript:fin -->
+        <p class="entradilla" id="estado" role="status" tabindex="-1"></p>
+        <button class="boton boton-negro" type="button" id="accion" hidden>Darme de baja</button>
+        <!-- llamanos:inicio -->
+        <p id="llamar" hidden>Llámanos al <a href="tel:+34625735403">+34 625 735 403</a>.</p>
+        <!-- llamanos:fin -->
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <!-- pie:inicio -->
+      <address>
+        <div><strong>El Palante</strong> · Pje. Aitzbitarte, 4, 20100 Errenteria</div>
+        <a href="tel:+34625735403">+34 625 735 403</a>
+        <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>
+      </address>
+      <!-- pie:fin -->
+      <nav class="pie-enlaces" aria-label="Pie de página">
+        <a href="index.html">Portada</a>
+        <a href="carta.html">Carta</a>
+        <a href="galeria.html">Galería</a>
+        <a href="sobre-nosotros.html">Nosotros</a>
+        <a href="reservar.html">Reservar</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

@@ -6,7 +6,7 @@
 // Estas páginas se generan enteras: no tienen marcas ni partes que se editen a mano.
 // En todas ellas el nombre del bar va en mayúsculas, también al copiar el texto.
 
-import { esApaisada, medidasJpeg, precioVisible, soloVisibles, traducir } from './generar-carta.mjs';
+import { esApaisada, medidasFoto, precioVisible, soloVisibles, traducir } from './generar-carta.mjs';
 import { nombresAlergenos } from './lib/carta.mjs';
 import { lineas, repartirEnHojas, trocear } from './lib/hojas.mjs';
 import { DOMINIO, escapar } from './lib/html.mjs';
@@ -154,7 +154,7 @@ function hojasEditoriales(ajustes, categoria, numero, total) {
   const nombre = escapar(traducir(categoria.nombre));
   // Sin foto, o con una muy alargada, el título va encima de los platos.
   const alLado = Boolean(imagen) && !esApaisada(imagen);
-  const medidas = imagen && medidasJpeg(imagen);
+  const medidas = imagen && medidasFoto(imagen);
   const altoFoto = imagen && !alLado ? 28 + (301 * medidas.alto) / medidas.ancho : 0;
   const hojas = listasPorHoja(categoria.platos.map(prepararPlato), alLado, altoFoto);
   // Una palabra larga ("Hamburguesas") no cabe entera junto a la foto con la letra grande.

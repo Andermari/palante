@@ -58,11 +58,26 @@
         ? ''
         : 'Revisa el teléfono: debe tener al menos 9 cifras.';
     },
+    email: () => {
+      const valor = campos.email.value.trim();
+      if (!valor) return campos.cumple_aviso.checked ? 'Para escribirte por tu cumpleaños necesitamos tu email.' : '';
+      return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(valor) ? '' : 'Escribe una dirección completa, como nombre@ejemplo.com.';
+    },
+    // La fecha solo cuenta si se marca la casilla.
+    cumpleanos: () => {
+      const [dia, mes] = [Number(campos.cumple_dia.value), Number(campos.cumple_mes.value)];
+      if (!campos.cumple_aviso.checked) return '';
+      if (!dia || !mes) return 'Elige el día y el mes de tu cumpleaños.';
+      return dia <= new Date(2024, mes, 0).getDate() ? '' : 'Ese día no existe en ese mes.'; // 2024, bisiesto: vale el 29 de febrero.
+    },
     consentimiento: () => (campos.consentimiento.checked ? '' : 'Marca la casilla para poder gestionar la reserva.'),
   };
 
-  // Un campo puede ser un control suelto o un grupo de opciones (servicio).
-  const controles = (nombre) => (campos[nombre] instanceof RadioNodeList ? [...campos[nombre]] : [campos[nombre]]);
+  // Un campo puede ser un control suelto, un grupo de opciones (servicio) o dos listas (cumpleaños).
+  const controles = (nombre) => {
+    if (nombre === 'cumpleanos') return [campos.cumple_dia, campos.cumple_mes];
+    return campos[nombre] instanceof RadioNodeList ? [...campos[nombre]] : [campos[nombre]];
+  };
 
   const mostrarError = (nombre, mensaje) => {
     const error = document.getElementById(`error-${nombre}`);
@@ -84,6 +99,7 @@
     const { name } = e.target;
     if (reglas[name] && tieneError(name)) comprobar(name);
     if (name === 'fecha' && tieneError('hora')) comprobar('hora');
+    if (name.startsWith('cumple_')) for (const otro of ['email', 'cumpleanos']) if (tieneError(otro)) comprobar(otro);
   });
 
   form.querySelectorAll('[data-paso]').forEach((boton) => {
@@ -105,7 +121,12 @@
         hora: campos.hora.value,
         nombre: campos.nombre.value,
         telefono: campos.telefono.value,
+        email: campos.email.value,
         comentario: campos.comentario.value,
+        // Sin la casilla, la fecha de cumpleaños no sale del navegador.
+        ...(campos.cumple_aviso.checked && {
+          cumple_aviso: true, cumple_dia: Number(campos.cumple_dia.value), cumple_mes: Number(campos.cumple_mes.value),
+        }),
         consentimiento: campos.consentimiento.checked,
       }),
       signal: AbortSignal.timeout(10000),

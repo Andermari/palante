@@ -1,5 +1,6 @@
 // Reglas de los textos de la página "Sobre nosotros". Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
-// Pasan por el borrador y salen en la web al publicar. Las fotos no se cambian desde el panel.
+// Pasan por el borrador y salen en la web al publicar. La foto de cada bloque se elige entre las de la galería.
+import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
@@ -7,9 +8,12 @@ const obligatorio = (valor, campo, etiqueta, maximo) => texto(valor, { campo, et
 
 const validarPresentacion = (valor) => obligatorio(valor, 'texto', 'Presentación', 400);
 
-function validarBloque({ antetitulo, titulo, texto: cuerpo, visible }) {
+function validarBloque({ imagen, imagen_alt: alt, antetitulo, titulo, texto: cuerpo, visible }) {
   if (typeof visible !== 'boolean') throw new ErrorDatos('Mostrar este bloque: tiene que ser sí o no.', { campo: 'visible' });
+  if (visible && !imagen) throw new ErrorDatos('Foto: un bloque que se ve en la web tiene que llevar una.', { campo: 'foto' });
   return {
+    imagen,
+    imagen_alt: texto(alt, { campo: 'imagen_alt', etiqueta: 'Descripción de la foto', maximo: 140 }),
     antetitulo: obligatorio(antetitulo, 'antetitulo', 'Antetítulo', 60),
     titulo: obligatorio(titulo, 'titulo', 'Título', 80),
     texto: obligatorio(cuerpo, 'texto', 'Texto', 400),
@@ -23,12 +27,16 @@ export function cambiarPresentacion(textos, datos) {
   return { ...textos, presentacion: validarPresentacion(datos.texto) };
 }
 
-// "numero" empieza en 1, como en el panel.
-export function cambiarBloque(textos, numero, datos) {
+// "numero" empieza en 1, como en el panel. "foto", si se cambia, es una de la galería; sin ella, sigue la que había.
+export function cambiarBloque(textos, numero, { foto: _, ...datos }, foto) {
   if (!textos.bloques[numero - 1]) throw new ErrorDatos('Ese bloque no existe.', { estado: 404 });
-  exigirCampos(datos, ['antetitulo', 'titulo', 'texto', 'visible']);
-  const nuevo = validarBloque(datos);
-  return { ...textos, bloques: textos.bloques.map((b, i) => (i === numero - 1 ? { ...b, ...nuevo } : b)) };
+  exigirCampos(datos, ['imagen_alt', 'antetitulo', 'titulo', 'texto', 'visible']);
+  return {
+    ...textos,
+    bloques: textos.bloques.map((b, i) => (i === numero - 1
+      ? { ...b, ...validarBloque({ ...b, ...datos, imagen: foto?.imagen ?? b.imagen }) }
+      : b)),
+  };
 }
 
 // Para comprobar textos.json, que también se puede editar a mano.
@@ -44,3 +52,19 @@ export function textosCambiados(borrador, publicados) {
     .filter(Boolean);
   return borrador.presentacion === publicados.presentacion ? bloques : ['presentacion', ...bloques];
 }
+
+export const textosUsanFoto = (textos, imagen) => textos.bloques.some((b) => b.imagen === imagen);
+
+// Los bloques que usan una foto que va a desaparecer vuelven a la publicada.
+export const textosSinFotos = (borrador, publicados, perdidas) => ({
+  ...borrador,
+  bloques: borrador.bloques.map((b, i) => {
+    if (!perdidas.includes(b.imagen)) return b;
+    const { imagen, imagen_alt: alt } = publicados.bloques[i];
+    return { ...b, imagen, imagen_alt: alt };
+  }),
+});
+
+const NOMBRES = { presentacion: 'Presentación', bloque1: 'Bloque 1', bloque2: 'Bloque 2', bloque3: 'Bloque 3' };
+export const resumirTextos = (borrador, publicados) =>
+  [frase('Cambiaría', textosCambiados(borrador, publicados).map((t) => NOMBRES[t] ?? t), { uno: 'un texto', varios: 'textos' })];

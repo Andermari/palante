@@ -1,6 +1,7 @@
 // Guarda y lee los datos de la demo en ficheros. No sabe nada de reglas de negocio.
 // Las operaciones son síncronas a propósito: entre leer y escribir no se cuela otra petición.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const esperar = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -42,6 +43,8 @@ function leerJson(ruta, siNoExiste) {
   }
 }
 
+const CORREOS_GUARDADOS = 200; // En la bandeja de salida; los más antiguos se borran.
+
 const leerSiExiste = (ruta) => (existsSync(ruta) ? readFileSync(ruta, 'utf8') : null);
 
 export function crearAlmacen(raiz) {
@@ -49,26 +52,43 @@ export function crearAlmacen(raiz) {
     carta: join(raiz, 'web', 'data', 'carta.json'),
     ajustes: join(raiz, 'web', 'data', 'ajustes.json'),
     textos: join(raiz, 'web', 'data', 'textos.json'),
-    borrador: join(raiz, 'datos', 'carta.borrador.json'),
-    borradorAjustes: join(raiz, 'datos', 'ajustes.borrador.json'),
-    borradorTextos: join(raiz, 'datos', 'textos.borrador.json'),
+    galeria: join(raiz, 'web', 'data', 'galeria.json'),
     privados: join(raiz, 'datos', 'ajustes-privados.json'),
     reservas: join(raiz, 'datos', 'reservas.json'),
     aforo: join(raiz, 'datos', 'aforo.json'),
+    emails: join(raiz, 'datos', 'emails.json'),
+    contactos: join(raiz, 'datos', 'contactos.json'),
+    correo: join(raiz, 'datos', 'correo'),
+    enviados: join(raiz, 'datos', 'enviados'),
   };
+  const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes o textos
   const rutaPagina = (pagina) => join(raiz, 'web', pagina);
+  // Los únicos ficheros de fotos que se escriben o se borran son los que crea el panel, con su nombre propio.
+  const rutaSubida = (ruta) => {
+    if (!/^img\/galeria\/g-[0-9a-f]{16}(-min)?\.(webp|jpg)$/.test(ruta)) throw new Error(`No es una foto subida por el panel: ${ruta}`);
+    return join(raiz, 'web', ruta);
+  };
   const enTexto = (datos) => `${JSON.stringify(datos, null, 2)}\n`;
   const guardar = (ruta, datos) => escribirAtomico(ruta, enTexto(datos));
+  const listar = (carpeta) => (existsSync(carpeta) ? readdirSync(carpeta) : []);
+  const rutaMarca = (marca) => {
+    if (!/^[a-z0-9-]+$/.test(marca)) throw new Error(`Marca de envío no válida: ${marca}`);
+    return join(rutas.enviados, marca);
+  };
+  // Los nombres empiezan por la fecha: en orden alfabético, el último es el más reciente.
+  const correos = () => listar(rutas.correo).filter((f) => /^\d+-[0-9a-f]{8}\.json$/.test(f)).sort().reverse();
+  const leerCorreo = (id) => ({ id, ...leerJson(join(rutas.correo, `${id}.json`)) });
   mkdirSync(join(raiz, 'datos'), { recursive: true });
 
   return {
     leerPublicada: () => leerJson(rutas.carta),
     leerAjustes: () => leerJson(rutas.ajustes),
     leerTextos: () => leerJson(rutas.textos),
+    leerGaleria: () => leerJson(rutas.galeria),
     leerPaginas: (paginas) => Object.fromEntries(paginas.map((p) => [p, leerSiExiste(rutaPagina(p))])),
     // Publica todo o nada: si falla algún fichero, se recuperan los que ya se habían escrito.
     // Los datos van al final: mientras no cambien, el borrador sigue contando como pendiente.
-    publicar({ textoCarta, ajustes, textos, paginas }) {
+    publicar({ textoCarta, textoGaleria, ajustes, textos, paginas }) {
       const escritos = [];
       const escribir = (ruta, contenido, anterior = leerSiExiste(ruta)) => {
         if (contenido === anterior) return;
@@ -82,6 +102,7 @@ export function crearAlmacen(raiz) {
       try {
         for (const [pagina, html] of Object.entries(paginas)) escribir(rutaPagina(pagina), html);
         escribirDatos(rutas.carta, textoCarta);
+        escribirDatos(rutas.galeria, textoGaleria);
         escribirDatos(rutas.ajustes, enTexto(ajustes));
         escribirDatos(rutas.textos, enTexto(textos));
       } catch (error) {
@@ -93,20 +114,53 @@ export function crearAlmacen(raiz) {
       }
     },
     // Los borradores solo existen mientras hay cambios sin publicar.
-    leerBorrador: () => leerJson(rutas.borrador, null),
-    guardarBorrador: (carta) => guardar(rutas.borrador, carta),
-    borrarBorrador: () => rmSync(rutas.borrador, { force: true }),
-    leerBorradorAjustes: () => leerJson(rutas.borradorAjustes, null),
-    guardarBorradorAjustes: (ajustes) => guardar(rutas.borradorAjustes, ajustes),
-    borrarBorradorAjustes: () => rmSync(rutas.borradorAjustes, { force: true }),
-    leerBorradorTextos: () => leerJson(rutas.borradorTextos, null),
-    guardarBorradorTextos: (textos) => guardar(rutas.borradorTextos, textos),
-    borrarBorradorTextos: () => rmSync(rutas.borradorTextos, { force: true }),
+    leerBorrador: (parte) => leerJson(rutaBorrador(parte), null),
+    guardarBorrador: (parte, borrador) => guardar(rutaBorrador(parte), borrador),
+    borrarBorrador: (parte) => rmSync(rutaBorrador(parte), { force: true }),
+    guardarFoto: (ruta, bytes) => escribirAtomico(rutaSubida(ruta), bytes),
+    // Un fichero que no se pueda borrar no estropea nada: solo ocupa sitio.
+    borrarFotos(lista) {
+      for (const ruta of lista) {
+        try {
+          rmSync(rutaSubida(ruta), { force: true, maxRetries: 5, retryDelay: 40 });
+        } catch (error) {
+          console.error(`No se ha podido borrar web/${ruta}: ${error.message}`);
+        }
+      }
+    },
     leerPrivados: () => leerJson(rutas.privados, {}),
     guardarPrivados: (privados) => guardar(rutas.privados, privados),
     leerReservas: () => leerJson(rutas.reservas, []),
     guardarReservas: (reservas) => guardar(rutas.reservas, reservas),
     leerAforo: () => leerJson(rutas.aforo, {}),
     guardarAforo: (aforo) => guardar(rutas.aforo, aforo),
+    leerEmails: () => leerJson(rutas.emails, {}),
+    guardarEmails: (cambios) => guardar(rutas.emails, cambios),
+    leerContactos: () => leerJson(rutas.contactos, []),
+    guardarContactos: (contactos) => guardar(rutas.contactos, contactos),
+    // Bandeja de salida: un fichero por email.
+    guardarCorreo(email) {
+      guardar(join(rutas.correo, `${Date.now()}-${randomBytes(4).toString('hex')}.json`), email);
+      for (const viejo of correos().slice(CORREOS_GUARDADOS)) rmSync(join(rutas.correo, viejo), { force: true });
+    },
+    ultimosCorreos: (cuantos) => correos().slice(0, cuantos).map((f) => leerCorreo(f.replace('.json', ''))),
+    borrarCorreos(sobra) {
+      for (const f of correos()) if (sobra(leerCorreo(f.replace('.json', '')))) rmSync(join(rutas.correo, f), { force: true });
+    },
+    leerCorreo: (id) => (correos().includes(`${id}.json`) ? leerCorreo(id) : null),
+    // Marcas de los emails programados ya enviados: un fichero vacío por marca. Crearlo falla si ya existe, así que
+    // dos programas a la vez no pueden reservar la misma. En una base de datos sería una clave única.
+    leerEnviados: () => listar(rutas.enviados),
+    reservarEnvio(marca) {
+      mkdirSync(rutas.enviados, { recursive: true });
+      try {
+        writeFileSync(rutaMarca(marca), '', { flag: 'wx' });
+        return true;
+      } catch (error) {
+        if (error.code === 'EEXIST') return false;
+        throw error;
+      }
+    },
+    soltarEnvio: (marca) => rmSync(rutaMarca(marca), { force: true }),
   };
 }

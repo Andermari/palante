@@ -1,4 +1,4 @@
-// Panel del gerente: carta, reservas, textos y ajustes. Habla con la API del servidor (/api/...).
+// Panel del gerente: carta, reservas, clientes, galería, textos, emails y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -37,10 +37,11 @@
 
   // ---------- Conexión con el servidor ----------
   class ErrorApi extends Error {
-    constructor(mensaje, { estado, campo } = {}) {
+    constructor(mensaje, { estado, campo, faltan } = {}) {
       super(mensaje);
       this.estado = estado;
       this.campo = campo;
+      this.faltan = faltan; // Plazas que faltan, si la reserva no cabe.
     }
   }
 
@@ -50,15 +51,18 @@
     try {
       respuesta = await fetch(`/api/${ruta}`, {
         method: metodo,
-        ...(datos && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) }),
+        ...(datos && (datos instanceof Blob
+          ? { headers: { 'Content-Type': 'application/octet-stream' }, body: datos }
+          : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })),
       });
-      cuerpo = await respuesta.json();
+      const esCsv = respuesta.headers.get('Content-Type')?.startsWith('text/csv');
+      cuerpo = await (esCsv ? respuesta.blob() : respuesta.json());
     } catch {
       throw new ErrorApi('No hay conexión con el servidor. Comprueba que sigue arrancado.');
     }
     if (respuesta.ok) return cuerpo;
     if (respuesta.status === 401 && ruta !== 'sesion') mostrarAcceso('La sesión ha terminado. Vuelve a entrar.');
-    throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado.', { estado: respuesta.status, campo: cuerpo.campo });
+    throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado.', { estado: respuesta.status, campo: cuerpo.campo, faltan: cuerpo.faltan });
   }
 
   // Las escrituras van de una en una: así "Publicar" espera al precio que se acaba de cambiar.
@@ -81,16 +85,21 @@
   $('mensaje').querySelector('button').addEventListener('click', () => { $('mensaje').hidden = true; });
   const avisarError = (error) => { if (error.estado !== 401) avisar(error.message); };
 
-  function confirmar({ titulo, texto, accion, peligro = false }) {
+  // Con "casilla" (su texto), añade una marcada de inicio. Devuelve false, o { casilla: true o false }.
+  function confirmar({ titulo, texto, accion, casilla, volver = 'Cancelar', peligro = false }) {
     const dialogo = $('dialogo');
     $('dialogo-titulo').textContent = titulo;
     $('dialogo-texto').textContent = texto;
     $('dialogo-si').textContent = accion;
+    $('dialogo-no').textContent = volver;
+    $('dialogo-casilla').parentElement.hidden = !casilla;
+    $('dialogo-casilla').checked = Boolean(casilla);
+    $('dialogo-casilla-texto').textContent = casilla ?? '';
     $('dialogo-si').className = `boton ${peligro ? 'p-fondo-peligro' : 'p-negro'}`;
     dialogo.returnValue = '';
     dialogo.showModal();
     return new Promise((resolver) => {
-      dialogo.addEventListener('close', () => resolver(dialogo.returnValue === 'si'), { once: true });
+      dialogo.addEventListener('close', () => resolver(dialogo.returnValue === 'si' && { casilla: $('dialogo-casilla').checked }), { once: true });
     });
   }
 
@@ -111,7 +120,7 @@
 
   // ---------- Acceso ----------
   function mostrarAcceso(motivo = '') {
-    if ($('dialogo').open) $('dialogo').close();
+    for (const id of ['dialogo', 'selector', 'visor']) if ($(id).open) $(id).close();
     $('arranque').hidden = true;
     $('panel').hidden = true;
     $('acceso').hidden = false;
@@ -146,7 +155,8 @@
   });
 
   $('cerrar-sesion').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario()) || !(await puedeDejarTarjetas())) return;
+    if (haySubidas() || !(await puedeDejarFormulario()) || !(await puedeDejarTarjetas()) || !(await puedeDejarEmails())
+      || !(await puedeDejarMesa())) return;
     try {
       await enCola(() => api('DELETE', 'sesion'));
       window.location.replace(window.location.pathname); // Recargar borra de la página los datos que se veían.
@@ -156,7 +166,7 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['carta', 'reservas', 'textos', 'ajustes'];
+  const VISTAS = ['carta', 'reservas', 'clientes', 'galeria', 'textos', 'emails', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
@@ -176,33 +186,83 @@
       fila.scrollTo({ left: enlace.offsetLeft - fila.offsetLeft - 20 });
     }
     // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
-    if (vista !== 'reservas') $(`vista-${vista}`).querySelector('.p-cabecera').after($('barra-publicar'));
+    // Las reservas, los clientes y los emails no se publican.
+    if (!['reservas', 'clientes', 'emails'].includes(vista)) {
+      $(`vista-${vista}`).querySelector('.p-cabecera').after($('desfasados'), $('barra-publicar'));
+    }
     $('barra-publicar').hidden = !pendiente;
-    ({ carta: cargarCarta, reservas: cargarReservas, textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes') })[vista]();
+    cargarVista();
   }
+  const cargarVista = () => ({
+    carta: cargarCarta, reservas: cargarReservas, clientes: cargarClientes, galeria: cargarGaleria, emails: cargarEmails,
+    textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
+  })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
-  // ---------- Cambios sin publicar: carta, textos y ajustes juntos ----------
-  let pendiente = null; // { cambios, detalle } de la última respuesta del servidor.
+  // ---------- Cambios sin publicar: carta, galería, textos y ajustes juntos ----------
+  let pendiente = null; // { cambios, detalle, desfasados } de la última respuesta del servidor.
 
-  function pintarBarra({ cambios, detalle }) {
-    pendiente = { cambios, detalle };
+  function pintarBarra({ cambios, detalle, desfasados }) {
+    const otros = JSON.stringify(desfasados) !== JSON.stringify(pendiente?.desfasados);
+    pendiente = { cambios, detalle, desfasados };
+    if (otros) pintarDesfasados();
     const [titulo, resto] = $('cambios').children;
     const partes = [
       detalle.anadidos && plural(detalle.anadidos, 'plato añadido', 'platos añadidos'),
       detalle.modificados && plural(detalle.modificados, 'plato modificado', 'platos modificados'),
       detalle.eliminados && plural(detalle.eliminados, 'plato eliminado', 'platos eliminados'),
+      detalle.secciones && plural(detalle.secciones, 'foto de sección', 'fotos de sección'),
+      detalle.fotos_anadidas && plural(detalle.fotos_anadidas, 'foto añadida', 'fotos añadidas'),
+      detalle.fotos_borradas && plural(detalle.fotos_borradas, 'foto borrada', 'fotos borradas'),
+      detalle.descripciones && plural(detalle.descripciones, 'descripción de foto', 'descripciones de fotos'),
+      detalle.orden_fotos && 'orden de las fotos',
       detalle.textos && plural(detalle.textos, 'texto', 'textos'),
       detalle.ajustes && plural(detalle.ajustes, 'ajuste', 'ajustes'),
     ].filter(Boolean);
     $('barra-publicar').hidden = false;
-    titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : 'Todo publicado.';
+    titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : desfasados.length ? 'Sin cambios nuevos.' : 'Todo publicado.';
     resto.textContent = cambios
       ? `${partes.join(', ')}. La web sigue mostrando la versión anterior.`
       : 'La web muestra lo mismo que ves aquí.';
+    if (desfasados.length && cambios) resto.textContent += ' Para publicar, descarta antes los cambios antiguos de arriba.';
     // No se usa "disabled": el botón tiene que responder aunque el último cambio se esté guardando todavía.
     $('aviso-imprimir').hidden = !cambios;
-    for (const id of ['publicar', 'descartar']) $(id).setAttribute('aria-disabled', String(!cambios));
+    $('publicar').setAttribute('aria-disabled', String(!cambios || desfasados.length > 0));
+    $('descartar').setAttribute('aria-disabled', String(!cambios));
+  }
+
+  // Borradores hechos sobre una versión anterior de lo publicado. No se pueden publicar ni seguir: solo descartar.
+  function pintarDesfasados() {
+    const { desfasados } = pendiente;
+    $('desfasados').hidden = !desfasados.length;
+    $('desfasados').replaceChildren(...desfasados.map((d) => crear('section', { class: 'p-desfase' },
+      crear('div', { role: 'status' },
+        crear('p', {}, crear('strong', {}, `Hay cambios guardados sobre una versión antigua ${d.de}.`), ' Lo publicado ha cambiado desde entonces.'),
+        crear('p', {}, 'Aquí ves lo publicado. Si se publicaran esos cambios:'),
+        crear('ul', {}, ...d.resumen.map((linea) => crear('li', {}, linea)))),
+      crear('button', { type: 'button', class: 'boton p-borde', onclick: () => descartarDesfasado(d) }, 'Descartar esos cambios'))));
+    // Mientras tanto, esa parte solo se puede mirar.
+    for (const nodo of document.querySelectorAll('[data-parte]')) {
+      nodo.disabled = desfasados.some((d) => d.parte === nodo.dataset.parte);
+    }
+  }
+
+  async function descartarDesfasado({ parte, de }) {
+    const seguro = await confirmar({
+      titulo: 'Descartar esos cambios',
+      texto: `Se borrarán los cambios guardados sobre la versión antigua ${de}. La web no cambia: sigue como la ves ahora.`,
+      accion: 'Descartar',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      pintarBarra(await enCola(() => api('POST', `borradores/${parte}/descartar`)));
+      await cargarVista();
+      avisar('Cambios antiguos descartados. Ya puedes hacer cambios nuevos.');
+      $(`vista-${vista}`).querySelector('h1').scrollIntoView({ block: 'nearest' });
+    } catch (error) {
+      avisarError(error);
+    }
   }
 
   // ---------- Carta ----------
@@ -384,16 +444,20 @@
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
   $('publicar').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
+    if (pendiente?.desfasados.length) return avisar('No se puede publicar todavía. Descarta antes los cambios antiguos, en el aviso de arriba.');
+    if (haySubidas() || !(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
     await cola;
+    if (haySubidas()) return;
+    if (descripcionesSinGuardar()) return avisar('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
     if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
     if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
     try {
       await enCola(async () => {
         const { publicados, ...nueva } = await api('POST', 'carta/publicar');
         aplicarCarta(nueva);
+        if (galeria) aplicarGaleria(await api('GET', 'galeria'));
         const [pagina, rotulo] = {
-          carta: ['carta', 'Ver la carta'], textos: ['sobre-nosotros', 'Ver la página'],
+          carta: ['carta', 'Ver la carta'], galeria: ['galeria', 'Ver la galería'], textos: ['sobre-nosotros', 'Ver la página'],
         }[vista] ?? ['index', 'Ver la web'];
         avisar(
           `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
@@ -406,11 +470,12 @@
   });
 
   $('descartar').addEventListener('click', async () => {
+    if (haySubidas()) return;
     await cola;
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de los textos y de los ajustes, y volverás a lo que se ve en la web.`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de los textos y de los ajustes, y volverás a lo que se ve en la web.`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -421,6 +486,10 @@
         filas.clear();
         cerrarFormulario();
         aplicarCarta(nueva);
+        filasFotos.clear();
+        $('subidas').replaceChildren();
+        $('subidas').hidden = true;
+        if (galeria) aplicarGaleria(await api('GET', 'galeria'));
         for (const grupo of Object.keys(GRUPOS)) {
           if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
         }
@@ -567,14 +636,16 @@
 
   window.addEventListener('beforeunload', (e) => {
     if ($('panel').hidden) return;
-    if ((editando && camposTocados().length) || tarjetasTocadas().length) e.preventDefault();
+    if ((editando && camposTocados().length) || tarjetasTocadas().length || emailTocado() || firmaTocada()
+      || mesaTocada() || subiendo || descripcionesSinGuardar()) e.preventDefault();
   });
 
   // ---------- Reservas ----------
   const enElBar = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
   const servicios = [...document.querySelectorAll('[name="r-servicio"]')];
   const PESOS = [[1, 'Menú o carta (1)'], [0.5, 'Bocadillo o ligero (0,5)']];
-  const ESTADOS = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada' };
+  const ESTADOS = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada', cancelada: 'Cancelada por el cliente' };
+  const estadoDe = (r) => (r.cancelada_por === 'bar' ? 'Cancelada por el bar' : ESTADOS[r.estado]);
   let servicioVisto = null; // Lo último que ha devuelto el servidor.
   let consulta = 0; // Para no pintar una respuesta que llega tarde.
   const pesosElegidos = new Map(); // id de reserva -> peso marcado y todavía sin confirmar
@@ -654,24 +725,58 @@
   function nodoReserva(r) {
     const peso = PESOS.find(([valor]) => valor === r.peso)?.[1];
     const decidir = r.estado === 'pendiente' || cambiando.has(r.id);
+    const pasada = r.fecha < enElBar().slice(0, 10);
+    const editar = (clase) => crear('button', {
+      type: 'button', class: clase, 'data-foco': `editar-${r.id}`, 'aria-label': `Editar la reserva de ${r.nombre}`, onclick: () => abrirMesa(r),
+    }, 'Editar');
     return crear('li', { class: `p-reserva p-${r.estado}`, tabindex: '-1', 'data-foco': r.id },
       crear('div', { class: 'p-reserva-datos' },
         crear('span', { class: 'p-hora' }, r.hora),
         crear('span', { class: 'p-quien' }, r.nombre),
-        crear('span', { class: 'p-situacion' }, ESTADOS[r.estado]),
+        crear('span', { class: 'p-situacion' }, estadoDe(r)),
         crear('span', { class: 'p-detalle' },
           plural(r.comensales, 'comensal', 'comensales') +
           (peso ? `, ${peso.toLowerCase()}: ocupa ${plural(r.plazas, 'plaza', 'plazas')}` : '')),
+        r.origen === 'bar' ? crear('span', { class: 'p-detalle' }, 'Apuntada por el bar') : null,
         r.comentario ? crear('span', { class: 'p-detalle' }, r.comentario) : null,
-        crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${r.telefono.replace(/[^\d+]/g, '')}` }, r.telefono))),
-      decidir ? nodoDecision(r) : crear('div', { class: 'p-decision' }, crear('button', {
+        !r.telefono ? crear('span', { class: 'p-detalle' }, 'Sin teléfono') : crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${r.telefono.replace(/[^\d+]/g, '')}` }, r.telefono)),
+        r.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${r.email}` }, r.email)) : null,
+        decidir ? crear('span', { class: 'p-detalle' }, comoSeAvisa(r)) : null),
+      botonesReserva(r, { decidir, pasada, editar }));
+  }
+
+  // Pendiente: responder o editar. Aceptada: editar o cancelar. Rechazada: responder otra vez. Cancelada: nada.
+  function botonesReserva(r, { decidir, pasada, editar }) {
+    if (r.estado === 'cancelada') return null;
+    if (decidir) {
+      const decision = nodoDecision(r);
+      if (r.estado === 'pendiente') decision.append(editar('p-ver-mas'));
+      return decision;
+    }
+    if (r.estado === 'aceptada') {
+      return crear('div', { class: 'p-decision' }, crear('div', { class: 'p-acciones' }, editar('boton p-borde'),
+        pasada ? null : crear('button', {
+          type: 'button', class: 'boton p-borde p-peligro', 'aria-label': `Cancelar la reserva de ${r.nombre}`, onclick: () => cancelarMesa(r),
+        }, 'Cancelar reserva')));
+    }
+    return crear('div', { class: 'p-decision' }, crear('button', {
         type: 'button', class: 'boton p-borde', 'data-foco': `cambiar-${r.id}`, 'aria-label': `Cambiar la respuesta a ${r.nombre}`,
         onclick: () => {
           cambiando.add(r.id);
           pintarServicio();
           $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
         },
-      }, 'Cambiar')));
+      }, 'Cambiar'));
+  }
+
+  // Si el cliente recibirá un email con la respuesta. "respuesta", si se sabe, es la que se acaba de dar.
+  function comoSeAvisa(r, respuesta) {
+    if (!r.email) return r.telefono ? 'No dejó email: avísale por teléfono.' : 'No dejó email ni teléfono.';
+    const { emails } = servicioVisto;
+    if (respuesta) return emails[respuesta] ? 'Se avisará al cliente por email.' : 'Ese email está apagado: avísale por teléfono.';
+    if (emails.aceptada && emails.rechazada) return 'Se avisará al cliente por email.';
+    if (!emails.aceptada && !emails.rechazada) return 'Los emails de respuesta están apagados: avísale por teléfono.';
+    return `Se avisará al cliente por email solo si ${emails.aceptada ? 'la aceptas' : 'la rechazas'}.`;
   }
 
   function nodoDecision(r) {
@@ -706,7 +811,7 @@
       });
       if (!seguir) return;
       $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
-      avisar(`Reserva de ${r.nombre} ${estado}. Avísale por teléfono: ${r.telefono}.`);
+      avisar(`Reserva de ${r.nombre} ${estado}. ${r.estado === estado ? '' : comoSeAvisa(r, estado)}`.trim());
     } catch (error) {
       avisarError(error);
     }
@@ -726,6 +831,176 @@
       accion: 'Aceptar igualmente',
     });
   }
+
+  async function cancelarMesa(r) {
+    const { emails } = servicioVisto;
+    const seguro = await confirmar({
+      titulo: `Cancelar la reserva de ${r.nombre}`,
+      texto: `${fechaCorta(r.fecha)}, ${r.hora}, ${plural(r.comensales, 'comensal', 'comensales')}. Sus plazas quedan libres y ya no se puede recuperar.` +
+        (r.email && emails.cancelada ? '' : ` ${r.email ? 'El email "Reserva cancelada" está apagado: avísale por teléfono.' : comoSeAvisa(r)}`),
+      casilla: r.email && emails.cancelada ? 'Avisar al cliente por email' : undefined,
+      accion: 'Cancelar reserva',
+      volver: 'Volver',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      consulta += 1;
+      const datos = await enCola(() => api('POST', `reservas/${r.id}/cancelar`, { avisar: seguro.casilla }));
+      if (datos.fecha === fechaElegida() && datos.servicio === servicioElegido()) aplicarServicio(datos, { repintar: true });
+      if (editandoMesa?.id === r.id) cerrarMesa();
+      $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
+      avisar(`Reserva de ${r.nombre} cancelada.${seguro.casilla ? ' Se avisará al cliente por email.' : ''}`);
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  // ---- Añadir o editar una reserva
+  const formMesa = $('form-mesa');
+  const mesa = formMesa.elements;
+  let editandoMesa = null; // { id, estado, fecha, hora, inicial }: id es null si la reserva es nueva.
+
+  const TEXTOS_MESA = ['fecha', 'hora', 'nombre', 'telefono', 'email', 'comentario'];
+  const leerMesa = () => ({
+    ...Object.fromEntries(TEXTOS_MESA.map((c) => [c, mesa[c].value.trim()])),
+    servicio: mesa.servicio.value,
+    comensales: Number(mesa.comensales.value),
+    estado: mesa.estado.value,
+    peso: Number(mesa.peso.value),
+  });
+  const mesaTocada = () => Boolean(editandoMesa) && JSON.stringify(leerMesa()) !== editandoMesa.inicial;
+
+  const puedeDejarMesa = async () => !mesaTocada() || confirmar({
+    titulo: 'Hay una reserva sin guardar',
+    texto: 'Lo que has escrito en el formulario se perderá.',
+    accion: 'Seguir sin guardar',
+  });
+
+  // Qué se pregunta depende de lo escrito: el consumo, solo en las aceptadas; el email, solo si hay a quién y de qué avisar.
+  function ajustarMesa() {
+    const { estado, email, fecha, hora } = leerMesa();
+    const aceptada = estado === 'aceptada';
+    $('m-peso').hidden = !aceptada;
+    $('m-nota-pendiente').hidden = aceptada;
+    const nueva = !editandoMesa.id;
+    $('m-aviso').hidden = !(aceptada && email && (nueva || fecha !== editandoMesa.fecha || hora !== editandoMesa.hora));
+    $('m-aviso-texto').textContent = nueva ? 'Enviar confirmación por email al cliente' : 'Avisar al cliente del cambio por email';
+    const apagado = servicioVisto?.emails.aceptada === false;
+    mesa.avisar.disabled = apagado;
+    $('m-aviso-apagado').hidden = !apagado;
+  }
+
+  function limpiarErroresMesa() {
+    for (const campo of [...TEXTOS_MESA, 'comensales']) ponerError(`error-m-${campo}`, '', mesa[campo]);
+    ponerError('error-m', '');
+  }
+
+  async function abrirMesa(r) {
+    if (!(await puedeDejarMesa())) return;
+    editandoMesa = { id: r.id ?? null, estado: r.estado, fecha: r.fecha, hora: r.hora };
+    limpiarErroresMesa();
+    for (const campo of [...TEXTOS_MESA, 'servicio', 'comensales', 'estado']) mesa[campo].value = r[campo];
+    mesa.peso.value = String(r.peso ?? 1);
+    mesa.avisar.checked = true;
+    mesa.fecha.min = r.id && r.fecha < enElBar().slice(0, 10) ? '' : enElBar().slice(0, 10);
+    $('titulo-mesa').textContent = r.id ? `Editar la reserva de ${r.nombre}` : 'Añadir reserva';
+    $('m-estado').hidden = Boolean(r.id); // Al editar, el estado se cambia con sus botones.
+    formMesa.hidden = false;
+    editandoMesa.inicial = JSON.stringify(leerMesa());
+    ajustarMesa();
+    formMesa.scrollIntoView({ block: 'start' });
+    (r.id ? $('titulo-mesa') : mesa.hora).focus({ preventScroll: true });
+  }
+
+  function cerrarMesa() {
+    editandoMesa = null;
+    formMesa.hidden = true;
+  }
+
+  $('anadir-reserva').addEventListener('click', () => {
+    const hoy = enElBar().slice(0, 10);
+    abrirMesa({
+      fecha: fechaElegida() > hoy ? fechaElegida() : hoy, servicio: servicioElegido(), hora: '', comensales: 2,
+      nombre: '', telefono: '', email: '', comentario: '', estado: 'aceptada',
+    });
+  });
+  $('cerrar-mesa').addEventListener('click', async () => {
+    if (!(await puedeDejarMesa())) return;
+    cerrarMesa();
+    $('anadir-reserva').focus();
+  });
+  formMesa.addEventListener('input', ({ target }) => {
+    if ($(`error-m-${target.name}`)) ponerError(`error-m-${target.name}`, '', target); // Se está corrigiendo.
+    ajustarMesa();
+  });
+
+  // Las mismas reglas que aplica el servidor, para avisar antes de enviar.
+  function comprobarMesa({ fecha, hora, comensales, nombre, telefono, email }) {
+    const mismaFecha = editandoMesa.id && fecha === editandoMesa.fecha;
+    return {
+      fecha: !fecha ? 'Elige una fecha.' : !mismaFecha && fecha < enElBar().slice(0, 10) ? 'La fecha no puede ser anterior a hoy.' : '',
+      hora: hora ? '' : 'Indica una hora aproximada.',
+      comensales: Number.isInteger(comensales) && comensales >= 1 && comensales <= 100 ? '' : 'Indica un número entre 1 y 100.',
+      nombre: nombre ? '' : 'Escribe el nombre.',
+      telefono: telefono ? errorTelefono(telefono) : '',
+      email: email ? REGLAS.email(email) : '',
+    };
+  }
+  function errorTelefono(telefono) {
+    const cifras = telefono.replace(/\D/g, '').length;
+    return /^\+?[\d\s().-]+$/.test(telefono) && cifras >= 9 && cifras <= 15 ? '' : 'Revisa el teléfono: debe tener al menos 9 cifras.';
+  }
+
+  formMesa.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = formMesa.querySelector('[type="submit"]');
+    if (boton.disabled) return;
+    limpiarErroresMesa();
+    const { estado, peso, ...datos } = leerMesa();
+    for (const [campo, mensaje] of Object.entries(comprobarMesa(datos))) if (mensaje) ponerError(`error-m-${campo}`, mensaje, mesa[campo]);
+    const primero = formMesa.querySelector('[aria-invalid]');
+    if (primero) return primero.focus();
+
+    const { id } = editandoMesa;
+    if (!id) datos.estado = estado;
+    if (estado === 'aceptada') datos.peso = peso;
+    datos.avisar = !$('m-aviso').hidden && !mesa.avisar.disabled && mesa.avisar.checked;
+    const guardar = (extra) => enCola(() => {
+      consulta += 1; // Anula cualquier lectura que estuviera en camino.
+      return api(id ? 'PUT' : 'POST', id ? `reservas/${id}/datos` : 'reservas/apuntar', { ...datos, ...extra });
+    });
+    boton.disabled = true;
+    try {
+      let nuevos;
+      try {
+        nuevos = await guardar();
+      } catch (error) {
+        if (!error.faltan) throw error;
+        const seguro = await confirmar({
+          titulo: 'Se supera el aforo', texto: `${error.message} Puedes guardarla igualmente.`, accion: 'Guardar igualmente',
+        });
+        if (!seguro) return;
+        nuevos = await guardar({ aunque_supere: true });
+      }
+      cerrarMesa();
+      $('r-fecha').value = nuevos.fecha;
+      servicios.find((s) => s.value === nuevos.servicio).checked = true;
+      const { id: guardada, ...servicio } = nuevos;
+      aplicarServicio(servicio, { repintar: true });
+      const fila = $('reservas').querySelector(`[data-foco="${guardada}"]`);
+      fila?.focus({ preventScroll: true });
+      fila?.scrollIntoView({ block: 'center' });
+      avisar(`Reserva de ${datos.nombre} guardada.${datos.avisar ? ' Se avisará al cliente por email.' : ''}`);
+    } catch (error) {
+      if (error.estado === 401) return;
+      const control = TEXTOS_MESA.includes(error.campo) || error.campo === 'comensales' ? mesa[error.campo] : null;
+      ponerError(control ? `error-m-${error.campo}` : 'error-m', error.message, control);
+      control?.focus();
+    } finally {
+      boton.disabled = false;
+    }
+  });
 
   $('r-fecha').addEventListener('change', () => cargarReservas());
   servicios.forEach((s) => s.addEventListener('change', () => cargarReservas()));
@@ -752,6 +1027,475 @@
     if (mirando && !$('servicio').hidden) cargarReservas({ callado: true });
   }, 15000);
 
+  // ---------- Clientes ----------
+  let clientes = null; // Lo último que ha devuelto el servidor.
+  let cliente = null; // La ficha abierta.
+
+  const sinAcentos = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  // Como en el servidor: solo las cifras, sin el prefijo de España.
+  const cifrasDe = (telefono) => telefono.replace(/^(\+|00)\s*34/, '').replace(/\D/g, '').replace(/^34(?=\d{9}$)/, '');
+  const fechaConAno = (fecha) => (fecha
+    ? new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '-');
+  const diaYMes = (cumple) => (cumple
+    ? new Date(2024, cumple.mes - 1, cumple.dia).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })
+    : 'No');
+
+  async function cargarClientes() {
+    if (!clientes) ponerEstado('estado-clientes', 'Cargando los clientes…');
+    try {
+      ({ clientes } = await enCola(() => api('GET', 'clientes')));
+      ponerEstado('estado-clientes', '');
+      pintarClientes();
+      if (cliente) await abrirCliente(cliente.id, { callado: true });
+      else verLista();
+    } catch (error) {
+      if (clientes) avisarError(error);
+      else ponerEstado('estado-clientes', error.message, cargarClientes);
+    }
+  }
+
+  function verLista() {
+    cliente = null;
+    $('ficha-cliente').hidden = true;
+    $('lista-clientes').hidden = false;
+  }
+
+  function filtrarClientes() {
+    const buscado = sinAcentos($('c-buscar').value.trim());
+    if (!buscado) return clientes;
+    const cifras = /^[+\d\s().-]+$/.test(buscado) ? cifrasDe(buscado) : '';
+    return clientes.filter(({ nombre, telefono, email }) => sinAcentos(nombre).includes(buscado) || email.toLowerCase().includes(buscado)
+      || (cifras && cifrasDe(telefono).includes(cifras)));
+  }
+
+  function pintarClientes() {
+    const vistos = filtrarClientes();
+    const total = plural(clientes.length, 'cliente', 'clientes');
+    $('cuenta-clientes').textContent = vistos.length === clientes.length ? total : `${numero(vistos.length)} de ${total}`;
+    const dato = (rotulo, valor, clase = '') => crear('span', { class: `p-dato ${clase}` }, crear('span', { class: 'p-rotulo' }, `${rotulo}: `), String(valor));
+    $('clientes').replaceChildren(...(vistos.length ? vistos.map((c) => crear('li', { class: 'p-cliente' },
+      crear('button', { type: 'button', 'data-id': c.id, onclick: () => abrirCliente(c.id) }, c.nombre),
+      crear('span', { class: 'p-contacto' }, crear('span', {}, c.telefono || 'Sin teléfono'), c.email ? crear('span', {}, c.email) : null),
+      dato('Reservas', numero(c.reservas)), dato('Comensales', numero(c.comensales)),
+      dato('Última reserva', fechaConAno(c.ultima)), dato('Próxima reserva', fechaConAno(c.proxima)),
+      dato('Canceladas', numero(c.cancelaciones)), dato('Aviso de cumpleaños', diaYMes(c.cumple))))
+      : [crear('li', { class: 'p-estado' }, clientes.length ? 'Nadie coincide con lo que buscas.' : 'Todavía no hay clientes. Aparecen con la primera reserva.')]));
+  }
+  $('c-buscar').addEventListener('input', pintarClientes);
+
+  async function abrirCliente(id, { callado = false } = {}) {
+    try {
+      cliente = await enCola(() => api('GET', `clientes/${id}`));
+    } catch (error) {
+      verLista();
+      avisarError(error);
+      return;
+    }
+    const { nombre, telefono, email, reservas, comensales, ultima, proxima, cancelaciones, cumple, historial } = cliente;
+    $('nombre-cliente').textContent = nombre;
+    ponerError('error-cliente', '');
+    $('datos-cliente').replaceChildren(...[
+      ['Teléfono', telefono ? crear('a', { href: `tel:${telefono.replace(/[^\d+]/g, '')}` }, telefono) : 'Sin teléfono'],
+      ['Email', email ? crear('a', { href: `mailto:${email}` }, email) : 'Sin email'],
+      ['Reservas', numero(reservas)], ['Comensales', numero(comensales)], ['Canceladas', numero(cancelaciones)],
+      ['Última reserva', fechaConAno(ultima)], ['Próxima reserva', fechaConAno(proxima)], ['Aviso de cumpleaños', diaYMes(cumple)],
+    ].map(([rotulo, valor]) => crear('div', {}, crear('dt', {}, rotulo), crear('dd', {}, valor))));
+    $('historial-cliente').replaceChildren(...historial.map((r) => crear('li', {},
+      crear('div', {},
+        crear('strong', {}, `${fechaConAno(r.fecha)}, ${r.hora}`),
+        crear('small', {}, [
+          r.servicio === 'cena' ? 'Cena' : 'Comida', plural(r.comensales, 'comensal', 'comensales'),
+          r.origen === 'bar' && 'apuntada por el bar', r.comentario,
+        ].filter(Boolean).join(' · '))),
+      crear('span', { class: 'p-situacion' }, estadoDe(r)))));
+    $('lista-clientes').hidden = true;
+    $('ficha-cliente').hidden = false;
+    if (callado) return;
+    window.scrollTo(0, 0);
+    $('nombre-cliente').focus({ preventScroll: true });
+  }
+
+  $('volver-clientes').addEventListener('click', () => {
+    const { id } = cliente;
+    verLista();
+    $('clientes').querySelector(`[data-id="${id}"]`)?.focus();
+  });
+
+  $('borrar-cliente').addEventListener('click', async () => {
+    const { id, nombre, reservas, historial } = cliente;
+    const sinResponder = historial.filter((r) => r.estado === 'pendiente').length;
+    const seguro = await confirmar({
+      titulo: `Borrar a ${nombre}`,
+      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
+      accion: 'Borrar cliente',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      ({ clientes } = await enCola(() => api('DELETE', `clientes/${id}`)));
+      $('c-buscar').value = '';
+      verLista();
+      pintarClientes();
+      avisar(`${nombre}: datos borrados.`);
+      $('c-buscar').focus();
+    } catch (error) {
+      if (error.estado !== 401) ponerError('error-cliente', error.message);
+    }
+  });
+
+  $('descargar-clientes').addEventListener('click', async () => {
+    try {
+      const url = URL.createObjectURL(await enCola(() => api('GET', 'clientes.csv')));
+      crear('a', { href: url, download: `clientes-${enElBar().slice(0, 10)}.csv` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (error) {
+      avisarError(error);
+    }
+  });
+
+  // ---------- Galería ----------
+  const FOTOS_A_LA_VISTA = 6;
+  let galeria = null; // Lo último que ha devuelto el servidor.
+  let aLaVista = FOTOS_A_LA_VISTA;
+  let subiendo = 0; // Fotos de la tanda que todavía no han terminado.
+  const filasFotos = new Map(); // id de foto -> fila. Se reutilizan para no perder el foco ni lo que se escribe.
+  const filasSecciones = new Map();
+
+  const posicionFoto = (id) => galeria.fotos.findIndex((f) => f.id === id);
+  const descripcionesSinGuardar = () => [...filasFotos.values()].some((f) => f.escribiendo);
+
+  function haySubidas() {
+    if (subiendo) avisar('Espera a que terminen de subirse las fotos.');
+    return subiendo > 0;
+  }
+
+  async function cargarGaleria() {
+    if (!galeria) ponerEstado('estado-galeria', 'Cargando las fotos…');
+    try {
+      aplicarGaleria(await enCola(() => api('GET', 'galeria')));
+    } catch (error) {
+      if (galeria) avisarError(error);
+      else ponerEstado('estado-galeria', error.message, cargarGaleria);
+    }
+  }
+
+  function aplicarGaleria(nueva) {
+    galeria = nueva;
+    pintarBarra(galeria);
+    ponerEstado('estado-galeria', '');
+    $('tarjetas-galeria').hidden = false;
+    pintarFotos();
+    pintarSecciones();
+  }
+
+  // ---- Lista de fotos
+  function crearFilaFoto(id) {
+    const foto = crear('img', { alt: '', width: 88, height: 88, loading: 'lazy', decoding: 'async' });
+    const orden = crear('span', { class: 'oculto' });
+    const falta = crear('p', { class: 'error', id: `falta-${id}` });
+    const descripcion = crear('input', {
+      type: 'text', id: `d-${id}`, maxlength: 140, autocomplete: 'off', placeholder: 'Qué se ve en la foto', 'aria-describedby': `falta-${id}`,
+      oninput: () => {
+        fila.escribiendo = true;
+        $('publicar').setAttribute('aria-disabled', 'false'); // Se puede pulsar sin salir antes del campo.
+      },
+      onchange: () => guardarDescripcion(id, fila),
+      onblur: () => { if (descripcion.value === fila.guardada) fila.escribiendo = false; }, // Se ha dejado como estaba.
+      onkeydown: (e) => {
+        if (e.key === 'Enter') descripcion.blur();
+        if (e.key === 'Escape') {
+          fila.escribiendo = false;
+          fila.pintar(galeria.fotos[posicionFoto(id)], posicionFoto(id));
+        }
+      },
+    });
+    const boton = (dibujo, accion, clase = '') => crear('button', { type: 'button', class: `p-boton-icono${clase}`, onclick: accion }, icono(dibujo));
+    const subir = boton('subir', () => moverFoto(id, -1));
+    const bajar = boton('bajar', () => moverFoto(id, 1));
+    const borrar = boton('eliminar', () => borrarFoto(id), ' p-peligro');
+    const nodo = crear('li', {}, foto,
+      crear('div', { class: 'campo' }, crear('label', { for: `d-${id}` }, 'Descripción de la foto', orden), descripcion, falta),
+      crear('div', { class: 'p-mover' }, subir, bajar, borrar));
+    const fila = {
+      nodo, descripcion, subir, bajar, borrar,
+      escribiendo: false,
+      pintar(datos, i) {
+        fila.guardada = datos.descripcion;
+        if (!foto.hasAttribute('src')) foto.src = `../${datos.miniatura}`;
+        orden.textContent = ` ${i + 1}`;
+        if (!fila.escribiendo) {
+          descripcion.value = datos.descripcion;
+          descripcion.removeAttribute('aria-invalid');
+          falta.textContent = 'Falta la descripción';
+          falta.hidden = Boolean(datos.descripcion);
+        }
+        const cual = `foto ${i + 1}${datos.descripcion ? `, ${datos.descripcion}` : ''}`;
+        subir.setAttribute('aria-label', `Subir un puesto: ${cual}`);
+        bajar.setAttribute('aria-label', `Bajar un puesto: ${cual}`);
+        borrar.setAttribute('aria-label', `Borrar foto: ${cual}`);
+        // Sin "disabled": en la primera y en la última, el botón perdería el foco.
+        subir.setAttribute('aria-disabled', String(i === 0));
+        bajar.setAttribute('aria-disabled', String(i === galeria.fotos.length - 1));
+      },
+      error(mensaje) {
+        descripcion.setAttribute('aria-invalid', 'true');
+        falta.textContent = mensaje;
+        falta.hidden = false;
+      },
+    };
+    return fila;
+  }
+
+  function pintarFotos() {
+    const { fotos, maximo } = galeria;
+    const vivas = new Set(fotos.map((f) => f.id));
+    for (const id of filasFotos.keys()) if (!vivas.has(id)) filasFotos.delete(id);
+    aLaVista = Math.max(aLaVista, fotos.findLastIndex((f) => f.nueva && !f.descripcion) + 1); // Las que esperan descripción se ven.
+    const nodos = fotos.slice(0, aLaVista).map((foto, i) => {
+      if (!filasFotos.has(foto.id)) filasFotos.set(foto.id, crearFilaFoto(foto.id));
+      const fila = filasFotos.get(foto.id);
+      fila.pintar(foto, i);
+      return fila.nodo;
+    });
+    // Se mueve solo lo que ha cambiado de sitio, y nunca la fila que tiene el foco: al moverla lo perdería.
+    const lista = $('fotos');
+    const conFoco = nodos.find((n) => n.contains(document.activeElement));
+    for (const nodo of [...lista.children]) if (!nodos.includes(nodo)) nodo.remove();
+    const i = nodos.indexOf(conFoco);
+    if (nodos.length !== lista.children.length || nodos.some((n, k) => n !== lista.children[k])) {
+      for (const nodo of nodos.slice(0, Math.max(i, 0))) conFoco.before(nodo);
+      for (const nodo of nodos.slice(i + 1)) lista.append(nodo);
+    }
+
+    const quedan = fotos.length - nodos.length;
+    $('ver-fotos').hidden = !quedan;
+    $('ver-fotos').textContent = quedan === 1 ? 'Ver la restante' : `Ver las ${quedan} restantes`;
+    $('cuenta-fotos').textContent = !fotos.length ? 'No hay fotos en la galería. Añade la primera.'
+      : `${plural(fotos.length, 'foto', 'fotos')}${fotos.length >= maximo ? ', el máximo' : ''}. El orden de aquí es el orden en la web.`;
+  }
+
+  $('ver-fotos').addEventListener('click', () => {
+    const primera = galeria.fotos[aLaVista].id;
+    aLaVista = Infinity;
+    pintarFotos();
+    filasFotos.get(primera).descripcion.focus();
+  });
+
+  async function guardarDescripcion(id, fila) {
+    const escrito = fila.descripcion.value;
+    try {
+      await enCola(async () => {
+        const nueva = await api('PUT', `galeria/fotos/${id}`, { descripcion: escrito });
+        // Si mientras tanto se ha seguido escribiendo, se respeta lo nuevo.
+        if (fila.descripcion.value === escrito) fila.escribiendo = false;
+        aplicarGaleria(nueva);
+      });
+    } catch (error) {
+      fila.error(error.message);
+      avisarError(error);
+    }
+  }
+
+  async function moverFoto(id, pasos) {
+    try {
+      await enCola(async () => {
+        // El orden se mira aquí dentro: con varias pulsaciones seguidas, cada una parte de la anterior.
+        const orden = galeria.fotos.map((f) => f.id);
+        const i = orden.indexOf(id);
+        const destino = i + pasos;
+        if (i === -1 || destino < 0 || destino >= orden.length) return;
+        orden.splice(destino, 0, ...orden.splice(i, 1));
+        const nueva = await api('PUT', 'galeria/orden', { orden });
+        if (destino >= aLaVista) aLaVista = Infinity; // Si no, la foto movida desaparecería de la lista.
+        aplicarGaleria(nueva);
+        filasFotos.get(id).nodo.scrollIntoView({ block: 'nearest' });
+        $('aviso-orden').textContent = `Foto en el puesto ${destino + 1} de ${orden.length}.`;
+      });
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  async function borrarFoto(id) {
+    const i = posicionFoto(id);
+    const { descripcion } = galeria.fotos[i];
+    const secciones = galeria.secciones.filter((s) => s.foto === id).map((s) => s.nombre);
+    const enBloques = galeria.bloques.flatMap((b, k) => (b.foto === id ? [`el bloque ${k + 1}`] : []));
+    const seguro = await confirmar({
+      titulo: 'Borrar foto',
+      texto: `${descripcion ? `"${descripcion}"` : `La foto ${i + 1}`} dejará de verse en la galería cuando publiques.` +
+        (secciones.length ? ` Seguirá siendo la foto de ${secciones.join(' y ')} en la carta.` : '') +
+        (enBloques.length ? ` Seguirá en Sobre nosotros, en ${enBloques.join(' y ')}.` : ''),
+      accion: 'Borrar foto',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      await enCola(async () => aplicarGaleria(await api('DELETE', `galeria/fotos/${id}`)));
+      avisar('Foto quitada de la galería. Se verá en la web cuando publiques.');
+      const vecina = galeria.fotos[Math.min(i, galeria.fotos.length - 1)];
+      (filasFotos.get(vecina?.id)?.borrar ?? $('elegir-fotos')).focus();
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  // ---- Añadir fotos: se preparan en el navegador (convertir.js) y se suben de una en una
+  function enPeso(bytes) {
+    if (bytes < 1024 * 1024) return `${numero(Math.max(1, Math.round(bytes / 1024)))} KB`;
+    return `${(bytes / 1024 / 1024).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
+  }
+
+  function crearSubida(fichero) {
+    const mini = crear('span', { class: 'p-sin-foto' }, icono('imagen'));
+    const detalle = crear('span', {}, ' · En espera');
+    const barra = crear('progress', { max: 100, value: 0, 'aria-label': `Subida de ${fichero.name}` });
+    const nodo = crear('li', {}, mini, crear('div', {}, crear('span', {}, crear('strong', {}, fichero.name), detalle), barra));
+    return {
+      fichero,
+      nodo,
+      paso(valor, texto) {
+        barra.value = valor;
+        detalle.textContent = ` · ${texto}`;
+      },
+      lista(miniatura, texto) {
+        this.paso(100, texto);
+        mini.replaceWith(crear('img', { src: `../${miniatura}`, alt: '', width: 48, height: 48 }));
+      },
+      fallo(mensaje) {
+        barra.remove();
+        detalle.textContent = '';
+        nodo.querySelector('div').append(crear('span', { class: 'error' }, mensaje));
+      },
+    };
+  }
+
+  async function subirUna(subida) {
+    const { fichero } = subida;
+    subida.paso(15, 'Preparando…');
+    const { grande, miniatura } = await window.convertirFoto(fichero);
+    const ahorro = `de ${enPeso(fichero.size)} a ${enPeso(grande.size)}`;
+    subida.paso(60, `Subiendo, ${ahorro}`);
+    await enCola(async () => {
+      const nueva = await api('POST', `galeria/fotos?miniatura=${miniatura.size}`, new Blob([miniatura, grande]));
+      aplicarGaleria(nueva);
+      subida.lista(nueva.fotos.find((f) => f.id === nueva.id).miniatura, ahorro);
+    });
+  }
+
+  let tanda = Promise.resolve();
+  function anadirFotos(ficheros) {
+    if (!ficheros.length || !galeria) return;
+    const lista = $('subidas');
+    if (!subiendo) lista.replaceChildren(); // Las de la tanda anterior ya no hacen falta.
+    const subidas = ficheros.map(crearSubida);
+    lista.append(...subidas.map((s) => s.nodo));
+    lista.hidden = false;
+    subiendo += subidas.length;
+    // Una detrás de otra: preparar varias fotos grandes a la vez puede dejar sin memoria a un móvil.
+    tanda = tanda.then(async () => {
+      let bien = 0;
+      for (const subida of subidas) {
+        try {
+          await subirUna(subida);
+          bien += 1;
+        } catch (error) {
+          subida.fallo(error.message);
+        }
+        subiendo -= 1;
+      }
+      const mal = subidas.length - bien;
+      if ($('panel').hidden) return;
+      avisar([
+        bien && `${plural(bien, 'foto subida', 'fotos subidas')}. Ponle${bien === 1 ? '' : 's'} descripción y publica.`,
+        mal && `${plural(mal, 'fichero no se ha podido', 'ficheros no se han podido')} subir.`,
+      ].filter(Boolean).join(' '));
+    });
+  }
+
+  $('elegir-fotos').addEventListener('click', () => $('ficheros').click());
+  $('ficheros').addEventListener('change', (e) => {
+    anadirFotos([...e.target.files]);
+    e.target.value = ''; // Para poder elegir otra vez la misma.
+  });
+
+  // Un fichero soltado fuera del recuadro haría que el navegador lo abriera y se saliera del panel.
+  const traeFicheros = (e) => e.dataTransfer?.types.includes('Files');
+  for (const tipo of ['dragover', 'drop']) window.addEventListener(tipo, (e) => { if (traeFicheros(e)) e.preventDefault(); });
+  $('soltar').addEventListener('dragover', (e) => { if (traeFicheros(e)) $('soltar').classList.add('p-encima'); });
+  $('soltar').addEventListener('dragleave', (e) => { if (!$('soltar').contains(e.relatedTarget)) $('soltar').classList.remove('p-encima'); });
+  $('soltar').addEventListener('drop', (e) => {
+    $('soltar').classList.remove('p-encima');
+    anadirFotos([...e.dataTransfer.files]);
+  });
+
+  // ---- Foto de cada sección de la carta
+  function crearFilaSeccion({ id, nombre }) {
+    const hueco = crear('span', { class: 'p-sin-foto' }, icono('imagen'));
+    const foto = crear('img', { alt: '', width: 56, height: 56 });
+    const situacion = crear('small');
+    const boton = crear('button', { type: 'button', class: 'boton p-borde', onclick: () => elegirFotoSeccion(id) });
+    return {
+      nodo: crear('li', {}, hueco, foto, crear('div', {}, nombre, situacion), boton),
+      pintar({ miniatura }) {
+        hueco.hidden = Boolean(miniatura);
+        foto.hidden = !miniatura;
+        if (miniatura && foto.getAttribute('src') !== `../${miniatura}`) foto.src = `../${miniatura}`;
+        situacion.textContent = miniatura ? 'Con foto' : 'Sin foto';
+        boton.textContent = miniatura ? 'Cambiar' : 'Elegir';
+        boton.setAttribute('aria-label', `${boton.textContent} la foto de ${nombre}`);
+      },
+    };
+  }
+
+  function pintarSecciones() {
+    for (const seccion of galeria.secciones) {
+      if (!filasSecciones.has(seccion.id)) {
+        filasSecciones.set(seccion.id, crearFilaSeccion(seccion));
+        $('secciones').append(filasSecciones.get(seccion.id).nodo);
+      }
+      filasSecciones.get(seccion.id).pintar(seccion);
+    }
+  }
+
+  // Lo usan las secciones de la carta y los bloques de "Sobre nosotros". Llama a "alElegir" con la foto, o con null.
+  function abrirSelector({ titulo, elegida, vacio, sinFoto = false }, { fotos, solo_secciones: otras }, alElegir) {
+    const opcion = (atributos, marcada, foto, ...hijos) => crear('li', {}, crear('button', {
+      type: 'button',
+      'aria-pressed': String(marcada),
+      ...atributos,
+      onclick: () => {
+        $('selector').close();
+        alElegir(foto);
+      },
+    }, ...hijos));
+    $('selector-titulo').textContent = titulo;
+    $('selector-fotos').replaceChildren(
+      ...(sinFoto ? [opcion({ class: 'p-ninguna' }, vacio, null, 'Sin foto')] : []),
+      ...[...fotos, ...otras].map((f, i) => opcion(
+        { 'aria-label': f.descripcion || `Foto ${i + 1}, sin descripción`, title: f.descripcion || null },
+        f.id === elegida, f,
+        crear('img', { src: `../${f.miniatura}`, alt: '', width: 96, height: 96, loading: 'lazy', decoding: 'async' }))));
+    $('selector').showModal();
+    $('selector-fotos').querySelector('[aria-pressed="true"]')?.focus();
+  }
+
+  function elegirFotoSeccion(id) {
+    const seccion = galeria.secciones.find((s) => s.id === id);
+    const opciones = { titulo: `Foto de ${seccion.nombre}`, elegida: seccion.foto, vacio: !seccion.miniatura, sinFoto: true };
+    abrirSelector(opciones, galeria, (foto) => elegirFoto(seccion, foto?.id ?? null));
+  }
+
+  async function elegirFoto({ id, nombre }, foto) {
+    try {
+      await enCola(async () => aplicarGaleria(await api('PUT', `carta/categorias/${id}/foto`, { foto })));
+      avisar(`${nombre}: ${foto ? 'foto elegida' : 'sin foto'}. Se verá en la web cuando publiques.`);
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
   // ---------- Tarjetas: textos y ajustes ----------
   // Cada tarjeta es un formulario que guarda su bloque. Lo público pasa por el borrador; lo privado vale al guardar.
   const PUBLICOS = ['contacto', 'bar', 'horario', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
@@ -761,7 +1505,7 @@
   ];
   const TRAMOS = [['comida', 'Comida'], ['cena', 'Cena']];
 
-  // ---- Tarjetas de los tres bloques de "Sobre nosotros". La foto solo se enseña.
+  // ---- Tarjetas de los tres bloques de "Sobre nosotros". La foto y su descripción se guardan con el resto de la tarjeta.
   function crearTarjetaBloque(n) {
     const bloque = `bloque${n}`;
     const campo = (etiqueta, nombre, rotulo, atributos) => {
@@ -774,12 +1518,16 @@
     return crear('form', { class: 'p-tarjeta', id: `form-${bloque}`, 'data-bloque': bloque, 'aria-labelledby': `titulo-${bloque}`, novalidate: true },
       crear('div', {},
         crear('h2', { id: `titulo-${bloque}` }, `Bloque ${n}`),
-        crear('p', { class: 'p-secundario' }, 'Foto, título y texto. La foto no se cambia desde aquí.')),
+        crear('p', { class: 'p-secundario' }, 'Foto, título y texto.')),
       crear('div', { class: 'p-con-foto' },
-        crear('img', { id: `foto-${bloque}`, alt: '', width: 96, height: 120 }),
+        crear('div', { class: 'p-foto-bloque' },
+          crear('img', { id: `foto-${bloque}`, alt: '', width: 96, height: 120 }),
+          crear('input', { type: 'hidden', name: 'foto' }),
+          crear('button', { class: 'p-ver-mas', type: 'button', 'aria-label': `Cambiar la foto del bloque ${n}`, onclick: () => elegirFotoBloque(n) }, 'Cambiar foto')),
         crear('div', {},
           campo('input', 'antetitulo', 'Antetítulo', { type: 'text', maxlength: 60 }),
           campo('input', 'titulo', 'Título', { type: 'text', maxlength: 80 }))),
+      campo('input', 'imagen_alt', 'Descripción de la foto', { type: 'text', maxlength: 140, placeholder: 'Qué se ve en la foto' }),
       campo('textarea', 'texto', 'Texto', { rows: 4, maxlength: 400 }),
       crear('p', { class: 'error', id: `error-a-${bloque}`, role: 'alert', hidden: true }),
       crear('div', { class: 'p-pie-tarjeta' },
@@ -787,6 +1535,32 @@
         crear('label', { class: 'p-casilla' }, crear('input', { type: 'checkbox', name: 'visible' }), 'Mostrar este bloque en la web')));
   }
   $('tarjetas-textos').append(...[1, 2, 3].map(crearTarjetaBloque));
+  // Las tarjetas públicas se pueden parar enteras: ver pintarDesfasados.
+  for (const [parte, bloques] of [['textos', ['presentacion', 'bloque1', 'bloque2', 'bloque3']], ['ajustes', ['contacto', 'bar', 'horario']]]) {
+    for (const bloque of bloques) {
+      const tarjeta = $(`form-${bloque}`);
+      const conjunto = crear('fieldset', { class: 'p-conjunto', 'data-parte': parte, 'aria-labelledby': `titulo-${bloque}` }, ...tarjeta.childNodes);
+      tarjeta.append(conjunto);
+    }
+  }
+
+  const miniaturas = {}; // bloque -> miniatura de su foto guardada
+  async function elegirFotoBloque(n) {
+    const { foto, imagen_alt: alt } = $(`form-bloque${n}`).elements;
+    try {
+      const fotos = await enCola(() => api('GET', 'galeria'));
+      abrirSelector({ titulo: `Foto del bloque ${n}`, elegida: foto.value }, fotos, (elegida) => {
+        if (elegida.id === foto.value) return;
+        foto.value = elegida.id;
+        alt.value = elegida.descripcion;
+        $(`foto-bloque${n}`).src = `../${elegida.miniatura}`;
+        alt.focus();
+        avisar('Foto elegida. Revisa su descripción y pulsa Guardar.');
+      });
+    } catch (error) {
+      avisarError(error);
+    }
+  }
 
   function contarPresentacion() {
     const { value, maxLength } = $('a-presentacion-texto');
@@ -797,10 +1571,9 @@
   // Lo que devuelve la API de textos, repartido en tarjetas.
   function repartirTextos({ presentacion, bloques, ...resto }) {
     const datos = { ...resto, presentacion: { texto: presentacion } };
-    bloques.forEach(({ imagen, antetitulo, titulo, texto, visible }, i) => {
-      const foto = $(`foto-bloque${i + 1}`);
-      if (!foto.hasAttribute('src')) foto.src = `../${imagen}`;
-      datos[`bloque${i + 1}`] = { antetitulo, titulo, texto, visible };
+    bloques.forEach(({ foto, miniatura, imagen_alt: alt, antetitulo, titulo, texto, visible }, i) => {
+      miniaturas[`bloque${i + 1}`] = miniatura;
+      datos[`bloque${i + 1}`] = { foto: foto ?? '', imagen_alt: alt, antetitulo, titulo, texto, visible };
     });
     return datos;
   }
@@ -876,6 +1649,7 @@
     const { elements } = $(`form-${bloque}`);
     if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
     const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
+    if (!textos.foto) delete textos.foto; // Una foto puesta a mano en textos.json, que no está en la galería.
     if (bloque === 'avisos') return { mismos: elements.mismos.checked, ...textos };
     return elements.visible ? { ...textos, visible: elements.visible.checked } : textos;
   }
@@ -898,6 +1672,7 @@
     limpiarTarjeta(bloque);
     ajustarDesactivados();
     if (bloque === 'presentacion') contarPresentacion();
+    if (miniaturas[bloque]) $(`foto-${bloque}`).src = `../${miniaturas[bloque]}`;
     inicial.set(bloque, JSON.stringify(leerTarjeta(bloque)));
   }
 
@@ -1045,6 +1820,246 @@
   }
   for (const grupo of Object.keys(GRUPOS)) {
     tarjetasDe(grupo).forEach((t) => t.addEventListener('submit', (e) => guardarTarjeta(grupo, e)));
+  }
+
+  // ---------- Emails ----------
+  const formEmail = $('form-email');
+  const formFirma = $('form-firma');
+  let emails = null; // Lo último que ha devuelto el servidor.
+  let elegido = null; // Clave del email que se está editando.
+  let previa = 0; // Para no pintar una vista previa que llega tarde.
+  let relojPrevia;
+
+  const emailElegido = () => emails.emails.find((e) => e.clave === elegido);
+  const leerEmail = () => ({
+    activo: formEmail.elements.activo.checked, asunto: formEmail.elements.asunto.value, texto: formEmail.elements.texto.value,
+  });
+  const emailTocado = () => {
+    if (!emails) return false;
+    const [ahora, guardado] = [leerEmail(), emailElegido()];
+    return Object.keys(ahora).some((campo) => ahora[campo] !== guardado[campo]);
+  };
+  const firmaTocada = () => Boolean(emails) && $('e-firma').value !== emails.firma;
+
+  const puedeDejarEmails = async ({ conFirma = true } = {}) => (!emailTocado() && !(conFirma && firmaTocada())) || confirmar({
+    titulo: 'Hay un email sin guardar',
+    texto: 'Lo que has cambiado en los emails se perderá.',
+    accion: 'Seguir sin guardar',
+  });
+
+  async function cargarEmails() {
+    if (!emails) ponerEstado('estado-emails', 'Cargando los emails…');
+    try {
+      const nuevos = await enCola(() => api('GET', 'emails'));
+      aplicarEmails(nuevos, { email: !emailTocado(), firma: !firmaTocada() });
+    } catch (error) {
+      if (emails) avisarError(error);
+      else ponerEstado('estado-emails', error.message, cargarEmails);
+    }
+  }
+
+  // "email" y "firma" dicen qué formularios se vuelven a pintar: en el que se está escribiendo se respeta lo escrito.
+  function aplicarEmails(nuevos, { email = false, firma = false } = {}) {
+    emails = nuevos;
+    elegido ??= emails.emails[0].clave;
+    ponerEstado('estado-emails', '');
+    $('aviso-demo').hidden = emails.envia;
+    $('tarjetas-emails').hidden = false;
+    if (firma) {
+      $('e-firma').value = emails.firma;
+      ponerError('error-e-firma', '', $('e-firma'));
+    }
+    $('restaurar-firma').hidden = !emails.firma_cambiada;
+    pintarListaEmails();
+    if (email) pintarEmail();
+    else $('restaurar-email').hidden = !emailElegido().cambiado;
+    pintarUltimos(emails.ultimos);
+    pedirPrevia();
+  }
+
+  function pintarListaEmails() {
+    const lista = $('lista-emails');
+    if (!lista.children.length) {
+      lista.append(...emails.emails.map((e) => crear('li', {}, crear('button', {
+        type: 'button', 'data-clave': e.clave, onclick: () => elegirEmail(e.clave),
+      }, crear('span', {}, e.nombre, crear('small', {}, e.cuando)), crear('span')))));
+    }
+    for (const boton of lista.querySelectorAll('button')) {
+      const { clave, activo } = emails.emails.find((e) => e.clave === boton.dataset.clave);
+      boton.setAttribute('aria-pressed', String(clave === elegido));
+      boton.classList.toggle('p-apagado', !activo);
+      boton.lastChild.textContent = activo ? 'Activo' : 'Apagado';
+    }
+  }
+
+  function limpiarErroresEmail() {
+    for (const campo of ['asunto', 'texto']) ponerError(`error-e-${campo}`, '', $(`e-${campo}`));
+    ponerError('error-email', '');
+  }
+
+  function pintarEmail() {
+    const { nombre, descripcion, destino, activo, asunto, texto, variables, cambiado } = emailElegido();
+    limpiarErroresEmail();
+    $('titulo-email').textContent = nombre;
+    $('descripcion-email').textContent = descripcion;
+    $('titulo-previa').textContent = destino === 'bar' ? 'Así lo verá el bar' : 'Así lo verá el cliente';
+    formEmail.elements.activo.checked = activo;
+    formEmail.elements.asunto.value = asunto;
+    formEmail.elements.texto.value = texto;
+    $('variables').replaceChildren(...variables.map((v) => crear('button', { type: 'button', onclick: () => insertar(v) }, v.rotulo)));
+    $('restaurar-email').hidden = !cambiado;
+  }
+
+  async function elegirEmail(clave) {
+    if (clave !== elegido) {
+      if (!(await puedeDejarEmails({ conFirma: false }))) return;
+      elegido = clave;
+      pintarListaEmails();
+      pintarEmail();
+      pedirPrevia();
+    }
+    if (window.matchMedia('(max-width: 899px)').matches) {
+      formEmail.scrollIntoView({ block: 'start' });
+      $('titulo-email').focus({ preventScroll: true });
+    }
+  }
+
+  // ---- Datos que se rellenan solos: se insertan en el último campo usado, donde estaba el cursor.
+  let ultimoCampo = $('e-texto');
+  for (const campo of ['asunto', 'texto']) $(`e-${campo}`).addEventListener('focus', (e) => { ultimoCampo = e.target; });
+
+  function insertar({ nombre, enlace }) {
+    const campo = enlace || nombre === 'notas' ? $('e-texto') : ultimoCampo; // En un asunto no caben enlaces ni notas.
+    const texto = `{${nombre}}`;
+    const { selectionStart: desde, selectionEnd: hasta, value, maxLength } = campo;
+    if (value.length - (hasta - desde) + texto.length > maxLength) {
+      avisar(`No cabe: el máximo son ${numero(maxLength)} caracteres.`);
+      return;
+    }
+    campo.setRangeText(texto, desde, hasta, 'end');
+    campo.focus();
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // ---- Vista previa: la compone el servidor con las mismas reglas que el email de verdad.
+  function pedirPrevia() {
+    clearTimeout(relojPrevia);
+    relojPrevia = setTimeout(async () => {
+      previa += 1;
+      const mia = previa;
+      const { asunto, texto } = leerEmail();
+      try {
+        const datos = await api('POST', `emails/${elegido}/vista`, { asunto, texto, firma: $('e-firma').value });
+        if (mia !== previa) return;
+        limpiarErroresEmail();
+        ponerError('error-e-firma', '', $('e-firma'));
+        pintarPrevia(datos);
+      } catch (error) {
+        if (mia === previa && error.estado === 400) mostrarErrorEmail(error);
+      }
+    }, 200);
+  }
+
+  function pintarPrevia({ de, para, asunto, bloques, firma }) {
+    $('previa').replaceChildren(
+      crear('div', { class: 'p-previa-cabecera' }, crear('span', {}, `De: ${de} · Para: ${para}`), crear('strong', {}, asunto)),
+      crear('div', { class: 'p-previa-cuerpo' },
+        crear('img', { src: '../img/logo.png', alt: '' }),
+        ...bloques.map(({ lineas, boton }) => (boton ? crear('span', { class: 'p-previa-boton' }, boton) : crear('p', {}, lineas.join('\n')))),
+        crear('p', { class: 'p-previa-firma' }, firma.join('\n'))));
+  }
+
+  // Devuelve el campo con el error, para llevar allí el foco si se estaba guardando.
+  function mostrarErrorEmail(error) {
+    limpiarErroresEmail();
+    const control = ['asunto', 'texto', 'firma'].includes(error.campo) ? $(`e-${error.campo}`) : null;
+    ponerError(control ? `error-e-${error.campo}` : 'error-email', error.message, control);
+    return control;
+  }
+
+  formEmail.addEventListener('input', pedirPrevia);
+  formFirma.addEventListener('input', pedirPrevia);
+
+  // ---- Guardar, probar y volver al original
+  async function conBoton(boton, tarea) {
+    if (boton.disabled) return;
+    boton.disabled = true;
+    try {
+      await enCola(tarea);
+    } catch (error) {
+      if (error.estado !== 401) mostrarErrorEmail(error)?.focus();
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
+  formEmail.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const clave = elegido;
+    const datos = leerEmail();
+    conBoton(formEmail.querySelector('[type="submit"]'), async () => {
+      const nuevos = await api('PUT', `emails/${clave}`, datos);
+      // Si mientras tanto se ha seguido escribiendo, se respeta lo nuevo.
+      aplicarEmails(nuevos, { email: clave === elegido && JSON.stringify(leerEmail()) === JSON.stringify(datos) });
+      avisar(datos.activo ? 'Guardado. Ya está en uso.' : 'Guardado. Este email está apagado y no se enviará.');
+    });
+  });
+
+  formFirma.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const firma = $('e-firma').value;
+    conBoton(formFirma.querySelector('[type="submit"]'), async () => {
+      const nuevos = await api('PUT', 'firma', { firma });
+      aplicarEmails(nuevos, { firma: $('e-firma').value === firma });
+      avisar('Firma guardada. Ya está en uso.');
+    });
+  });
+
+  $('probar-email').addEventListener('click', () => conBoton($('probar-email'), async () => {
+    const { asunto, texto } = leerEmail();
+    const { ultimos } = await api('POST', `emails/${elegido}/prueba`, { asunto, texto, firma: $('e-firma').value });
+    pintarUltimos(ultimos);
+    avisar(emails.envia ? 'Prueba enviada al email de avisos.' : 'Prueba guardada. La tienes en "Últimos emails".');
+  }));
+
+  async function restaurar(boton, ruta, texto, repintar) {
+    if (!(await confirmar({ titulo: 'Volver al texto original', texto, accion: 'Volver al original' }))) return;
+    await conBoton(boton, async () => {
+      aplicarEmails(await api('DELETE', ruta), repintar);
+      avisar('Texto original recuperado.');
+    });
+  }
+  $('restaurar-email').addEventListener('click', () =>
+    restaurar($('restaurar-email'), `emails/${elegido}/texto`, 'Se perderán el asunto y el texto que has escrito para este email.', { email: true }));
+  $('restaurar-firma').addEventListener('click', () =>
+    restaurar($('restaurar-firma'), 'firma', 'Se perderá la firma que has escrito.', { firma: true }));
+
+  // ---- Últimos emails
+  const fechaYHora = (fecha) =>
+    new Date(fecha).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  function pintarUltimos(ultimos) {
+    $('sin-ultimos').hidden = ultimos.length > 0;
+    $('ultimos').replaceChildren(...ultimos.map(({ id, para, asunto, fecha }) => crear('li', {},
+      crear('div', {}, asunto, crear('small', {}, `${para} · ${fechaYHora(fecha)}`)),
+      crear('button', { type: 'button', class: 'boton p-borde', 'aria-label': `Ver el email: ${asunto}`, onclick: () => verEmail(id) }, 'Ver'))));
+  }
+
+  async function verEmail(id) {
+    try {
+      const { para, asunto, fecha, texto } = await api('GET', `correo/${id}`);
+      $('visor-titulo').textContent = asunto;
+      $('visor-datos').textContent = `Para: ${para} · ${fechaYHora(fecha)}`;
+      $('visor-texto').textContent = texto;
+      $('visor').querySelector('details').open = false;
+      // Un marco nuevo cada vez: cambiar la dirección del que hay llenaría el historial del navegador.
+      const marco = $('visor-email').cloneNode();
+      marco.src = `/api/correo/${id}/html`;
+      $('visor-email').replaceWith(marco);
+      $('visor').showModal();
+    } catch (error) {
+      avisarError(error);
+    }
   }
 
   // ---------- Arranque ----------

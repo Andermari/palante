@@ -1,9 +1,9 @@
-// Genera las páginas de la web a partir de la carta, los ajustes y los textos publicados.
+// Genera las páginas de la web a partir de la carta, los ajustes, los textos y la galería publicados.
 //
 //   node tools/generar-sitio.mjs      (desde la raíz del repo)
 //
-// Lee carta.json, ajustes.json y textos.json de web/data/ y reescribe en las páginas de web/ solo lo que hay entre
-// marcas <!-- nombre:inicio --> y <!-- nombre:fin -->. El resto se edita a mano.
+// Lee carta.json, ajustes.json, textos.json y galeria.json de web/data/ y reescribe en las páginas de web/ solo lo que
+// hay entre marcas <!-- nombre:inicio --> y <!-- nombre:fin -->. El resto se edita a mano.
 // Las de web/imprimir/ (carta para imprimir) las escribe enteras tools/generar-impresion.mjs.
 // Ejecutarlo dos veces seguidas da el mismo resultado.
 // El servidor local usa la misma función (generarPaginas) al pulsar "Publicar" en el panel.
@@ -11,11 +11,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enEuros, generarCarta, medidasJpeg, soloVisibles, traducir } from './generar-carta.mjs';
+import { enEuros, generarCarta, medidasFoto, soloVisibles, traducir } from './generar-carta.mjs';
 import { generarImpresion, paginasImpresion } from './generar-impresion.mjs';
 import { agruparHorario, direccionCompleta, direccionCorta, validarPublicos } from './lib/ajustes.mjs';
 import { esPrograma } from './lib/cli.mjs';
 import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { validarGaleria } from './lib/galeria.mjs';
 import { validarTextos } from './lib/textos.mjs';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -222,7 +223,7 @@ const htmlPresentacion = (ajustes, carta, { presentacion }) => `      <p>${escap
 
 // Solo la primera foto se carga de entrada. El lado de cada foto en escritorio lo decide el CSS.
 function htmlHistoria({ imagen, imagen_alt: alt, antetitulo, titulo, texto }, posicion) {
-  const { ancho, alto } = medidasJpeg(imagen);
+  const { ancho, alto } = medidasFoto(imagen);
   const carga = posicion === 0 ? '' : ' loading="lazy"';
   return [
     '      <section class="historia">',
@@ -242,18 +243,43 @@ function htmlHistorias(ajustes, carta, { bloques }) {
   return ['    <div class="historias contenedor">', ...visibles.map(htmlHistoria), '    </div>'].join('\n');
 }
 
+// ---------- Galería ----------
+// Cada miniatura lleva a la foto grande. Las cuatro primeras, que se ven al abrir la página, se cargan de entrada.
+function htmlFotoGaleria({ imagen, miniatura, miniatura_ancho: ancho, miniatura_alto: alto, descripcion }, posicion) {
+  const carga = posicion === 0 ? ' fetchpriority="high"' : posicion < 4 ? '' : ' loading="lazy"';
+  const nombre = descripcion ? '' : ` aria-label="Ver la foto ${posicion + 1} en grande"`; // Un enlace no puede quedarse sin nombre.
+  return `      <li><a href="${escapar(imagen)}"${nombre}><img class="foto" src="${escapar(miniatura)}" alt="${escapar(descripcion)}" width="${ancho}" height="${alto}"${carga} decoding="async"></a></li>`;
+}
+
+const htmlGaleria = (ajustes, carta, textos, { fotos }) =>
+  ['    <ul class="galeria contenedor" role="list">', ...fotos.map(htmlFotoGaleria), '    </ul>'].join('\n');
+
 // ---------- Reservar ----------
 const htmlSinJavaScript = ({ contacto }) =>
   `        <noscript><p class="aviso">Para reservar, llámanos al ${htmlTelefono(contacto.telefono)}.</p></noscript>`;
 const htmlCerradas = ({ contacto }) =>
   `        <p class="aviso" id="aviso-cerradas" role="status" tabindex="-1" hidden>Ahora mismo no admitimos reservas por la web. Llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
 const htmlConsentimiento = ({ bar }) =>
-  `            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>Acepto que ${escapar(bar.nombre)} guarde mi nombre y teléfono para gestionar esta reserva.</span></label>`;
+  `            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>Acepto que ${escapar(bar.nombre)} guarde mi nombre, mi teléfono y mi email, si lo dejo, para gestionar esta reserva.</span></label>`;
+const htmlAvisoCumple = ({ bar }) =>
+  `              <label class="consentimiento"><input type="checkbox" id="cumple_aviso" name="cumple_aviso"><span>Quiero que ${escapar(bar.nombre)} me escriba por mi cumpleaños. Puedes darte de baja cuando quieras.</span></label>`;
 const htmlSinServicio = ({ contacto }) =>
   `          <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>Las reservas por la web estarán disponibles pronto. Mientras tanto, llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
 
+// ---------- Enlaces de los emails y privacidad ----------
+// Sin metadatos para buscadores ni redes: estas páginas llevan noindex y no se comparten.
+const soloTitulo = (titulo) => ({ bar }) => `  <title>${titulo} | ${escapar(bar.nombre)}</title>`;
+const htmlLlamanos = ({ contacto }) => `        <p id="llamar" hidden>Llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
+const htmlSinJavaScriptEnlace = ({ contacto }) =>
+  `        <noscript><p class="aviso">Esta página necesita JavaScript. Si no puedes activarlo, llámanos al ${htmlTelefono(contacto.telefono)}.</p></noscript>`;
+const htmlBajaDe = ({ bar }) =>
+  `        <p class="entradilla">Si te das de baja, ${escapar(bar.nombre)} dejará de escribirte por tu cumpleaños y borrará la fecha.</p>`;
+const htmlResponsable = ({ bar }) => `        <p>Los datos los recoge ${escapar(bar.nombre)}, en ${escapar(direccionCompleta(bar))}.</p>`;
+const htmlPedirBorrado = ({ contacto }) =>
+  `        <p>Puedes pedir que te digamos qué datos tuyos tenemos, que los corrijamos o que los borremos. Llámanos al ${htmlTelefono(contacto.telefono)} o escríbenos a <a href="mailto:${escapar(contacto.email)}">${escapar(contacto.email)}</a>.</p>`;
+
 // ---------- Páginas ----------
-// Qué función escribe cada bloque marcado de cada página. Reciben los ajustes, la carta sin los platos ocultos y los textos.
+// Qué función escribe cada bloque marcado de cada página. Reciben los ajustes, la carta sin los platos ocultos, los textos y la galería.
 const comunes = (pagina) => ({ metadatos: (a, carta) => htmlMetadatos(a, carta, pagina), marca: (a) => htmlMarca(a), pie: htmlPie });
 const BLOQUES = {
   'index.html': {
@@ -273,6 +299,7 @@ const BLOQUES = {
   'galeria.html': {
     ...comunes('galeria.html'),
     entradilla: ({ bar }) => `      <p class="entradilla">Pintxos, raciones y platos de nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
+    galeria: htmlGaleria,
   },
   'sobre-nosotros.html': {
     ...comunes('sobre-nosotros.html'),
@@ -284,9 +311,32 @@ const BLOQUES = {
     ...comunes('reservar.html'),
     'sin-javascript': htmlSinJavaScript,
     cerradas: htmlCerradas,
+    'aviso-cumple': htmlAvisoCumple,
     consentimiento: htmlConsentimiento,
     'sin-servicio': htmlSinServicio,
     donde: htmlDonde,
+  },
+  'cancelar.html': {
+    metadatos: soloTitulo('Cancelar la reserva'),
+    marca: (a) => htmlMarca(a),
+    'sin-javascript': htmlSinJavaScriptEnlace,
+    llamanos: htmlLlamanos,
+    pie: htmlPie,
+  },
+  'baja.html': {
+    metadatos: soloTitulo('Darse de baja'),
+    marca: (a) => htmlMarca(a),
+    'baja-de': htmlBajaDe,
+    'sin-javascript': htmlSinJavaScriptEnlace,
+    llamanos: htmlLlamanos,
+    pie: htmlPie,
+  },
+  'privacidad.html': {
+    metadatos: soloTitulo('Política de privacidad'),
+    marca: (a) => htmlMarca(a),
+    responsable: htmlResponsable,
+    'pedir-borrado': htmlPedirBorrado,
+    pie: htmlPie,
   },
   '404.html': {
     metadatos: ({ bar }) => `  <title>Página no encontrada | ${escapar(bar.nombre)}</title>`,
@@ -299,14 +349,15 @@ export const paginasDe = (carta) => [...CON_MARCAS, ...paginasImpresion(carta)];
 
 // "originales" es { 'index.html': texto, ... }, con las páginas de paginasDe(carta); las de imprimir/ pueden faltar (null).
 // Devuelve lo mismo con las páginas actualizadas, sin escribirlas.
-export function generarPaginas({ carta, ajustes, textos }, originales) {
+export function generarPaginas({ carta, ajustes, textos, galeria }, originales) {
   const publicos = validarPublicos(ajustes);
   const publicados = validarTextos(textos);
+  const fotos = validarGaleria(galeria);
   const visible = soloVisibles(carta);
   const conMarcas = CON_MARCAS.map((pagina) => {
     let html = originales[pagina].replaceAll('\r\n', '\n');
     for (const [bloque, escribir] of Object.entries(BLOQUES[pagina])) {
-      html = reemplazar(html, bloque, escribir(publicos, visible, publicados), pagina);
+      html = reemplazar(html, bloque, escribir(publicos, visible, publicados, fotos), pagina);
     }
     // El nombre del bar sale siempre de los ajustes.
     if (pagina === 'carta.html') html = generarCarta({ ...carta, bar: publicos.bar.nombre }, html);
@@ -324,7 +375,8 @@ export function ejecutar() {
   const carta = leerDatos('carta.json');
   const paginas = paginasDe(carta);
   const originales = Object.fromEntries(paginas.map((p) => [p, existsSync(join(WEB, p)) ? leer(p) : null]));
-  const nuevas = generarPaginas({ carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json') }, originales);
+  const datos = { carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json'), galeria: leerDatos('galeria.json') };
+  const nuevas = generarPaginas(datos, originales);
   const cambiadas = paginas.filter((p) => nuevas[p] !== originales[p]);
   mkdirSync(join(WEB, 'imprimir'), { recursive: true });
   for (const pagina of cambiadas) writeFileSync(join(WEB, pagina), nuevas[pagina]);

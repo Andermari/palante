@@ -13,33 +13,25 @@ import { fileURLToPath } from 'node:url';
 import { nombresAlergenos } from './lib/carta.mjs';
 import { esPrograma } from './lib/cli.mjs';
 import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { leerImagen } from './lib/imagen.mjs';
 
 const IDIOMA = 'es';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 
 export const traducir = (campo) => campo?.[IDIOMA] ?? '';
 
-// Ancho y alto reales de un JPEG, leídos de su cabecera (bloque SOF).
-export function medidasJpeg(rutaRelativa) {
+// Ancho y alto reales de una foto de web/, leídos de su cabecera.
+export function medidasFoto(rutaRelativa) {
   const ruta = join(WEB, rutaRelativa);
   if (!existsSync(ruta)) throw new Error(`No existe la foto ${rutaRelativa} (se busca dentro de web/)`);
-  const b = readFileSync(ruta);
-  if (b.readUInt16BE(0) !== 0xffd8) throw new Error(`${rutaRelativa} no es un JPEG`);
-  let i = 2;
-  while (i + 9 < b.length) {
-    if (b[i] !== 0xff) break;
-    const marca = b[i + 1];
-    if (marca === 0xff) { i += 1; continue; }
-    const esSof = marca >= 0xc0 && marca <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marca);
-    if (esSof) return { alto: b.readUInt16BE(i + 5), ancho: b.readUInt16BE(i + 7) };
-    i += 2 + b.readUInt16BE(i + 2);
-  }
-  throw new Error(`No se pueden leer las medidas de ${rutaRelativa}`);
+  const imagen = leerImagen(readFileSync(ruta));
+  if (!imagen) throw new Error(`No se pueden leer las medidas de ${rutaRelativa}: tiene que ser un WebP o un JPEG`);
+  return imagen;
 }
 
 // Foto muy alargada (el doble de ancha que de alta, o más): se enseña entera y encima de los platos, sin recortar.
 export function esApaisada(rutaRelativa) {
-  const { ancho, alto } = medidasJpeg(rutaRelativa);
+  const { ancho, alto } = medidasFoto(rutaRelativa);
   return ancho >= alto * 2;
 }
 
@@ -72,7 +64,7 @@ function htmlCategoria(categoria, fotosAntes) {
   const clase = !conLado ? `sin-foto${categoria.imagen ? ' foto-encima' : ''}` : fotosAntes % 2 === 0 ? 'foto-izquierda' : 'foto-derecha';
   const lineas = [`      <section class="categoria ${clase}" id="${id}" aria-labelledby="titulo-${id}">`];
   if (categoria.imagen) {
-    const { ancho, alto } = medidasJpeg(categoria.imagen);
+    const { ancho, alto } = medidasFoto(categoria.imagen);
     lineas.push(
       `        <img class="foto" src="${escapar(categoria.imagen)}" alt="${escapar(categoria.imagen_alt ?? '')}" width="${ancho}" height="${alto}" loading="lazy" decoding="async">`,
     );

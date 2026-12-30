@@ -1,4 +1,4 @@
-// Comprobaciones comunes a la carta y a las reservas. Sin ficheros ni red.
+// Comprobaciones comunes. Sin ficheros ni red.
 import { ErrorDatos } from './errores.mjs';
 
 export function exigirCampos(datos, permitidos) {
@@ -17,4 +17,27 @@ export function texto(valor, { campo, etiqueta, maximo, obligatorio = false }) {
   if (obligatorio && !limpio) throw new ErrorDatos(`${etiqueta}: es obligatorio.`, { campo });
   if (limpio.length > maximo) throw new ErrorDatos(`${etiqueta}: como máximo ${maximo} caracteres.`, { campo });
   return limpio;
+}
+
+// Texto de varias líneas: unifica los saltos, quita los demás caracteres de control y deja como mucho una línea en blanco seguida.
+export function textoLargo(valor, { campo, etiqueta, maximo, obligatorio = false }) {
+  if (valor === undefined || valor === null) valor = '';
+  if (typeof valor !== 'string') throw new ErrorDatos(`${etiqueta}: tiene que ser un texto.`, { campo });
+  const limpio = valor
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/[^\P{Cc}\n]/gu, ' ')
+    .replace(/ +$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (obligatorio && !limpio) throw new ErrorDatos(`${etiqueta}: es obligatorio.`, { campo });
+  if (limpio.length > maximo) throw new ErrorDatos(`${etiqueta}: como máximo ${maximo} caracteres.`, { campo });
+  return limpio;
+}
+
+export function direccionEmail(valor, { campo = 'email', etiqueta = 'Email', obligatorio = false } = {}) {
+  const email = texto(valor, { campo, etiqueta, maximo: 120, obligatorio });
+  if (email && !/^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(email)) {
+    throw new ErrorDatos(`${etiqueta}: escribe una dirección completa, como nombre@ejemplo.com.`, { campo });
+  }
+  return email;
 }

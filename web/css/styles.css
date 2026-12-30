@@ -247,6 +247,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 /* ---------- Galería ---------- */
 .titulo-pagina { display: flex; flex-direction: column; gap: 10px; padding-block: 32px 24px; }
 .galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 40px; }
+.galeria a { display: block; border-radius: 4px; }
 .galeria .foto { aspect-ratio: 1; }
 
 /* ---------- Sobre nosotros ---------- */
@@ -278,10 +279,14 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   width: 100%; min-width: 0; height: 48px; padding: 0 16px;
   border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo); font-size: 16px;
 }
+.campo select {
+  width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 12px;
+  background: var(--fondo); color: inherit; font: inherit;
+}
 .campo textarea { height: auto; padding-block: 12px; line-height: 1.5; resize: vertical; }
 .campo ::placeholder { color: var(--texto-2); opacity: 1; }
 .campo input[type='date'], .campo input[type='time'] { -webkit-appearance: none; appearance: none; }
-.campo input[aria-invalid], .campo input[aria-invalid] + span { border-color: var(--error); }
+.campo select[aria-invalid], .campo textarea[aria-invalid], .campo input[aria-invalid], .campo input[aria-invalid] + span { border-color: var(--error); }
 .error { font-size: 14px; line-height: 1.45; color: var(--error); }
 
 .opciones, .contador { display: flex; gap: 8px; }
@@ -310,8 +315,29 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 }
 .consentimiento input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--texto); }
 .formulario .boton-principal { height: 52px; font-size: 17px; }
+.para-avisarte { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; }
+.para-avisarte h2 { font-size: 22px; line-height: 1.3; }
+.dia-mes { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; }
+.nota { font-size: 14px; line-height: 1.45; color: var(--texto-2); }
 .aviso { padding: 16px 20px; border: 1px solid var(--texto); border-radius: 12px; }
 .aviso a { font-weight: 500; white-space: nowrap; }
+
+/* ---------- Enlaces de los emails y privacidad ---------- */
+.fuente-propia { font-family: system-ui, sans-serif; } /* Sin fuentes de otras webs: la dirección lleva un código secreto. */
+.gestion { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding-block: 32px 56px; }
+.gestion h1 { font-size: 40px; overflow-wrap: anywhere; }
+.gestion .entradilla { max-width: 620px; }
+.gestion .entradilla:empty { display: none; }
+.gestion .entradilla:focus { outline: none; }
+.gestion a { font-weight: 500; }
+.ficha { width: 100%; max-width: 480px; margin: 0; border-top: 1px solid var(--texto); }
+.ficha div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--linea); }
+.ficha dt { color: var(--texto-2); }
+.ficha dd { min-width: 0; margin: 0; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.legal > :not(h1) { max-width: 680px; }
+.legal h2 { margin-top: 12px; font-size: 22px; line-height: 1.3; }
+.legal ul { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; list-style: disc; line-height: 1.6; }
+.legal a { overflow-wrap: anywhere; }
 
 /* ---------- Tableta ---------- */
 @media (min-width: 700px) {
@@ -437,6 +463,8 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .reserva .titulo-pagina { padding-block: 0 32px; }
   .reserva-lateral { padding-block: 12px 0; }
   .reserva-lateral h2 { font-size: 28px; }
+  .gestion { gap: 24px; padding-block: 64px 96px; }
+  .gestion h1 { font-size: 56px; }
   .fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 

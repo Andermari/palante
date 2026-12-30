@@ -1,8 +1,9 @@
 // Reglas de los ajustes del bar. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
 // Los públicos (contacto, bar, horario) pasan por el borrador y salen en la web al publicar.
 // Los privados (avisos, reservas) valen desde que se guardan y nunca salen en la web.
+import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
-import { exigirCampos, texto } from './validar.mjs';
+import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
 export const PRIVADOS_INICIALES = {
   avisos: { mismos: true, telefono: '', email: '' },
@@ -26,13 +27,7 @@ function validarTelefono(valor, etiqueta) {
   return telefono;
 }
 
-function validarEmail(valor, etiqueta) {
-  const email = texto(valor, { campo: 'email', etiqueta, maximo: 120, obligatorio: true });
-  if (!/^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(email)) {
-    throw new ErrorDatos(`${etiqueta}: escribe una dirección completa, como nombre@ejemplo.com.`, { campo: 'email' });
-  }
-  return email;
-}
+const validarEmail = (valor, etiqueta) => direccionEmail(valor, { etiqueta, obligatorio: true });
 
 function validarContacto(datos) {
   exigirCampos(datos, ['telefono', 'email']);
@@ -134,6 +129,13 @@ export function ajustesCambiados(borrador, publicados) {
     .map((campo) => `${bloque}.${campo}`));
   return JSON.stringify(borrador.horario) === JSON.stringify(publicados.horario) ? campos : [...campos, 'horario'];
 }
+
+const NOMBRES_CAMPOS = {
+  'contacto.telefono': 'teléfono', 'contacto.email': 'email', 'bar.nombre': 'nombre del bar', 'bar.calle': 'calle',
+  'bar.codigo_postal': 'código postal', 'bar.localidad': 'localidad', 'bar.provincia': 'provincia', horario: 'horario',
+};
+export const resumirAjustes = (borrador, publicados) =>
+  [frase('Cambiaría', ajustesCambiados(borrador, publicados).map((c) => NOMBRES_CAMPOS[c] ?? c), { uno: 'un ajuste', varios: 'ajustes' })];
 
 export const contactoAvisos = (privados, publicados) => (privados.avisos.mismos ? publicados.contacto : privados.avisos);
 

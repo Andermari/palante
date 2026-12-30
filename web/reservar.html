@@ -122,17 +122,43 @@
             <label for="comentario">Comentario (opcional)</label>
             <textarea id="comentario" name="comentario" rows="3" maxlength="500" placeholder="Trona, celebración, intolerancias..."></textarea>
           </div>
+          <div class="para-avisarte" role="group" aria-labelledby="titulo-avisarte">
+            <h2 id="titulo-avisarte">Para avisarte</h2>
+            <div class="fila">
+            <div class="campo">
+              <label for="email">Email (opcional)</label>
+              <input type="email" autocomplete="email" maxlength="120" placeholder="tu@email.com" id="email" name="email" aria-describedby="nota-email error-email">
+              <p class="error" id="error-email" hidden></p>
+              <p class="nota" id="nota-email">Si lo dejas, te confirmamos por email y te mandamos un recordatorio con un enlace para cancelar hasta 24 horas antes.</p>
+            </div>
+            <fieldset class="campo" aria-describedby="nota-cumpleanos error-cumpleanos">
+              <legend>Fecha de cumpleaños (opcional)</legend>
+              <div class="dia-mes">
+                <select id="cumple_dia" name="cumple_dia" autocomplete="bday-day" aria-label="Día"><option value="">Día</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option></select>
+                <select id="cumple_mes" name="cumple_mes" autocomplete="bday-month" aria-label="Mes"><option value="">Mes</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select>
+              </div>
+              <p class="error" id="error-cumpleanos" hidden></p>
+              <p class="nota" id="nota-cumpleanos">Solo la guardamos si marcas la casilla de abajo.</p>
+            </fieldset>
+            </div>
+            <div>
+              <!-- aviso-cumple:inicio -->
+              <label class="consentimiento"><input type="checkbox" id="cumple_aviso" name="cumple_aviso"><span>Quiero que El Palante me escriba por mi cumpleaños. Puedes darte de baja cuando quieras.</span></label>
+              <!-- aviso-cumple:fin -->
+            </div>
+          </div>
           <div>
             <!-- consentimiento:inicio -->
-            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>Acepto que El Palante guarde mi nombre y teléfono para gestionar esta reserva.</span></label>
+            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>Acepto que El Palante guarde mi nombre, mi teléfono y mi email, si lo dejo, para gestionar esta reserva.</span></label>
             <!-- consentimiento:fin -->
             <p class="error" id="error-consentimiento" hidden></p>
           </div>
           <button class="boton boton-principal" type="submit">Pedir reserva</button>
-          <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>Hemos recibido tu petición. No es una reserva hasta que el bar te la confirme por teléfono.</p>
+          <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>Hemos recibido tu petición. No es una reserva hasta que el bar te la confirme, por teléfono o por email.</p>
           <!-- sin-servicio:inicio -->
           <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>Las reservas por la web estarán disponibles pronto. Mientras tanto, llámanos al <a href="tel:+34625735403">+34 625 735 403</a>.</p>
           <!-- sin-servicio:fin -->
+          <p class="nota">Tus datos se usan para gestionar la reserva y, solo si lo aceptas, para escribirte por tu cumpleaños. <a href="privacidad.html">Política de privacidad</a></p>
         </form>
       </div>
 
