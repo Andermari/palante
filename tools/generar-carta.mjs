@@ -1,7 +1,7 @@
 // Escribe la carta en web/carta.html. Lo usa tools/generar-sitio.mjs, que genera todas las páginas.
 //
 // Reescribe solo lo que hay entre estas marcas:
-//   <!-- indice:inicio -->      ... <!-- indice:fin -->       barra de pestañas de las categorías
+//   <!-- indice:inicio -->      ... <!-- indice:fin -->       barra de pestañas de las categorías y filtro de alérgenos
 //   <!-- carta:inicio -->       ... <!-- carta:fin -->        categorías y platos
 //   <!-- menu-jsonld:inicio --> ... <!-- menu-jsonld:fin -->  datos estructurados para buscadores
 // Los platos con "disponible": false no se publican.
@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nombresAlergenos } from './lib/carta.mjs';
+import { ALERGENOS, estaRevisado, textoAlergenos } from './lib/carta.mjs';
 import { esPrograma } from './lib/cli.mjs';
 import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
 import { leerImagen } from './lib/imagen.mjs';
@@ -44,13 +44,14 @@ export function precioVisible(plato) {
 
 function htmlPlato(plato) {
   const descripcion = traducir(plato.descripcion);
-  const alergenos = nombresAlergenos(plato.alergenos);
+  const alergenos = textoAlergenos(plato);
+  // "data-alergenos" solo lo llevan los revisados, aunque sea vacío: es lo que mira el filtro (js/carta.js).
   return [
-    '          <li class="plato">',
+    `          <li class="plato"${alergenos ? ` data-alergenos="${escapar(plato.alergenos.join(' '))}"` : ''}>`,
     '            <div>',
     `              <h3>${escapar(traducir(plato.nombre))}</h3>`,
     ...(descripcion ? [`              <p>${escapar(descripcion)}</p>`] : []),
-    ...(alergenos.length ? [`              <p>Alérgenos: ${escapar(alergenos.join(', '))}</p>`] : []),
+    ...(alergenos ? [`              <p class="contiene">${escapar(alergenos)}</p>`] : []),
     '            </div>',
     `            <span class="precio">${escapar(precioVisible(plato))}</span>`,
     '          </li>',
@@ -89,8 +90,28 @@ const htmlIndice = (categorias) =>
     ...categorias.map((c) => `        <a href="#${escapar(c.id)}">${escapar(traducir(c.nombre))}</a>`),
     '      </div>',
     '    </nav>',
+    ...htmlFiltro(categorias),
   ].join('\n');
 
+// Solo existe si hay algún plato revisado. Nace oculto: lo enseña js/carta.js, que es quien lo hace funcionar.
+const htmlFiltro = (categorias) => (categorias.some((c) => c.platos.some(estaRevisado))
+  ? [
+    '    <div class="filtro contenedor" id="filtro" hidden>',
+    '      <details>',
+    '        <summary>Alérgenos</summary>',
+    '        <fieldset>',
+    '          <legend>Evitar platos con</legend>',
+    ...ALERGENOS.map((a) => `          <label><input type="checkbox" value="${a.id}" autocomplete="off"> ${escapar(a.nombre)}</label>`),
+    '        </fieldset>',
+    '        <p>Información facilitada por el bar. Puede haber trazas: si tienes una alergia, avisa siempre al personal.</p>',
+    '      </details>',
+    '      <p class="filtro-resumen" role="status"></p>',
+    '    </div>',
+  ]
+  : []);
+
+// JSON-LD: los alérgenos no se añaden. schema.org no tiene propiedad para ellos, y la más cercana (suitableForDiet)
+// afirmaría que el plato es apto para una dieta, que es más de lo que dice el bar.
 const jsonldMenu = (carta) =>
   jsonld({
     '@context': 'https://schema.org',

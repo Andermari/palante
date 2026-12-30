@@ -29,6 +29,10 @@ export function sumarDias(fecha, dias) {
   return d.toISOString().slice(0, 10);
 }
 
+// 0 es lunes y 6, domingo.
+export const diaDeLaSemana = (fecha) => (new Date(`${fecha}T00:00:00Z`).getUTCDay() + 6) % 7;
+export const lunesDe = (fecha) => sumarDias(fecha, -diaDeLaSemana(fecha));
+
 // "sábado 9 de enero"
 export function fechaLarga(fecha) {
   const d = new Date(`${fecha}T00:00:00Z`);

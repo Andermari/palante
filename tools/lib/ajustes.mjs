@@ -1,6 +1,7 @@
 // Reglas de los ajustes del bar. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
 // Los públicos (contacto, bar, horario) pasan por el borrador y salen en la web al publicar.
-// Los privados (avisos, reservas) valen desde que se guardan y nunca salen en la web.
+// Los privados (avisos, reservas, telegram) valen desde que se guardan y nunca salen en la web.
+import { TELEGRAM_INICIAL, validarTelegram } from './avisos.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
@@ -8,11 +9,12 @@ import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 export const PRIVADOS_INICIALES = {
   avisos: { mismos: true, telefono: '', email: '' },
   reservas: { admitir: true, aforo: 60 },
+  telegram: TELEGRAM_INICIAL,
 };
 
 const AFORO_MAXIMO = 500;
 const FIN_NOCHE = '06:00'; // Una cena puede cerrar pasada la medianoche, como muy tarde a esta hora.
-const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+export const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 const NOMBRES_DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DIAS_SCHEMA = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SERVICIOS = ['comida', 'cena'];
@@ -108,7 +110,7 @@ function validarReservas(datos) {
 }
 
 const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario };
-const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas };
+const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas, telegram: validarTelegram };
 
 export const esPublico = (bloque) => Object.hasOwn(PUBLICOS, bloque);
 

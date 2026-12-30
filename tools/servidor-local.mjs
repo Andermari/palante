@@ -19,19 +19,25 @@ import {
   resumirAjustes, validarPublicos,
 } from './lib/ajustes.mjs';
 import { crearAlmacen } from './lib/almacen.mjs';
+import { conSitioNuevo, vistaTelegram } from './lib/avisos.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import {
-  anadirPlato, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto, resumirCarta,
+  anadirPlato, cambiarAlergenos, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto, resumirCarta,
   seccionesDistintas, serializarCarta, usaFoto, vistaPanel,
 } from './lib/carta.mjs';
-import { clientesEnCsv, esCorreoDe, listarClientes, prepararBorrado, verFicha } from './lib/clientes.mjs';
+import {
+  afectadasPor, cierreDe, contarAfectadas, exigirAbiertoParaWeb, nuevoCierre, reabrir, serviciosCerrados, verCierres,
+} from './lib/cierres.mjs';
+import {
+  anotarCliente, clientesEnCsv, conNotas, esCorreoDe, listarClientes, prepararBorrado, quitarNota, seguirNota, verFicha,
+} from './lib/clientes.mjs';
 import { componerCalendario } from './lib/calendario.mjs';
 import { leerPuerto, salir } from './lib/cli.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple, quitarContacto } from './lib/contactos.mjs';
 import { crearBandeja, crearCorreo } from './lib/correo.mjs';
 import {
-  cambiarEmail, cambiarFirma, componer, EMAIL_EJEMPLO, firmaActual, restaurarEmail, restaurarFirma, validarFirma,
+  cambiarEmail, cambiarFirma, componer, EMAIL_EJEMPLO, firmaActual, restaurarEmail, restaurarFirma, rotulosDe, validarFirma,
   validarMensaje, valoresEjemplo, vistaEmails,
 } from './lib/emails.mjs';
 import { ErrorDatos } from './lib/errores.mjs';
@@ -41,12 +47,14 @@ import {
   ordenarFotos, quitarFoto, repartirSubidas, resumirGaleria, revisarFichero, serializarGaleria, subidasSinPublicar, validarGaleria,
   vistaGaleria,
 } from './lib/galeria.mjs';
+import { comprobarMes, loPendiente, resumenMes, verEsperas, verServicio } from './lib/hoy.mjs';
 import { marcaRecordatorio } from './lib/pendientes.mjs';
 import {
-  apuntarReserva, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio, decidirReserva,
-  editarReserva, fijarLimite, nuevaReserva, plazasQueFaltan, resumenServicio, serviciosConPendientes, situacion, vaAlCalendario,
-  validarAforo, vistaCliente,
+  apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio,
+  decidirReserva, editarReserva, enEspera, fijarLimite, haySitio, marcarAsistencia, nuevaReserva, plazasQueFaltan, SERVICIOS,
+  serviciosConPendientes, situacion, vaAlCalendario, validarAforo, vistaCliente,
 } from './lib/reservas.mjs';
+import { API_OFICIAL, crearAvisos } from './lib/telegram.mjs';
 import {
   cambiarBloque, cambiarPresentacion, resumirTextos, textosCambiados, textosSinFotos, textosUsanFoto, validarTextos,
 } from './lib/textos.mjs';
@@ -62,6 +70,7 @@ const ESPERA_MS = 30 * 1000;
 const RESERVAS_POR_MINUTO = 20; // Por dirección IP.
 const ENLACES_POR_MINUTO = 20; // Consultas y pulsaciones de los enlaces de los emails, por dirección IP.
 const CADA_HORA = 60 * 60 * 1000;
+const DIAS_CERRADOS = 90; // Los que se dicen a la web, contando hoy.
 const ULTIMOS_EMAILS = 10;
 const COOKIE = 'palante_sesion';
 
@@ -69,6 +78,16 @@ const puerto = leerPuerto(process.argv.slice(2));
 const almacen = crearAlmacen(RAIZ);
 // La dirección de los enlaces de los emails es fija: tomarla de la petición permitiría colar otra web.
 const correo = crearCorreo({ almacen, transporte: crearBandeja(almacen), base: `http://127.0.0.1:${puerto}` });
+const avisos = crearAvisos({ almacen, base: baseTelegram() });
+
+// PALANTE_TELEGRAM_URL es solo para las pruebas, con un Telegram falso en este mismo ordenador. Otra dirección no se admite:
+// recibiría el token del bot.
+function baseTelegram() {
+  const url = process.env.PALANTE_TELEGRAM_URL;
+  if (!url) return API_OFICIAL;
+  if (!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(url)) salir('PALANTE_TELEGRAM_URL solo vale para pruebas, como http://127.0.0.1:9000.');
+  return url;
+}
 
 // ---------- Contraseña y sesiones ----------
 const secreto = randomBytes(32);
@@ -182,8 +201,13 @@ const leerPrivados = () => ({ ...PRIVADOS_INICIALES, ...almacen.leerPrivados() }
 
 const verAjustes = () => {
   const { borrador, publicado } = leerAjustes();
-  return { ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...leerPrivados() };
+  return { ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...verPrivados() };
 };
+// Al panel, los ajustes privados van siempre por aquí: el token de Telegram no sale del servidor.
+function verPrivados() {
+  const privados = leerPrivados();
+  return { ...privados, telegram: vistaTelegram(privados.telegram, almacen.leerFalloTelegram()) };
+}
 
 function cambiarAjustes({ id: bloque, datos }) {
   if (!esPublico(bloque)) {
@@ -194,6 +218,15 @@ function cambiarAjustes({ id: bloque, datos }) {
   const nuevos = cambiarPublicos(borrador, bloque, datos);
   guardarParte('ajustes', ajustesCambiados(nuevos, publicado).length ? nuevos : null);
   return verAjustes();
+}
+
+async function probarTelegram() {
+  try {
+    await avisos.prueba(leerAjustes().publicado.bar.nombre);
+  } catch (error) {
+    throw new ErrorDatos(error.message, { estado: 502 }); // Los mensajes de telegram.mjs son propios y no llevan el token.
+  }
+  return { enviada: true };
 }
 
 // ---------- Textos de "Sobre nosotros" ----------
@@ -417,6 +450,8 @@ function cambiarPlato({ id, datos }) {
   return { id, ...guardarCarta(modificarPlato(borrador, publicado, id, datos)) };
 }
 
+const guardarAlergenos = ({ datos }) => guardarCarta(cambiarAlergenos(leerCarta().borrador, datos));
+
 const quitarPlato = ({ id }) => guardarCarta(eliminarPlato(leerCarta().borrador, id));
 
 // ---------- Reservas ----------
@@ -442,64 +477,95 @@ function crearLimite(maximo) {
 const limitarPeticiones = crearLimite(RESERVAS_POR_MINUTO);
 const limitarEnlaces = crearLimite(ENLACES_POR_MINUTO);
 
+// Siempre por aquí: quien seguía en la lista de espera al pasar el servicio sale ya como caducado.
+const leerReservas = () => caducarEsperas(almacen.leerReservas(), new Date());
 const leerLimites = () => ({ aforo: almacen.leerAforo(), normal: leerPrivados().reservas.aforo });
+const leerContexto = () => ({
+  limites: leerLimites(), cierres: almacen.leerCierres(), horario: leerAjustes().publicado.horario,
+});
 
-const verServicio = (fecha, servicio) => {
-  const reservas = almacen.leerReservas();
+// Un servicio con sus reservas, y en cada una la nota que tiene el bar de ese cliente.
+function servicioConNotas(reservas, contexto, fecha, servicio) {
+  const visto = verServicio(reservas, contexto, fecha, servicio);
+  return { ...visto, reservas: conNotas(visto.reservas, almacen.leerNotas()) };
+}
+
+const responderServicio = (fecha, servicio) => {
+  const reservas = leerReservas();
   return {
-    ...resumenServicio(reservas, leerLimites(), fecha, servicio),
+    ...servicioConNotas(reservas, leerContexto(), fecha, servicio),
     // Para decirle al gerente si el cliente recibirá un email con su respuesta.
     emails: {
       aceptada: correo.estaActivo('reserva_confirmada'),
       rechazada: correo.estaActivo('reserva_rechazada'),
       cancelada: correo.estaActivo('reserva_cancelada'),
+      en_espera: correo.estaActivo('lista_espera'),
     },
     pendientes: serviciosConPendientes(reservas, ahoraEnElBar().fecha),
   };
 };
 
-const verEstado = () => ({ admite: leerPrivados().reservas.admitir });
+const admiteReservas = () => leerPrivados().reservas.admitir;
+// Pública: lo justo para que el formulario avise antes de enviar.
+const verEstado = () => ({
+  admite: admiteReservas(),
+  cerrados: serviciosCerrados(leerContexto(), ahoraEnElBar().fecha, DIAS_CERRADOS),
+});
 
 function pedirReserva({ res, datos }) {
   const { publicado } = leerAjustes();
-  if (!verEstado().admite) {
+  if (!admiteReservas()) {
     throw new ErrorDatos(
       `Ahora mismo no admitimos reservas por la web. Llámanos al ${publicado.contacto.telefono}.`,
       { estado: 503 },
     );
   }
   const instante = new Date();
-  const reserva = nuevaReserva(datos, { id: randomUUID(), codigo: nuevoCodigo(), instante });
-  const cumple = leerCumple(datos, reserva.email);
-  almacen.guardarReservas([...almacen.leerReservas(), reserva]);
+  const { lista_espera: quiereEsperar = false, ...pedida } = datos ?? {};
+  if (typeof quiereEsperar !== 'boolean') throw new ErrorDatos('Lista de espera: tiene que ser sí o no.');
+  const peticion = nuevaReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante });
+  exigirAbiertoParaWeb(leerContexto(), peticion, publicado.contacto.telefono);
+  // Sin sitio no se rechaza: se le ofrece esperar. Si mientras tanto ha quedado un hueco, entra como una petición normal.
+  const cabe = haySitio(leerReservas(), leerLimites(), peticion);
+  const cumple = leerCumple(pedida, peticion.email);
+  if (!cabe && !quiereEsperar) {
+    const cual = `${peticion.servicio === 'cena' ? 'La cena' : 'La comida'} del ${fechaLarga(peticion.fecha)}`;
+    throw new ErrorDatos(
+      `${cual} está completa para ${peticion.comensales} ${peticion.comensales === 1 ? 'persona' : 'personas'}.`,
+      { estado: 409, datos: { completo: true } },
+    );
+  }
+  const reserva = cabe ? peticion : enEspera(peticion);
+  almacen.guardarReservas([...leerReservas(), reserva]);
   if (cumple) {
     const contacto = { email: reserva.email, nombre: reserva.nombre, ...cumple };
     almacen.guardarContactos(guardarContacto(almacen.leerContactos(), contacto, { id: randomUUID(), codigo: nuevoCodigo(), instante }));
   }
   const { fecha, servicio, hora, comensales, nombre, telefono } = reserva;
   console.log(
-    `Nueva petición de reserva de ${nombre}, ${fecha}, ${servicio}, ${hora}, ` +
+    `${cabe ? 'Nueva petición de reserva' : 'Nueva petición en lista de espera'} de ${nombre}, ${fecha}, ${servicio}, ${hora}, ` +
     `${comensales} ${comensales === 1 ? 'comensal' : 'comensales'}, teléfono acabado en ${telefono.replace(/\D/g, '').slice(-3)}.`,
   );
-  // No se espera a los emails: si tardan o fallan, la petición ya está guardada.
+  // No se espera a los emails ni a Telegram: si tardan o fallan, la petición ya está guardada.
   correo.alBar('reserva_nueva', reserva);
-  correo.alCliente('peticion_recibida', reserva);
+  avisos.reservaNueva(reserva);
+  correo.alCliente(cabe ? 'peticion_recibida' : 'lista_espera', reserva);
   res.statusCode = 201;
-  return { recibida: true };
+  return { recibida: true, en_espera: !cabe };
 }
 
 const verReservas = ({ consulta }) =>
-  verServicio(comprobarFecha(consulta.get('fecha')), comprobarServicio(consulta.get('servicio')));
+  responderServicio(comprobarFecha(consulta.get('fecha')), comprobarServicio(consulta.get('servicio')));
 
 function buscarReserva(id) {
   comprobarIdReserva(id);
-  const reserva = almacen.leerReservas().find((r) => r.id === id);
+  const reserva = leerReservas().find((r) => r.id === id);
   if (!reserva) throw new ErrorDatos('Esa reserva no existe.', { estado: 404 });
   return reserva;
 }
 
 const reemplazarReserva = (nueva) =>
-  almacen.guardarReservas(almacen.leerReservas().map((r) => (r.id === nueva.id ? nueva : r)));
+  almacen.guardarReservas(leerReservas().map((r) => (r.id === nueva.id ? nueva : r)));
 
 function cambiarReserva({ id, datos }) {
   const reserva = buscarReserva(id);
@@ -508,12 +574,12 @@ function cambiarReserva({ id, datos }) {
   // Solo se escribe cuando cambia la respuesta, no al corregir cuántas plazas ocupa.
   const plantilla = { aceptada: 'reserva_confirmada', rechazada: 'reserva_rechazada' }[cambiada.estado];
   if (plantilla && cambiada.estado !== reserva.estado) correo.alCliente(plantilla, cambiada);
-  return verServicio(cambiada.fecha, cambiada.servicio);
+  return responderServicio(cambiada.fecha, cambiada.servicio);
 }
 
 // El gerente manda: si no cabe, se le dice cuántas plazas faltan y puede repetir la petición con "aunque_supere".
 function exigirSitio(reserva) {
-  const { faltan, total, limite } = plazasQueFaltan(almacen.leerReservas(), leerLimites(), reserva);
+  const { faltan, total, limite } = plazasQueFaltan(leerReservas(), leerLimites(), reserva);
   if (!faltan) return;
   const plazas = faltan === 1 ? 'Falta 1 plaza' : `Faltan ${faltan.toLocaleString('es-ES')} plazas`;
   throw new ErrorDatos(
@@ -522,49 +588,137 @@ function exigirSitio(reserva) {
   );
 }
 
+// Igual con un servicio cerrado, que puede ser para un evento privado: se avisa y se repite con "aunque_cerrado".
+function exigirAbierto({ fecha, servicio }) {
+  const cierre = cierreDe(leerContexto(), fecha, servicio);
+  if (!cierre) return;
+  const porque = cierre.tipo === 'semanal' ? 'según el horario de Ajustes' : cierre.motivo || 'lo cerraste tú';
+  throw new ErrorDatos(
+    `La ${servicio} del ${fechaLarga(fecha)} está cerrada (${porque}).`,
+    { estado: 409, campo: 'fecha', datos: { cerrado: true } },
+  );
+}
+
 function apuntar({ res, datos }) {
-  const { reserva, avisar, aunqueSupere } = apuntarReserva(datos, { id: randomUUID(), codigo: nuevoCodigo(), instante: new Date() });
+  const { reserva, avisar, aunqueSupere, aunqueCerrado } = apuntarReserva(datos, { id: randomUUID(), codigo: nuevoCodigo(), instante: new Date() });
+  if (!aunqueCerrado) exigirAbierto(reserva);
   if (!aunqueSupere) exigirSitio(reserva);
-  almacen.guardarReservas([...almacen.leerReservas(), reserva]);
-  if (avisar) correo.alCliente('reserva_confirmada', reserva);
+  almacen.guardarReservas([...leerReservas(), reserva]);
+  if (avisar) correo.alCliente(reserva.estado === 'en_espera' ? 'lista_espera' : 'reserva_confirmada', reserva);
   res.statusCode = 201;
-  return { id: reserva.id, ...verServicio(reserva.fecha, reserva.servicio) };
+  return { id: reserva.id, ...responderServicio(reserva.fecha, reserva.servicio) };
 }
 
 function corregirReserva({ id, datos }) {
-  const { reserva, avisar, aunqueSupere, otroDia } = editarReserva(buscarReserva(id), datos, new Date());
+  const previa = buscarReserva(id);
+  const { reserva, avisar, aunqueSupere, aunqueCerrado, otroServicio, otroDia } = editarReserva(previa, datos, new Date());
+  if (otroServicio && !aunqueCerrado) exigirAbierto(reserva);
   if (!aunqueSupere) exigirSitio(reserva);
   reemplazarReserva(reserva);
+  almacen.guardarNotas(seguirNota(almacen.leerNotas(), previa, reserva, leerReservas()));
   if (otroDia) almacen.soltarEnvio(marcaRecordatorio(id)); // Si ya se le recordó el día de antes, toca recordarle el nuevo.
   if (avisar) correo.alCliente('reserva_confirmada', reserva);
-  return { id, ...verServicio(reserva.fecha, reserva.servicio) };
+  return { id, ...responderServicio(reserva.fecha, reserva.servicio) };
 }
 
 function cancelarDesdePanel({ id, datos }) {
   const { reserva, avisar } = cancelarDesdeBar(buscarReserva(id), datos, new Date());
   reemplazarReserva(reserva);
   if (avisar) correo.alCliente('reserva_cancelada', reserva);
-  return verServicio(reserva.fecha, reserva.servicio);
+  return responderServicio(reserva.fecha, reserva.servicio);
+}
+
+function cambiarAsistencia({ id, datos }) {
+  const reserva = marcarAsistencia(buscarReserva(id), datos, new Date());
+  reemplazarReserva(reserva);
+  return responderServicio(reserva.fecha, reserva.servicio);
 }
 
 function cambiarAforo({ datos }) {
   const cambio = validarAforo(datos);
   almacen.guardarAforo(fijarLimite(almacen.leerAforo(), leerPrivados().reservas.aforo, cambio));
-  return verServicio(cambio.fecha, cambio.servicio);
+  return responderServicio(cambio.fecha, cambio.servicio);
+}
+
+// ---------- Aviso de que hay sitio para quien espera ----------
+// El sitio puede salir de muchas acciones (cancelar, rechazar, ampliar el aforo, reabrir un día...). En vez de avisar en cada
+// una, se mira la lista de espera antes y después de cualquiera de ellas: ver atenderApi.
+const verEsperasAhora = () => (avisos.quiere('hay_sitio') ? verEsperas(leerReservas(), leerContexto()) : null);
+
+function avisarDeSitio(antes) {
+  if (!antes?.length) return;
+  try {
+    const ahora = verEsperasAhora() ?? [];
+    const sitio = (lista) => Object.fromEntries(lista.map((r) => [r.id, r.hay_sitio]));
+    const nuevas = conSitioNuevo(sitio(antes), sitio(ahora));
+    if (nuevas.length) avisos.haySitio(ahora.filter((r) => nuevas.includes(r.id)));
+  } catch (error) {
+    console.error(`No se ha podido mirar la lista de espera: ${error.message}`);
+  }
+}
+
+// ---------- Hoy, calendario y cierres ----------
+function verHoy() {
+  const instante = new Date();
+  const { fecha } = ahoraEnElBar(instante);
+  const reservas = leerReservas();
+  const contexto = leerContexto();
+  const { cambios, desfasados } = verPendientes();
+  return {
+    fecha,
+    servicios: SERVICIOS.map((s) => servicioConNotas(reservas, contexto, fecha, s)),
+    pendiente: {
+      ...loPendiente(reservas, contexto, instante),
+      cambios,
+      desfasados: desfasados.length,
+      // A qué pestaña ir en cada caso.
+      parte: TODAS.find((p) => almacen.leerBorrador(p) && !desfasados.some((d) => d.parte === p)) ?? null,
+      parte_desfasada: desfasados[0]?.parte ?? null,
+    },
+  };
+}
+
+const verMes = ({ consulta }) => resumenMes(leerReservas(), leerContexto(), comprobarMes(consulta.get('mes')));
+
+const listarCierres = () => ({ cierres: verCierres(almacen.leerCierres(), leerReservas(), new Date()) });
+
+// Valen al guardar, no pasan por Publicar. Si hay reservas en lo que se cierra, primero se dice cuáles son.
+function cerrarDias({ res, datos }) {
+  const instante = new Date();
+  const cierres = almacen.leerCierres();
+  const { cierre, aunqueHaya } = nuevoCierre(datos, cierres, { id: randomUUID(), instante });
+  const afectadas = afectadasPor(leerReservas(), cierre, instante);
+  if (afectadas.length && !aunqueHaya) {
+    throw new ErrorDatos(`Hay ${contarAfectadas(afectadas)} en lo que vas a cerrar.`, { estado: 409, datos: { afectadas } });
+  }
+  almacen.guardarCierres([...cierres, cierre]);
+  res.statusCode = 201;
+  return listarCierres();
+}
+
+function quitarCierre({ id }) {
+  almacen.guardarCierres(reabrir(almacen.leerCierres(), id));
+  return listarCierres();
 }
 
 // ---------- Clientes ----------
 // Salen de las reservas cada vez que se piden. Solo con sesión: ninguna ruta pública los enseña.
-const verClientes = () => ({ clientes: listarClientes(almacen.leerReservas(), almacen.leerContactos(), new Date()) });
-const verCliente = ({ id }) => verFicha(almacen.leerReservas(), almacen.leerContactos(), id, new Date());
+const verClientes = () => ({ clientes: listarClientes(leerReservas(), almacen.leerContactos(), almacen.leerNotas(), new Date()) });
+const verCliente = ({ id }) => verFicha(leerReservas(), almacen.leerContactos(), almacen.leerNotas(), id, new Date());
+
+function guardarNota({ id, datos }) {
+  almacen.guardarNotas(anotarCliente(almacen.leerNotas(), leerReservas(), id, datos));
+  return verCliente({ id });
+}
 
 function borrarCliente({ id }) {
-  const reservas = almacen.leerReservas();
+  const reservas = leerReservas();
   const contactos = almacen.leerContactos();
   const borrado = prepararBorrado(reservas, contactos, id, new Date());
   const suyos = [...borrado.reservas, ...borrado.contactos];
   almacen.borrarCorreos((email) => esCorreoDe(email, borrado));
   for (const marca of almacen.leerEnviados()) if (suyos.some((suyo) => marca.includes(suyo))) almacen.soltarEnvio(marca);
+  almacen.guardarNotas(quitarNota(almacen.leerNotas(), borrado.clave));
   almacen.guardarContactos(contactos.filter((c) => !borrado.contactos.includes(c.id)));
   almacen.guardarReservas(reservas.filter((r) => !borrado.reservas.includes(r.id))); // Lo último: si algo falla, se puede repetir.
   return verClientes();
@@ -581,7 +735,7 @@ function descargarClientes({ res }) {
 const noValido = () => new ErrorDatos('Este enlace no es válido.', { estado: 404 });
 
 function reservaDelEnlace(codigo) {
-  const reserva = buscarPorCodigo(almacen.leerReservas(), codigo);
+  const reserva = buscarPorCodigo(leerReservas(), codigo);
   if (!reserva) throw noValido();
   return reserva;
 }
@@ -590,6 +744,7 @@ const verEnlaceReserva = (reserva) => {
   const actual = situacion(reserva, new Date());
   return {
     situacion: actual,
+    espera: ['en_espera', 'caducada'].includes(reserva.estado) || Boolean(reserva.de_espera), // Está, o estaba, en la lista de espera.
     calendario: reserva.estado === 'aceptada' && actual === 'cancelable', // La página ofrece guardarla en el calendario.
     reserva: { ...vistaCliente(reserva), dia: fechaLarga(reserva.fecha) },
   };
@@ -606,6 +761,7 @@ function cancelarDesdeEnlace({ id: codigo, datos }) {
   const cancelada = cancelarReserva(reserva, ahora, 'cliente');
   reemplazarReserva(cancelada);
   correo.cancelacionAlBar(cancelada);
+  avisos.cancelacion(cancelada);
   return verEnlaceReserva(cancelada);
 }
 
@@ -629,7 +785,7 @@ function servirCalendario(req, res, codigo) {
     responder(error.estado, 'text/plain', error.message);
     return;
   }
-  const reserva = buscarPorCodigo(almacen.leerReservas(), codigo);
+  const reserva = buscarPorCodigo(leerReservas(), codigo);
   const ahora = new Date();
   const { publicado: ajustes } = leerAjustes();
   if (!reserva || !vaAlCalendario(reserva, ahora)) {
@@ -674,7 +830,7 @@ const guardarFirma = ({ datos }) => guardarEmails((cambios) => cambiarFirma(camb
 function leerEscrito(clave, datos) {
   exigirCampos(datos, ['asunto', 'texto', 'firma']);
   const firma = datos.firma === undefined ? firmaActual(almacen.leerEmails(), ajustesPublicados()) : validarFirma(datos.firma);
-  return { ...validarMensaje(clave, datos), firma };
+  return { ...validarMensaje(clave, datos), rotulos: rotulosDe(clave), firma };
 }
 
 function previsualizar({ id, datos }) {
@@ -740,6 +896,7 @@ const RUTAS = [
   ['POST', /^\/api\/platos$/, crearPlato],
   ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato],
   ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
+  ['PUT', /^\/api\/carta\/alergenos$/, guardarAlergenos],
   ['PUT', /^\/api\/carta\/categorias\/([^/]+)\/foto$/, elegirFoto],
   ['GET', /^\/api\/galeria$/, verGaleria],
   ['POST', /^\/api\/galeria\/fotos$/, subirFoto, { antes: comprobarSubida, binario: GRANDE.peso + MINIATURA.peso }],
@@ -747,7 +904,8 @@ const RUTAS = [
   ['DELETE', /^\/api\/galeria\/fotos\/(.+)$/, borrarFoto],
   ['PUT', /^\/api\/galeria\/orden$/, cambiarOrden],
   ['GET', /^\/api\/ajustes$/, verAjustes],
-  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|avisos|reservas)$/, cambiarAjustes],
+  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|avisos|reservas|telegram)$/, cambiarAjustes],
+  ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { sinCuerpo: true }],
   ['GET', /^\/api\/textos$/, verTextos],
   ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion],
   ['PUT', /^\/api\/textos\/bloques\/(\d+)$/, guardarBloque],
@@ -770,10 +928,17 @@ const RUTAS = [
   ['POST', /^\/api\/reservas\/apuntar$/, apuntar],
   ['PUT', /^\/api\/reservas\/([^/]+)$/, cambiarReserva],
   ['PUT', /^\/api\/reservas\/([^/]+)\/datos$/, corregirReserva],
+  ['PUT', /^\/api\/reservas\/([^/]+)\/asistencia$/, cambiarAsistencia],
   ['POST', /^\/api\/reservas\/([^/]+)\/cancelar$/, cancelarDesdePanel],
+  ['GET', /^\/api\/hoy$/, verHoy],
+  ['GET', /^\/api\/mes$/, verMes],
+  ['GET', /^\/api\/cierres$/, listarCierres],
+  ['POST', /^\/api\/cierres$/, cerrarDias],
+  ['DELETE', /^\/api\/cierres\/([0-9a-f-]{36})$/, quitarCierre],
   ['GET', /^\/api\/clientes$/, verClientes],
   ['GET', /^\/api\/clientes\.csv$/, descargarClientes],
   ['GET', /^\/api\/clientes\/([0-9a-f]{24})$/, verCliente],
+  ['PUT', /^\/api\/clientes\/([0-9a-f]{24})\/nota$/, guardarNota],
   ['DELETE', /^\/api\/clientes\/([0-9a-f]{24})$/, borrarCliente],
   ['PUT', /^\/api\/aforo$/, cambiarAforo],
 ];
@@ -850,7 +1015,10 @@ async function atenderApi(req, res, ruta, consulta) {
     const conDatos = ['POST', 'PUT'].includes(metodo) && !sinCuerpo;
     const leer = () => (binario ? leerBinario(req, res, binario) : leerDatos(req, res));
     const datos = conDatos ? await leer() : undefined;
-    const resultado = await accion({ req, res, consulta, datos, id: id && decodificar(id) });
+    const esperando = metodo === 'GET' ? null : verEsperasAhora();
+    const tarea = accion({ req, res, consulta, datos, id: id && decodificar(id) });
+    avisarDeSitio(esperando); // Las acciones que guardan reservas acaban antes de llegar aquí: no esperan a nada.
+    const resultado = await tarea;
     if (!res.writableEnded) responderJson(res, resultado); // Alguna acción responde ella misma, sin JSON.
   } catch (error) {
     if (!(error instanceof ErrorDatos)) console.error('Error interno:', error);

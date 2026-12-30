@@ -7,7 +7,7 @@
 // En todas ellas el nombre del bar va en mayúsculas, también al copiar el texto.
 
 import { esApaisada, medidasFoto, precioVisible, soloVisibles, traducir } from './generar-carta.mjs';
-import { nombresAlergenos } from './lib/carta.mjs';
+import { textoAlergenos } from './lib/carta.mjs';
 import { lineas, repartirEnHojas, trocear } from './lib/hojas.mjs';
 import { DOMINIO, escapar } from './lib/html.mjs';
 
@@ -20,14 +20,11 @@ export const paginasImpresion = (carta) => [COMPLETA, ...carta.categorias.map((c
 
 // ---------- Piezas comunes ----------
 // Texto de cada plato, ya preparado: lo usan tanto las cuentas de altura como el HTML.
-const prepararPlato = (plato) => {
-  const alergenos = nombresAlergenos(plato.alergenos);
-  return {
-    nombre: traducir(plato.nombre),
-    precio: precioVisible(plato),
-    detalles: [traducir(plato.descripcion), alergenos.length ? `Alérgenos: ${alergenos.join(', ')}` : ''].filter(Boolean),
-  };
-};
+const prepararPlato = (plato) => ({
+  nombre: traducir(plato.nombre),
+  precio: precioVisible(plato),
+  detalles: [traducir(plato.descripcion), textoAlergenos(plato)].filter(Boolean),
+});
 
 const htmlDetalles = ({ detalles }) => detalles.map((d) => `<p>${escapar(d)}</p>`).join('');
 

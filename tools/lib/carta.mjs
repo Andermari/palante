@@ -25,9 +25,19 @@ export const ALERGENOS = [
   { id: 'moluscos', nombre: 'moluscos' },
 ];
 
-export const nombresAlergenos = (ids = []) => ALERGENOS.filter((a) => ids.includes(a.id)).map((a) => a.nombre);
+// Lo que dice la carta, la web y la impresa, de los alérgenos de un plato. Sin revisar no dice nada, aunque tenga alguno
+// marcado: que no haya ninguno solo significa "no contiene ninguno" cuando el bar lo ha revisado.
+export const estaRevisado = (plato) => plato.revisado === true;
+export function textoAlergenos(plato) {
+  if (!estaRevisado(plato)) return '';
+  // Una clave mal escrita a mano en carta.json no puede acabar en "sin ninguno": mejor que no se genere la página.
+  const mal = Array.isArray(plato.alergenos) ? plato.alergenos.find((id) => !ALERGENOS.some((a) => a.id === id)) : 'falta la lista';
+  if (mal !== undefined) throw new Error(`Alérgenos de "${plato.id}" en carta.json: ${mal} no es de la lista oficial.`);
+  const nombres = ALERGENOS.filter((a) => plato.alergenos.includes(a.id)).map((a) => a.nombre);
+  return nombres.length ? `Contiene: ${nombres.join(', ')}` : `Sin ninguno de los ${ALERGENOS.length} alérgenos declarables`;
+}
 
-const CAMPOS = ['nombre', 'descripcion', 'precio', 'formato', 'categoria', 'alergenos', 'disponible'];
+const CAMPOS = ['nombre', 'descripcion', 'precio', 'formato', 'categoria', 'alergenos', 'revisado', 'disponible'];
 
 // ---------- Validación ----------
 export function comprobarIdPlato(id) {
@@ -37,8 +47,19 @@ export function comprobarIdPlato(id) {
   return id;
 }
 
+// "revisado" dice que el bar ha comprobado los 14: solo entonces se enseñan en la web.
+function validarAlergenos({ alergenos, revisado }) {
+  if (!Array.isArray(alergenos) || alergenos.some((a) => !ALERGENOS.some((b) => b.id === a))) {
+    throw new ErrorDatos('Alérgenos: hay alguno que no está en la lista oficial.', { campo: 'alergenos' });
+  }
+  if (typeof revisado !== 'boolean') {
+    throw new ErrorDatos('Alérgenos revisados: tiene que ser sí o no.', { campo: 'revisado' });
+  }
+  return { alergenos: ALERGENOS.map((a) => a.id).filter((id) => alergenos.includes(id)), revisado };
+}
+
 function validarPlato(datos, carta) {
-  const { precio, categoria, alergenos, disponible } = datos;
+  const { precio, categoria, disponible } = datos;
   if (typeof precio !== 'number' || !Number.isFinite(precio) || precio <= 0 || precio > PRECIO_MAXIMO) {
     throw new ErrorDatos('Precio: tiene que ser un número mayor que 0 y menor que 1000.', { campo: 'precio' });
   }
@@ -48,9 +69,7 @@ function validarPlato(datos, carta) {
   if (!carta.categorias.some((c) => c.id === categoria)) {
     throw new ErrorDatos('Categoría: elige una de las de la carta.', { campo: 'categoria' });
   }
-  if (!Array.isArray(alergenos) || alergenos.some((a) => !ALERGENOS.some((b) => b.id === a))) {
-    throw new ErrorDatos('Alérgenos: hay alguno que no está en la lista oficial.', { campo: 'alergenos' });
-  }
+  const revision = validarAlergenos(datos);
   if (typeof disponible !== 'boolean') {
     throw new ErrorDatos('Disponible: tiene que ser sí o no.', { campo: 'disponible' });
   }
@@ -60,7 +79,7 @@ function validarPlato(datos, carta) {
     precio: Math.round(precio * 100) / 100,
     formato: texto(datos.formato, { campo: 'formato', etiqueta: 'Formato', maximo: 30 }),
     categoria,
-    alergenos: ALERGENOS.map((a) => a.id).filter((id) => alergenos.includes(id)),
+    ...revision,
     disponible,
   };
 }
@@ -75,6 +94,7 @@ const aplanar = (plato, categoria) => ({
   precio: plato.precio,
   formato: plato.formato?.[IDIOMA] ?? '',
   alergenos: ALERGENOS.map((a) => a.id).filter((id) => plato.alergenos?.includes(id)),
+  revisado: estaRevisado(plato),
   disponible: plato.disponible !== false,
 });
 
@@ -169,8 +189,11 @@ function buscar(carta, id) {
   throw new ErrorDatos('Ese plato ya no está en la carta.', { estado: 404 });
 }
 
+// "revisado" solo se escribe si es que sí: un plato que no lo dice está sin revisar.
+const ponerAlergenos = ({ revisado: _, ...plato }, { alergenos, revisado }) => ({ ...plato, alergenos, ...(revisado && { revisado }) });
+
 // Pasa del formato del panel al de carta.json, conservando otros idiomas si los hubiera.
-const componer = (id, datos, previo) => ({
+const componer = (id, datos, previo) => ponerAlergenos({
   ...previo,
   id,
   nombre: { ...previo?.nombre, [IDIOMA]: datos.nombre },
@@ -179,7 +202,7 @@ const componer = (id, datos, previo) => ({
   formato: datos.formato ? { ...previo?.formato, [IDIOMA]: datos.formato } : null,
   alergenos: datos.alergenos,
   disponible: datos.disponible,
-});
+}, datos);
 
 const conPlatos = (carta, idCategoria, cambiar) => ({
   ...carta,
@@ -197,7 +220,7 @@ function insertar(platos, plato, idCategoria, publicada) {
 
 export function anadirPlato(borrador, publicada, datos) {
   exigirCampos(datos, CAMPOS);
-  const limpio = validarPlato({ alergenos: [], disponible: true, ...datos }, borrador);
+  const limpio = validarPlato({ alergenos: [], revisado: false, disponible: true, ...datos }, borrador);
   const id = identificadorNuevo(limpio.nombre, borrador, publicada);
   return { id, carta: conPlatos(borrador, limpio.categoria, (platos) => [...platos, componer(id, limpio)]) };
 }
@@ -214,6 +237,21 @@ export function modificarPlato(borrador, publicada, id, datos) {
   }
   const sinEl = conPlatos(borrador, categoria.id, (platos) => platos.filter((p) => p.id !== id));
   return conPlatos(sinEl, limpio.categoria, (platos) => insertar(platos, nuevo, limpio.categoria, publicada));
+}
+
+// La tabla de alérgenos: { platos: { id: { alergenos, revisado } } }. O valen todos, o no cambia ninguno.
+export function cambiarAlergenos(borrador, datos) {
+  exigirCampos(datos, ['platos']);
+  const { platos } = datos;
+  if (platos === null || typeof platos !== 'object' || Array.isArray(platos)) {
+    throw new ErrorDatos('Los datos enviados no tienen el formato esperado.');
+  }
+  return Object.entries(platos).reduce((carta, [id, cambio]) => {
+    const { categoria } = buscar(carta, id);
+    exigirCampos(cambio, ['alergenos', 'revisado']);
+    const limpio = validarAlergenos(cambio);
+    return conPlatos(carta, categoria.id, (lista) => lista.map((p) => (p.id === id ? ponerAlergenos(p, limpio) : p)));
+  }, borrador);
 }
 
 export function eliminarPlato(borrador, id) {

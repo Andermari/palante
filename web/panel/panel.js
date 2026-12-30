@@ -1,4 +1,4 @@
-// Panel del gerente: carta, reservas, clientes, galería, textos, emails y ajustes. Habla con la API del servidor (/api/...).
+// Panel del gerente: hoy y calendario, carta, reservas, clientes, galería, textos, emails y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -37,11 +37,13 @@
 
   // ---------- Conexión con el servidor ----------
   class ErrorApi extends Error {
-    constructor(mensaje, { estado, campo, faltan } = {}) {
+    constructor(mensaje, { estado, campo, faltan, cerrado, afectadas } = {}) {
       super(mensaje);
       this.estado = estado;
       this.campo = campo;
       this.faltan = faltan; // Plazas que faltan, si la reserva no cabe.
+      this.cerrado = cerrado; // Si ese servicio está cerrado.
+      this.afectadas = afectadas; // Reservas en lo que se quiere cerrar.
     }
   }
 
@@ -62,7 +64,7 @@
     }
     if (respuesta.ok) return cuerpo;
     if (respuesta.status === 401 && ruta !== 'sesion') mostrarAcceso('La sesión ha terminado. Vuelve a entrar.');
-    throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado.', { estado: respuesta.status, campo: cuerpo.campo, faltan: cuerpo.faltan });
+    throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado.', { ...cuerpo, estado: respuesta.status });
   }
 
   // Las escrituras van de una en una: así "Publicar" espera al precio que se acaba de cambiar.
@@ -120,7 +122,7 @@
 
   // ---------- Acceso ----------
   function mostrarAcceso(motivo = '') {
-    for (const id of ['dialogo', 'selector', 'visor']) if ($(id).open) $(id).close();
+    for (const id of ['dialogo', 'dialogo-cierres', 'selector', 'visor']) if ($(id).open) $(id).close();
     $('arranque').hidden = true;
     $('panel').hidden = true;
     $('acceso').hidden = false;
@@ -155,8 +157,9 @@
   });
 
   $('cerrar-sesion').addEventListener('click', async () => {
+    guardarTabla();
     if (haySubidas() || !(await puedeDejarFormulario()) || !(await puedeDejarTarjetas()) || !(await puedeDejarEmails())
-      || !(await puedeDejarMesa())) return;
+      || !(await puedeDejarMesa()) || !(await puedeDejarNota())) return;
     try {
       await enCola(() => api('DELETE', 'sesion'));
       window.location.replace(window.location.pathname); // Recargar borra de la página los datos que se veían.
@@ -166,12 +169,12 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['carta', 'reservas', 'clientes', 'galeria', 'textos', 'emails', 'ajustes'];
+  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'galeria', 'textos', 'emails', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
     const pedida = window.location.hash.slice(1);
-    vista = VISTAS.includes(pedida) ? pedida : 'carta';
+    vista = VISTAS.includes(pedida) ? pedida : 'hoy';
     $('mensaje').hidden = true;
     for (const v of VISTAS) {
       $(`vista-${v}`).hidden = v !== vista;
@@ -186,15 +189,21 @@
       fila.scrollTo({ left: enlace.offsetLeft - fila.offsetLeft - 20 });
     }
     // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
-    // Las reservas, los clientes y los emails no se publican.
-    if (!['reservas', 'clientes', 'emails'].includes(vista)) {
+    // Hoy, las reservas, los clientes y los emails no se publican.
+    if (!['hoy', 'reservas', 'clientes', 'emails'].includes(vista)) {
       $(`vista-${vista}`).querySelector('.p-cabecera').after($('desfasados'), $('barra-publicar'));
     }
     $('barra-publicar').hidden = !pendiente;
-    cargarVista();
+    return cargarVista();
+  }
+  // Abre otra pestaña desde un botón y espera a que esté cargada. Con "atrás" se vuelve a la de antes.
+  function irA(otra) {
+    window.history.pushState(null, '', `#${otra}`);
+    window.scrollTo(0, 0);
+    return cambiarVista();
   }
   const cargarVista = () => ({
-    carta: cargarCarta, reservas: cargarReservas, clientes: cargarClientes, galeria: cargarGaleria, emails: cargarEmails,
+    hoy: () => cargarHoy(), carta: cargarCarta, reservas: cargarReservas, clientes: cargarClientes, galeria: cargarGaleria, emails: cargarEmails,
     textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
   })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
@@ -277,6 +286,7 @@
     if (!carta) ponerEstado('estado-carta', 'Cargando la carta…');
     try {
       aplicarCarta(await enCola(() => api('GET', 'carta')));
+      guardarTabla(); // Lo que se quedó sin enviar, si la sesión caducó a medias.
     } catch (error) {
       if (carta) avisarError(error);
       else ponerEstado('estado-carta', error.message, cargarCarta);
@@ -290,26 +300,31 @@
     pintarCategorias();
     pintarPlatos();
     refrescarFormulario();
+    pintarTabla();
   }
 
   function pintarCategorias() {
     const caja = $('categorias');
     if (!caja.children.length) {
-      caja.append(...carta.categorias.map((c) => crear('button', {
+      caja.append(crear('button', { type: 'button', 'data-id': '', onclick: () => elegirCategoria(categoria, { todas: true }) }, 'Todos'), ...carta.categorias.map((c) => crear('button', {
         type: 'button', 'data-id': c.id, onclick: () => elegirCategoria(c.id),
       }, c.nombre)));
       $('p-categoria').append(...carta.categorias.map((c) => crear('option', { value: c.id }, c.nombre)));
       $('p-alergenos').append(...carta.alergenos.map((a) => crear('label', { class: 'p-casilla' },
         crear('input', { type: 'checkbox', name: 'alergenos', value: a.id }), crear('span', {}, a.nombre))));
     }
-    for (const boton of caja.children) boton.setAttribute('aria-pressed', String(boton.dataset.id === categoria));
+    caja.firstElementChild.hidden = !enTabla; // "Todos" es solo para la tabla de alérgenos.
+    const elegida = enTabla && todas ? '' : categoria;
+    for (const boton of caja.children) boton.setAttribute('aria-pressed', String(boton.dataset.id === elegida));
     $('imprimir-seccion').href = `../imprimir/${encodeURIComponent(categoria)}.html`;
   }
 
-  function elegirCategoria(id) {
+  function elegirCategoria(id, { todas: enteras = false } = {}) {
     categoria = id;
+    todas = enteras;
     pintarCategorias();
     pintarPlatos();
+    pintarTabla();
     // Desplaza solo la fila de categorías, no la página.
     const caja = $('categorias');
     const boton = caja.querySelector('[aria-pressed="true"]');
@@ -394,8 +409,8 @@
     // Solo se tocan los nodos si cambia la lista: recolocarlos quitaría el foco.
     const lista = $('platos');
     if (nodos.length !== lista.children.length || nodos.some((n, i) => n !== lista.children[i])) lista.replaceChildren(...nodos);
-    $('tabla-platos').hidden = !platos.length;
-    ponerEstado('estado-carta', platos.length ? '' : 'No hay platos en esta categoría. Añade el primero.');
+    $('tabla-platos').hidden = !platos.length || enTabla;
+    ponerEstado('estado-carta', platos.length || (enTabla && todas) ? '' : 'No hay platos en esta categoría. Añade el primero.');
   }
 
   const guardarCampo = (id, datos) => enCola(async () => aplicarCarta(await api('PUT', `platos/${id}`, datos)));
@@ -441,13 +456,190 @@
     }
   }
 
+  // ---------- Alérgenos: la tabla ----------
+  // Una fila por plato y una casilla por alérgeno. Lo que se marca se guarda solo en el borrador, por lotes: se espera un
+  // instante a que se deje de marcar y va todo junto. En el móvil el CSS la convierte en una lista con los nombres escritos.
+  let enTabla = false; // Si se ve la tabla en lugar de la lista de platos.
+  let todas = false; // Si la tabla enseña todas las categorías o solo "categoria".
+  let relojTabla;
+  const sinGuardar = new Map(); // id de plato -> { alergenos, revisado } todavía sin enviar o sin respuesta.
+  const filasAlergenos = new Map(); // id de plato -> fila
+  const tabla = $('tabla-alergenos');
+
+  const alergenosDe = (plato) => sinGuardar.get(plato.id) ?? { alergenos: plato.alergenos, revisado: plato.revisado };
+
+  function crearFilaAlergenos(id) {
+    const nombre = crear('span');
+    const situacion = crear('span');
+    const nota = crear('small');
+    const casilla = () => crear('input', {
+      type: 'checkbox', tabindex: -1, onchange: () => anotarAlergenos(id, { alergenos: suyos.flatMap((c, i) => (c.checked ? [carta.alergenos[i].id] : [])), revisado: revisado.checked }),
+    });
+    const revisado = casilla();
+    const suyos = carta.alergenos.map(casilla);
+    const nodo = crear('tr', { role: 'row' },
+      crear('th', { scope: 'row', role: 'rowheader' }, nombre),
+      crear('td', { role: 'gridcell' }, crear('label', {}, revisado, crear('span', {}, situacion, nota))),
+      ...suyos.map((c, i) => crear('td', { role: 'gridcell' }, crear('label', {}, c, crear('span', {}, carta.alergenos[i].nombre)))));
+    return {
+      nodo,
+      pintar(plato) {
+        const actual = alergenosDe(plato);
+        nombre.textContent = plato.disponible ? plato.nombre : `${plato.nombre} (agotado)`;
+        revisado.checked = actual.revisado;
+        revisado.setAttribute('aria-label', `${plato.nombre}: revisado`);
+        situacion.textContent = actual.revisado ? 'Revisado' : 'Sin revisar';
+        nota.textContent = actual.revisado && !actual.alergenos.length ? 'No contiene ninguno' : '';
+        nodo.classList.toggle('p-revisado', actual.revisado);
+        suyos.forEach((c, i) => {
+          c.checked = actual.alergenos.includes(carta.alergenos[i].id);
+          c.setAttribute('aria-label', `${plato.nombre}: ${carta.alergenos[i].nombre}`);
+        });
+      },
+    };
+  }
+
+  function pintarTabla() {
+    for (const boton of $('ver-carta').children) boton.setAttribute('aria-pressed', String((boton.dataset.ver === 'alergenos') === enTabla));
+    $('revision').hidden = !enTabla;
+    $('imprimir-carta').hidden = enTabla;
+    $('anadir').hidden = enTabla;
+    $('edicion').hidden = enTabla;
+    if (!enTabla) return;
+    if (!tabla.tHead) {
+      const rotulo = (texto) => crear('th', { scope: 'col', role: 'columnheader' }, crear('span', {}, texto));
+      tabla.append(crear('thead', { role: 'rowgroup' }, crear('tr', { role: 'row' },
+        rotulo('Plato'), rotulo('Estado'), ...carta.alergenos.map((a) => rotulo(a.nombre)))));
+    }
+    const vistas = carta.categorias.filter((c) => (todas || c.id === categoria) && c.platos.length);
+    const vivos = new Set(todosLosPlatos().map((p) => p.id));
+    for (const id of filasAlergenos.keys()) if (!vivos.has(id)) filasAlergenos.delete(id);
+    for (const plato of vistas.flatMap((c) => c.platos)) {
+      if (!filasAlergenos.has(plato.id)) filasAlergenos.set(plato.id, crearFilaAlergenos(plato.id));
+      filasAlergenos.get(plato.id).pintar(plato);
+    }
+    // Las filas solo se recolocan si cambia la lista: hacerlo siempre quitaría el foco.
+    const orden = JSON.stringify(vistas.map((c) => [c.id, ...c.platos.map((p) => p.id)]));
+    if (tabla.dataset.orden !== orden) {
+      tabla.dataset.orden = orden;
+      for (const cuerpo of [...tabla.tBodies]) cuerpo.remove();
+      tabla.append(...vistas.map((c) => crear('tbody', { role: 'rowgroup' },
+        todas ? crear('tr', { role: 'row', class: 'p-fila-categoria' }, crear('th', { colspan: carta.alergenos.length + 2, scope: 'rowgroup', role: 'rowheader' }, crear('span', {}, c.nombre))) : null,
+        ...c.platos.map((p) => filasAlergenos.get(p.id).nodo))));
+      tabla.parentElement.scrollTo(0, 0);
+      if (!tabla.querySelector('[tabindex="0"]')) tabla.querySelector('input')?.setAttribute('tabindex', '0');
+    }
+    tabla.parentElement.hidden = !vistas.length;
+    pintarRecuento();
+  }
+
+  function pintarRecuento() {
+    const platos = todosLosPlatos().map(alergenosDe);
+    $('cuenta-revisados').textContent = `${platos.filter((p) => p.revisado).length} de ${plural(platos.length, 'plato revisado', 'platos revisados')}`;
+    const amedias = platos.filter((p) => !p.revisado && p.alergenos.length).length;
+    $('marcados-sin-revisar').hidden = !amedias;
+    $('marcados-sin-revisar').textContent = amedias === 1
+      ? 'Un plato tiene alérgenos marcados y sigue sin revisar: la web no los enseña.'
+      : `${amedias} platos tienen alérgenos marcados y siguen sin revisar: la web no los enseña.`;
+    $('revisar-categoria').hidden = todas;
+    $('revisar-categoria').setAttribute('aria-disabled', String(!porRevisar().length));
+  }
+  const porRevisar = () => carta.categorias.find((c) => c.id === categoria).platos.filter((p) => !alergenosDe(p).revisado);
+
+  function anotarAlergenos(id, cambio) {
+    sinGuardar.set(id, cambio);
+    filasAlergenos.get(id)?.pintar(buscarPlato(id));
+    pintarRecuento();
+    $('publicar').setAttribute('aria-disabled', 'false'); // Se puede pulsar sin esperar a que se guarde.
+    ponerEstado('estado-alergenos', 'Guardando…');
+    clearTimeout(relojTabla);
+    relojTabla = setTimeout(guardarTabla, 600);
+  }
+
+  function guardarTabla() {
+    clearTimeout(relojTabla);
+    if (!sinGuardar.size) return cola;
+    return enCola(async () => {
+      const lote = [...sinGuardar];
+      if (!lote.length) return;
+      try {
+        const nueva = await api('PUT', 'carta/alergenos', { platos: Object.fromEntries(lote) });
+        // Lo que se ha marcado mientras tanto en esos platos sigue pendiente y saldrá en el lote siguiente.
+        for (const [id, cambio] of lote) if (sinGuardar.get(id) === cambio) sinGuardar.delete(id);
+        aplicarCarta(nueva);
+        if (!sinGuardar.size) ponerEstado('estado-alergenos', 'Guardado. Se verá en la web al publicar.');
+      } catch (error) {
+        if (!error.estado) ponerEstado('estado-alergenos', `Sin guardar. ${error.message}`, guardarTabla);
+        else if (error.estado !== 401) {
+          // El servidor no lo admite (por ejemplo, el plato ya no existe): se vuelve a lo que hay guardado, y se dice.
+          sinGuardar.clear();
+          ponerEstado('estado-alergenos', `No se han guardado los últimos alérgenos que has marcado. ${error.message}`);
+          aplicarCarta(await api('GET', 'carta'));
+        }
+      }
+    }).catch(avisarError);
+  }
+
+  for (const boton of $('ver-carta').children) {
+    boton.addEventListener('click', async () => {
+      const aTabla = boton.dataset.ver === 'alergenos';
+      if (!carta || aTabla === enTabla || (aTabla && !(await puedeDejarFormulario()))) return;
+      if (aTabla) cerrarFormulario();
+      enTabla = aTabla;
+      ponerEstado('estado-alergenos', '');
+      elegirCategoria(categoria);
+    });
+  }
+
+  $('revisar-categoria').addEventListener('click', async () => {
+    const platos = porRevisar();
+    const { nombre } = carta.categorias.find((c) => c.id === categoria);
+    if (!platos.length) return avisar(`${nombre}: ya están todos revisados.`);
+    const vacios = platos.filter((p) => !alergenosDe(p).alergenos.length).length;
+    const seguro = await confirmar({
+      titulo: `Marcar ${nombre} como revisada`,
+      texto: `${platos.length === 1 ? 'Se dará por revisado 1 plato' : `Se darán por revisados ${platos.length} platos`}.${vacios
+        ? ` ${vacios === 1 ? 'Uno no tiene' : `${vacios} no tienen`} ningún alérgeno marcado: la web dirá que no ${vacios === 1 ? 'contiene' : 'contienen'} ninguno de los 14. Hazlo solo si lo has comprobado.`
+        : ' La web enseñará sus alérgenos cuando publiques.'}`,
+      accion: 'Marcar como revisada',
+    });
+    if (!seguro) return;
+    for (const plato of platos) anotarAlergenos(plato.id, { ...alergenosDe(plato), revisado: true });
+    guardarTabla();
+  });
+
+  // Con el teclado, la tabla es una sola parada del tabulador: dentro se va con las flechas y el espacio marca.
+  tabla.addEventListener('focusin', (e) => {
+    tabla.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+    e.target.setAttribute('tabindex', '0');
+    // Que no quede bajo las cabeceras fijas. Con el ratón no hace falta, y mover la caja a mitad del clic lo perdería.
+    if (e.target.matches(':focus-visible')) e.target.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  tabla.addEventListener('keydown', (e) => {
+    if (e.altKey || e.metaKey || e.shiftKey) return;
+    const lineas = [...tabla.querySelectorAll('tr:has(input)')].map((f) => [...f.querySelectorAll('input')]);
+    const y = lineas.findIndex((linea) => linea.includes(e.target));
+    if (y === -1) return;
+    const x = lineas[y].indexOf(e.target);
+    const ultima = lineas[y].length - 1;
+    const destino = {
+      ArrowLeft: [y, x - 1], ArrowRight: [y, x + 1], ArrowUp: [y - 1, x], ArrowDown: [y + 1, x],
+      Home: [e.ctrlKey ? 0 : y, 0], End: [e.ctrlKey ? lineas.length - 1 : y, ultima],
+    }[e.key];
+    if (!destino) return;
+    e.preventDefault();
+    lineas[destino[0]]?.[destino[1]]?.focus();
+  });
+
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
   $('publicar').addEventListener('click', async () => {
     if (pendiente?.desfasados.length) return avisar('No se puede publicar todavía. Descarta antes los cambios antiguos, en el aviso de arriba.');
     if (haySubidas() || !(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
+    guardarTabla();
     await cola;
     if (haySubidas()) return;
+    if (sinGuardar.size) return avisar('Hay alérgenos sin guardar. Vuelve a intentarlo cuando haya conexión.');
     if (descripcionesSinGuardar()) return avisar('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
     if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
     if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
@@ -471,6 +663,7 @@
 
   $('descartar').addEventListener('click', async () => {
     if (haySubidas()) return;
+    guardarTabla();
     await cola;
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
@@ -483,6 +676,8 @@
     try {
       await enCola(async () => {
         const nueva = await api('POST', 'carta/descartar');
+        sinGuardar.clear();
+        ponerEstado('estado-alergenos', '');
         filas.clear();
         cerrarFormulario();
         aplicarCarta(nueva);
@@ -513,6 +708,7 @@
     formato: campos.formato.value.trim(),
     categoria: campos.categoria.value,
     alergenos: casillas().filter((c) => c.checked).map((c) => c.value),
+    revisado: campos.revisado.checked,
     disponible: campos.disponible.checked,
   });
   const camposTocados = () => {
@@ -524,6 +720,7 @@
     for (const campo of ['nombre', 'descripcion', 'formato', 'categoria']) campos[campo].value = plato[campo];
     campos.precio.value = plato.precio === null ? '' : escribirPrecio(plato.precio);
     campos.disponible.checked = plato.disponible;
+    campos.revisado.checked = plato.revisado;
     for (const casilla of casillas()) casilla.checked = plato.alergenos.includes(casilla.value);
     editando.inicial = leerFormulario();
   }
@@ -580,7 +777,7 @@
 
   $('anadir').addEventListener('click', async () => {
     if (!carta || !(await puedeDejarFormulario())) return;
-    abrirFormulario(null, { nombre: '', descripcion: '', precio: null, formato: '', categoria, alergenos: [], disponible: true });
+    abrirFormulario(null, { nombre: '', descripcion: '', precio: null, formato: '', categoria, alergenos: [], revisado: false, disponible: true });
   });
 
   $('cerrar-plato').addEventListener('click', async () => {
@@ -637,15 +834,24 @@
   window.addEventListener('beforeunload', (e) => {
     if ($('panel').hidden) return;
     if ((editando && camposTocados().length) || tarjetasTocadas().length || emailTocado() || firmaTocada()
-      || mesaTocada() || subiendo || descripcionesSinGuardar()) e.preventDefault();
+      || mesaTocada() || notaTocada() || subiendo || descripcionesSinGuardar() || sinGuardar.size) e.preventDefault();
   });
 
   // ---------- Reservas ----------
   const enElBar = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
   const servicios = [...document.querySelectorAll('[name="r-servicio"]')];
   const PESOS = [[1, 'Menú o carta (1)'], [0.5, 'Bocadillo o ligero (0,5)']];
-  const ESTADOS = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada', cancelada: 'Cancelada por el cliente' };
-  const estadoDe = (r) => (r.cancelada_por === 'bar' ? 'Cancelada por el bar' : ESTADOS[r.estado]);
+  const ESTADOS = {
+    pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada', cancelada: 'Cancelada por el cliente',
+    en_espera: 'Lista de espera', caducada: 'Caducada',
+  };
+  const ASISTENCIAS = { vino: 'Vino', no_presentado: 'No se presentó' };
+  function estadoDe(r) {
+    if (r.asistencia) return ASISTENCIAS[r.asistencia];
+    if (r.hay_sitio) return 'Ahora hay sitio';
+    if (r.de_espera) return 'Salió de la lista de espera';
+    return r.cancelada_por === 'bar' ? 'Cancelada por el bar' : ESTADOS[r.estado];
+  }
   let servicioVisto = null; // Lo último que ha devuelto el servidor.
   let consulta = 0; // Para no pintar una respuesta que llega tarde.
   const pesosElegidos = new Map(); // id de reserva -> peso marcado y todavía sin confirmar
@@ -692,10 +898,16 @@
       ponerError('error-limite', '', $('r-limite'));
     }
     if (!igual || repintar) pintarServicio();
+    if (editandoMesa) ajustarMesa(); // Ya se sabe qué emails están apagados.
   }
 
   function pintarServicio() {
-    const { ocupadas, limite, libres, supera, plazasAceptadas, plazasPendientes, reservas, pendientes } = servicioVisto;
+    const { ocupadas, limite, libres, supera, plazasAceptadas, plazasPendientes, reservas, pendientes, cierre: cerrado } = servicioVisto;
+    $('aviso-cierre').hidden = !cerrado;
+    if (cerrado) {
+      $('aviso-cierre').textContent = `${textoCierre(cerrado)}. La web no admite reservas para este servicio. ${
+        cerrado.tipo === 'semanal' ? 'Se cambia en Ajustes, en el horario.' : 'Se reabre en Hoy, en "Cerrar días".'}`;
+    }
     $('ocupadas').textContent = `${numero(ocupadas)} de ${numero(limite)}`;
     $('libres').textContent = `${plural(libres, 'plaza libre', 'plazas libres')}. Aceptadas: ${numero(plazasAceptadas)}. Pendientes: ${numero(plazasPendientes)}.`;
     $('barra').style.width = `${Math.min(100, (ocupadas / limite) * 100)}%`;
@@ -709,12 +921,21 @@
       onclick: () => irAServicio(p),
     }, `${fechaCorta(p.fecha)}, ${p.servicio}: ${p.total}`))));
 
-    const foco = document.activeElement?.dataset.foco;
-    $('reservas').replaceChildren(...(reservas.length
-      ? reservas.map(nodoReserva)
-      : [crear('li', { class: 'p-estado' }, 'No hay reservas para este servicio.')]));
-    if (foco) [...$('reservas').querySelectorAll('[data-foco]')].find((n) => n.dataset.foco === foco)?.focus({ preventScroll: true });
+    // La lista de espera va aparte, por orden de llegada, con las que han caducado al final.
+    const deEspera = (r) => ['en_espera', 'caducada'].includes(r.estado);
+    const esperando = reservas.filter(deEspera)
+      .sort((a, b) => (a.estado === 'caducada') - (b.estado === 'caducada') || a.creada.localeCompare(b.creada));
+    const mesas = reservas.filter((r) => !deEspera(r));
+    conservandoFoco($('servicio'), () => {
+      $('reservas').replaceChildren(...(mesas.length
+        ? mesas.map(nodoReserva)
+        : [crear('li', { class: 'p-estado' }, 'No hay reservas para este servicio.')]));
+      $('grupo-espera').hidden = !esperando.length;
+      $('espera').replaceChildren(...esperando.map(nodoReserva));
+    });
   }
+
+  const filaDe = (id) => $('servicio').querySelector(`[data-foco="${id}"]`);
 
   function irAServicio({ fecha, servicio }) {
     $('r-fecha').value = fecha;
@@ -724,12 +945,12 @@
 
   function nodoReserva(r) {
     const peso = PESOS.find(([valor]) => valor === r.peso)?.[1];
-    const decidir = r.estado === 'pendiente' || cambiando.has(r.id);
+    const decidir = ['pendiente', 'en_espera'].includes(r.estado) || cambiando.has(r.id);
     const pasada = r.fecha < enElBar().slice(0, 10);
     const editar = (clase) => crear('button', {
       type: 'button', class: clase, 'data-foco': `editar-${r.id}`, 'aria-label': `Editar la reserva de ${r.nombre}`, onclick: () => abrirMesa(r),
     }, 'Editar');
-    return crear('li', { class: `p-reserva p-${r.estado}`, tabindex: '-1', 'data-foco': r.id },
+    return crear('li', { class: `p-reserva p-${r.estado}${r.hay_sitio ? ' p-hay-sitio' : ''}`, tabindex: '-1', 'data-foco': r.id },
       crear('div', { class: 'p-reserva-datos' },
         crear('span', { class: 'p-hora' }, r.hora),
         crear('span', { class: 'p-quien' }, r.nombre),
@@ -738,6 +959,8 @@
           plural(r.comensales, 'comensal', 'comensales') +
           (peso ? `, ${peso.toLowerCase()}: ocupa ${plural(r.plazas, 'plaza', 'plazas')}` : '')),
         r.origen === 'bar' ? crear('span', { class: 'p-detalle' }, 'Apuntada por el bar') : null,
+        r.habitual || r.nota ? crear('span', { class: 'p-detalle p-nota-bar' },
+          [r.habitual && 'Habitual', r.nota && `Nota: ${abreviar(r.nota, 80)}`].filter(Boolean).join(' · ')) : null,
         r.comentario ? crear('span', { class: 'p-detalle' }, r.comentario) : null,
         !r.telefono ? crear('span', { class: 'p-detalle' }, 'Sin teléfono') : crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${r.telefono.replace(/[^\d+]/g, '')}` }, r.telefono)),
         r.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${r.email}` }, r.email)) : null,
@@ -745,28 +968,46 @@
       botonesReserva(r, { decidir, pasada, editar }));
   }
 
-  // Pendiente: responder o editar. Aceptada: editar o cancelar. Rechazada: responder otra vez. Cancelada: nada.
+  // Pendiente y en espera: responder o editar. Aceptada: editar, cancelar y, si ya es el día, decir si vinieron. Rechazada:
+  // responder otra vez. Cancelada y caducada: nada.
   function botonesReserva(r, { decidir, pasada, editar }) {
-    if (r.estado === 'cancelada') return null;
+    if (['cancelada', 'caducada'].includes(r.estado)) return null;
     if (decidir) {
       const decision = nodoDecision(r);
-      if (r.estado === 'pendiente') decision.append(editar('p-ver-mas'));
+      if (r.estado !== 'rechazada') decision.append(editar('p-ver-mas'));
       return decision;
     }
     if (r.estado === 'aceptada') {
       return crear('div', { class: 'p-decision' }, crear('div', { class: 'p-acciones' }, editar('boton p-borde'),
         pasada ? null : crear('button', {
           type: 'button', class: 'boton p-borde p-peligro', 'aria-label': `Cancelar la reserva de ${r.nombre}`, onclick: () => cancelarMesa(r),
-        }, 'Cancelar reserva')));
+        }, 'Cancelar reserva')),
+      r.fecha > enElBar().slice(0, 10) ? null : crear('div', { class: 'p-acciones', role: 'group', 'aria-label': `Si vino ${r.nombre}` },
+        ...Object.entries(ASISTENCIAS).map(([valor, rotulo]) => crear('button', {
+          type: 'button', class: 'boton p-borde', 'data-foco': `${valor}-${r.id}`, 'aria-pressed': String(r.asistencia === valor),
+          onclick: () => marcar(r, r.asistencia === valor ? null : valor),
+        }, rotulo))));
     }
     return crear('div', { class: 'p-decision' }, crear('button', {
         type: 'button', class: 'boton p-borde', 'data-foco': `cambiar-${r.id}`, 'aria-label': `Cambiar la respuesta a ${r.nombre}`,
         onclick: () => {
           cambiando.add(r.id);
           pintarServicio();
-          $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
+          filaDe(r.id)?.focus({ preventScroll: true });
         },
       }, 'Cambiar'));
+  }
+
+  // Pulsar la que ya está marcada la quita. Al cliente no se le envía nada.
+  async function marcar(r, asistencia) {
+    try {
+      consulta += 1;
+      const datos = await enCola(() => api('PUT', `reservas/${r.id}/asistencia`, { asistencia }));
+      if (datos.fecha === fechaElegida() && datos.servicio === servicioElegido()) aplicarServicio(datos, { repintar: true });
+      avisar(`${r.nombre}: ${asistencia ? ASISTENCIAS[asistencia].toLowerCase() : 'sin marcar'}.`);
+    } catch (error) {
+      avisarError(error);
+    }
   }
 
   // Si el cliente recibirá un email con la respuesta. "respuesta", si se sabe, es la que se acaba de dar.
@@ -794,8 +1035,9 @@
       crear('div', { class: 'p-acciones' },
         crear('button', { type: 'button', class: 'boton p-negro', 'aria-label': `Aceptar a ${r.nombre}`, onclick: () => responder(r, 'aceptada', leerPeso()) }, 'Aceptar'),
         r.estado === 'rechazada' ? null : crear('button', {
-          type: 'button', class: 'boton p-borde p-peligro', 'aria-label': `Rechazar a ${r.nombre}`, onclick: () => responder(r, 'rechazada'),
-        }, 'Rechazar')));
+          type: 'button', class: 'boton p-borde p-peligro', 'aria-label': r.estado === 'en_espera' ? `Quitar a ${r.nombre} de la lista de espera` : `Rechazar a ${r.nombre}`,
+          onclick: () => responder(r, 'rechazada'),
+        }, r.estado === 'en_espera' ? 'Quitar de la lista' : 'Rechazar')));
   }
 
   async function responder(r, estado, peso) {
@@ -810,8 +1052,9 @@
         return true;
       });
       if (!seguir) return;
-      $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
-      avisar(`Reserva de ${r.nombre} ${estado}. ${r.estado === estado ? '' : comoSeAvisa(r, estado)}`.trim());
+      filaDe(r.id)?.focus({ preventScroll: true });
+      const hecho = r.estado === 'en_espera' && estado === 'rechazada' ? `${r.nombre} ya no está en la lista de espera.` : `Reserva de ${r.nombre} ${estado}.`;
+      avisar(`${hecho} ${r.estado === estado ? '' : comoSeAvisa(r, estado)}`.trim());
     } catch (error) {
       avisarError(error);
     }
@@ -820,6 +1063,9 @@
   // Calcula cómo queda el servicio con datos recién leídos y, si se pasa del límite, pregunta.
   async function cabeOSeConfirma(r, peso) {
     const datos = await api('GET', `reservas?fecha=${r.fecha}&servicio=${r.servicio}`);
+    if (datos.cierre && r.estado !== 'aceptada' && !(await confirmar({
+      titulo: 'Servicio cerrado', texto: `${textoCierre(datos.cierre)}. Puedes aceptarla igualmente.`, accion: 'Aceptar igualmente',
+    }))) return false;
     const actual = datos.reservas.find((x) => x.id === r.id);
     const total = datos.ocupadas - (actual?.plazas ?? 0) + r.comensales * peso;
     if (total <= datos.limite) return true;
@@ -849,7 +1095,7 @@
       const datos = await enCola(() => api('POST', `reservas/${r.id}/cancelar`, { avisar: seguro.casilla }));
       if (datos.fecha === fechaElegida() && datos.servicio === servicioElegido()) aplicarServicio(datos, { repintar: true });
       if (editandoMesa?.id === r.id) cerrarMesa();
-      $('reservas').querySelector(`[data-foco="${r.id}"]`)?.focus({ preventScroll: true });
+      filaDe(r.id)?.focus({ preventScroll: true });
       avisar(`Reserva de ${r.nombre} cancelada.${seguro.casilla ? ' Se avisará al cliente por email.' : ''}`);
     } catch (error) {
       avisarError(error);
@@ -881,13 +1127,18 @@
   function ajustarMesa() {
     const { estado, email, fecha, hora } = leerMesa();
     const aceptada = estado === 'aceptada';
+    const espera = estado === 'en_espera';
     $('m-peso').hidden = !aceptada;
     $('m-nota-pendiente').hidden = aceptada;
+    $('m-nota-pendiente').textContent = espera
+      ? 'En la lista de espera no ocupa plazas. Cuando haya sitio, el panel te avisa y la aceptas tú.'
+      : 'Mientras esté pendiente ocupa una plaza por comensal. Al aceptarla se elige qué van a tomar.';
     const nueva = !editandoMesa.id;
-    $('m-aviso').hidden = !(aceptada && email && (nueva || fecha !== editandoMesa.fecha || hora !== editandoMesa.hora));
-    $('m-aviso-texto').textContent = nueva ? 'Enviar confirmación por email al cliente' : 'Avisar al cliente del cambio por email';
-    const apagado = servicioVisto?.emails.aceptada === false;
+    $('m-aviso').hidden = !(email && ((nueva && espera) || (aceptada && (nueva || fecha !== editandoMesa.fecha || hora !== editandoMesa.hora))));
+    $('m-aviso-texto').textContent = espera ? 'Decirle por email que está en la lista de espera' : nueva ? 'Enviar confirmación por email al cliente' : 'Avisar al cliente del cambio por email';
+    const apagado = servicioVisto?.emails[espera ? 'en_espera' : 'aceptada'] === false;
     mesa.avisar.disabled = apagado;
+    $('m-aviso-apagado').textContent = `El email "${espera ? 'Lista de espera' : 'Reserva confirmada'}" está apagado en Emails: no se enviará.`;
     $('m-aviso-apagado').hidden = !apagado;
   }
 
@@ -972,23 +1223,28 @@
     });
     boton.disabled = true;
     try {
+      // El servidor avisa si el servicio está cerrado o si no cabe; se puede guardar igualmente, cada cosa con su pregunta.
       let nuevos;
-      try {
-        nuevos = await guardar();
-      } catch (error) {
-        if (!error.faltan) throw error;
-        const seguro = await confirmar({
-          titulo: 'Se supera el aforo', texto: `${error.message} Puedes guardarla igualmente.`, accion: 'Guardar igualmente',
-        });
-        if (!seguro) return;
-        nuevos = await guardar({ aunque_supere: true });
+      const permisos = {};
+      while (!nuevos) {
+        try {
+          nuevos = await guardar(permisos);
+        } catch (error) {
+          if (!error.faltan && !error.cerrado) throw error;
+          const seguro = await confirmar({
+            titulo: error.cerrado ? 'Servicio cerrado' : 'Se supera el aforo',
+            texto: `${error.message} Puedes guardarla igualmente.`, accion: 'Guardar igualmente',
+          });
+          if (!seguro) return;
+          permisos[error.cerrado ? 'aunque_cerrado' : 'aunque_supere'] = true;
+        }
       }
       cerrarMesa();
       $('r-fecha').value = nuevos.fecha;
       servicios.find((s) => s.value === nuevos.servicio).checked = true;
       const { id: guardada, ...servicio } = nuevos;
       aplicarServicio(servicio, { repintar: true });
-      const fila = $('reservas').querySelector(`[data-foco="${guardada}"]`);
+      const fila = filaDe(guardada);
       fila?.focus({ preventScroll: true });
       fila?.scrollIntoView({ block: 'center' });
       avisar(`Reserva de ${datos.nombre} guardada.${datos.avisar ? ' Se avisará al cliente por email.' : ''}`);
@@ -1026,6 +1282,401 @@
     const mirando = !$('panel').hidden && vista === 'reservas' && !document.hidden && !$('dialogo').open;
     if (mirando && !$('servicio').hidden) cargarReservas({ callado: true });
   }, 15000);
+
+  // ---------- Hoy ----------
+  const SERVICIOS = { comida: 'Comida', cena: 'Cena' };
+  const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  const NOMBRES_POR_SERVICIO = 8; // En la vista de semana; el resto se cuenta.
+  const estrecha = window.matchMedia('(max-width: 699px)');
+  let hoyVisto = null; // Lo último que ha devuelto el servidor.
+  let mesVisto = null;
+  let consultaHoy = 0; // Para no pintar una respuesta que llega tarde.
+  let vistaCalendario = null; // "mes" o "semana", cuando se elige; mientras, según el ancho.
+  let diaVisto = null; // El día por el que se está mirando el calendario.
+  let diaConFoco = null; // El único día del mes al que se llega con el tabulador; a los demás, con las flechas.
+
+  const mayuscula = (texto) => texto[0].toUpperCase() + texto.slice(1);
+  const enFecha = (fecha, opciones) => new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', opciones);
+  const sumarDias = (fecha, dias) => new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 864e5).toISOString().slice(0, 10);
+  const diaDeLaSemana = (fecha) => (new Date(`${fecha}T00:00:00Z`).getUTCDay() + 6) % 7; // 0 es lunes.
+  const lunesDe = (fecha) => sumarDias(fecha, -diaDeLaSemana(fecha));
+  const enSemana = () => (vistaCalendario ?? (estrecha.matches ? 'semana' : 'mes')) === 'semana';
+  const mirandoHoy = () => !$('panel').hidden && vista === 'hoy' && !document.hidden;
+
+  // En una línea y sin partir palabras: "Prefiere la mesa de la ventana…"
+  function abreviar(texto, maximo) {
+    const linea = texto.replace(/\s+/g, ' ').trim();
+    if (linea.length <= maximo) return linea;
+    const corte = linea.slice(0, maximo + 1).replace(/\s+\S*$/, '');
+    return `${(corte.length > maximo ? corte.slice(0, maximo) : corte).replace(/[\s,.;:]+$/, '')}…`;
+  }
+
+  async function cargarHoy({ callado = false } = {}) {
+    consultaHoy += 1;
+    const mia = consultaHoy;
+    if (!hoyVisto) ponerEstado('estado-hoy', 'Cargando el día…');
+    try {
+      const seguia = !diaVisto || diaVisto === hoyVisto?.fecha;
+      const dia = seguia ? enElBar().slice(0, 10) : diaVisto; // Si se miraba hoy y ha pasado la medianoche, se sigue mirando hoy.
+      const [datos, mes] = await Promise.all([api('GET', 'hoy'), api('GET', `mes?mes=${dia.slice(0, 7)}`)]);
+      if (mia !== consultaHoy) return;
+      diaVisto = dia;
+      // Si no ha cambiado nada no se toca la página, y si ha cambiado se devuelve el foco a donde estaba.
+      if (JSON.stringify([datos, mes]) === JSON.stringify([hoyVisto, mesVisto])) return;
+      [hoyVisto, mesVisto] = [datos, mes];
+      ponerEstado('estado-hoy', '');
+      conservandoFoco($('vista-hoy'), () => {
+        pintarHoy();
+        pintarCalendario();
+      });
+    } catch (error) {
+      if (mia !== consultaHoy || callado) return;
+      if (hoyVisto) avisarError(error);
+      else ponerEstado('estado-hoy', error.message, () => cargarHoy());
+    }
+  }
+
+  function conservandoFoco(caja, pintar) {
+    const foco = caja.contains(document.activeElement) ? document.activeElement.dataset.foco : null;
+    pintar();
+    if (foco) [...caja.querySelectorAll('[data-foco]')].find((n) => n.dataset.foco === foco)?.focus({ preventScroll: true });
+  }
+
+  const textoCierre = ({ tipo, motivo }) => (tipo === 'semanal' ? 'Cierre semanal' : motivo ? `Cerrado: ${motivo}` : 'Cerrado');
+  const barraDe = ({ ocupadas, limite, lleno }) => {
+    const relleno = crear('span');
+    relleno.style.width = `${Math.min(100, (ocupadas / limite) * 100)}%`;
+    return crear('span', { class: `p-barra ${lleno ? 'p-llena' : ''}`, 'aria-hidden': 'true' }, relleno);
+  };
+
+  function pintarHoy() {
+    const { fecha, servicios: dos, pendiente: espera } = hoyVisto;
+    $('fecha-hoy').textContent = mayuscula(enFecha(fecha, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''));
+    $('tarjetas-hoy').hidden = false;
+    for (const servicio of dos) $(`hoy-${servicio.servicio}`).replaceChildren(...tarjetaServicio(servicio));
+
+    const abrirEn = (aviso) => () => irAReservas(aviso);
+    const lineas = [
+      espera.peticiones && ['peticiones', 'Peticiones sin responder', espera.peticiones.total, abrirEn(espera.peticiones)],
+      espera.espera && ['espera', 'En lista de espera, ahora con sitio', espera.espera.total, abrirEn(espera.espera)],
+      espera.sin_marcar && ['sin-marcar', 'Reservas de ayer sin marcar si vinieron', espera.sin_marcar.total, abrirEn(espera.sin_marcar)],
+      espera.cambios && ['cambios', 'Cambios sin publicar', espera.cambios, () => irA(espera.parte ?? 'carta')],
+      espera.desfasados && ['desfasados', 'Cambios antiguos por descartar', espera.desfasados, () => irA(espera.parte_desfasada)],
+    ].filter(Boolean);
+    $('nota-pendiente').textContent = lineas.length ? 'Lo que espera una decisión tuya.' : 'Todo al día.';
+    $('lista-pendiente').hidden = !lineas.length;
+    $('lista-pendiente').replaceChildren(...lineas.map(([clave, rotulo, total, abrir]) => crear('li', {},
+      crear('button', { type: 'button', 'data-foco': `pendiente-${clave}`, onclick: abrir }, crear('span', {}, rotulo), crear('strong', {}, numero(total))))));
+  }
+
+  function tarjetaServicio(s) {
+    const lista = s.reservas.filter((r) => ['aceptada', 'pendiente', 'en_espera'].includes(r.estado));
+    const quedan = s.supera ? `se supera el aforo en ${numero(s.ocupadas - s.limite)}` : `quedan ${numero(s.libres)}`;
+    const ocupacion = `${numero(s.ocupadas)} de ${numero(s.limite)} plazas ocupadas · ${quedan}`;
+    const vacia = Boolean(s.cierre) && !lista.length;
+    return [
+      crear('div', {},
+        crear('h2', { id: `titulo-hoy-${s.servicio}` }, SERVICIOS[s.servicio]),
+        s.cierre ? crear('p', { class: 'p-cierre' }, textoCierre(s.cierre)) : null,
+        vacia ? null : crear('p', { class: 'p-secundario' }, ocupacion)),
+      ...(vacia ? [] : [
+        barraDe(s),
+        lista.length
+          ? crear('ul', { class: 'p-lista-hoy', role: 'list' }, ...lista.map(filaHoy))
+          : crear('p', { class: 'p-secundario' }, 'Todavía no hay reservas.'),
+      ]),
+    ];
+  }
+
+  function filaHoy(r) {
+    const detalles = [
+      plural(r.comensales, 'persona', 'personas').replace(' ', '\u00a0'), r.habitual && 'habitual', r.origen === 'bar' && 'apuntada por el bar',
+      r.nota && abreviar(r.nota, 40), r.comentario && `“${abreviar(r.comentario, 40)}”`,
+    ].filter(Boolean);
+    const estado = r.estado === 'pendiente' ? 'Sin responder' : estadoDe(r);
+    return crear('li', {}, crear('button', { type: 'button', 'data-foco': `hoy-${r.id}`, onclick: () => irAReservas(r) },
+      crear('strong', {}, r.hora),
+      crear('span', {}, r.nombre, crear('span', { class: 'p-secundario' }, ` · ${detalles.join(' · ')}`)),
+      crear('span', { class: `p-estado-hoy${r.hay_sitio ? '' : ` p-estado-${r.estado}`}` }, estado)));
+  }
+
+  // Abre la pestaña Reservas en ese servicio y, si se dice cuál, en esa reserva.
+  async function irAReservas({ fecha, servicio, id }) {
+    $('r-fecha').value = fecha;
+    servicios.find((s) => s.value === servicio).checked = true;
+    await irA('reservas');
+    const fila = id && filaDe(id);
+    (fila || $('titulo-vista-reservas')).focus({ preventScroll: true });
+    fila?.scrollIntoView({ block: 'center' });
+  }
+
+  $('anadir-hoy').addEventListener('click', async () => {
+    const fecha = enElBar().slice(0, 10);
+    const servicio = enElBar().slice(11, 13) < '17' ? 'comida' : 'cena';
+    await irAReservas({ fecha, servicio });
+    $('anadir-reserva').click();
+  });
+
+  // ---------- Calendario de reservas ----------
+  const mesDe = (fecha) => fecha.slice(0, 7);
+  const diaDelMes = (fecha) => Number(fecha.slice(8));
+  const datosDe = (fecha) => mesVisto.dias.find((d) => d.fecha === fecha);
+  const cerradoEntero = ({ comida, cena }) => Boolean(comida.cierre && cena.cierre);
+
+  // "Sábado 16, comida 38 de 60, cena 54 de 60"
+  function nombreDelDia(dia) {
+    const partes = [`${DIAS_SEMANA[diaDeLaSemana(dia.fecha)]} ${diaDelMes(dia.fecha)}`];
+    if (dia.fecha === hoyVisto.fecha) partes.push('hoy');
+    const entero = cerradoEntero(dia);
+    if (entero) partes.push([dia.comida, dia.cena].every((s) => s.cierre.tipo === 'semanal') ? 'cierre semanal' : 'cerrado');
+    for (const servicio of ['comida', 'cena']) {
+      const { cierre, ocupadas, limite, lleno } = dia[servicio];
+      const cuenta = `${numero(ocupadas)} de ${numero(limite)}${lleno ? ', casi completa' : ''}`;
+      if (!cierre) partes.push(`${servicio} ${cuenta}`);
+      else if (!entero) partes.push(`${servicio} cerrada${cierre.tipo === 'semanal' ? ' por cierre semanal' : ''}${ocupadas ? ` con ${cuenta}` : ''}`);
+      else if (ocupadas) partes.push(`${servicio} con ${cuenta}`);
+    }
+    const sinResponder = dia.comida.pendientes + dia.cena.pendientes;
+    if (sinResponder) partes.push(`${plural(sinResponder, 'petición', 'peticiones')} sin responder`);
+    return partes.join(', ');
+  }
+
+  // El servicio que se abre al pulsar un día: el que espera respuesta y, si no, el que tiene reservas.
+  function abrirDia({ fecha, comida, cena }) {
+    const primero = (cumple) => (cumple(comida) ? 'comida' : cumple(cena) ? 'cena' : null);
+    irAReservas({ fecha, servicio: primero((s) => s.pendientes) ?? primero((s) => s.reservas.length) ?? primero((s) => !s.cierre) ?? 'comida' });
+  }
+
+  function pintarCalendario() {
+    const semana = enSemana();
+    $('calendario').hidden = false;
+    const [desde, hasta] = [lunesDe(diaVisto), sumarDias(lunesDe(diaVisto), 6)];
+    const deMes = (fecha) => enFecha(fecha, { month: 'long' });
+    const ano = desde.slice(0, 4) === hasta.slice(0, 4) && hasta.slice(0, 4) === hoyVisto.fecha.slice(0, 4) ? '' : ` de ${hasta.slice(0, 4)}`;
+    $('titulo-calendario').textContent = semana
+      ? `Del ${diaDelMes(desde)}${mesDe(desde) === mesDe(hasta) ? '' : ` de ${deMes(desde)}`} al ${diaDelMes(hasta)} de ${deMes(hasta)}${ano}`
+      : mayuscula(enFecha(diaVisto, { month: 'long', year: 'numeric' }));
+    $('nota-calendario').replaceChildren(...(semana
+      ? ['Plazas ocupadas y reservas de cada servicio. En rojo, casi lleno.']
+      : ['Cada día: comida arriba y cena abajo. En rojo, casi lleno. Con un punto, hay peticiones sin responder.',
+        crear('span', { class: 'p-solo-estrecho' }, ' En gris, cerrado. Con una raya, ese servicio está cerrado.')]));
+    $('anterior').setAttribute('aria-label', semana ? 'Semana anterior' : 'Mes anterior');
+    $('siguiente').setAttribute('aria-label', semana ? 'Semana siguiente' : 'Mes siguiente');
+    for (const boton of document.querySelectorAll('[data-vista]')) boton.setAttribute('aria-pressed', String((boton.dataset.vista === 'semana') === semana));
+    $('dias-calendario').replaceChildren(semana ? pintarSemana(desde) : pintarMes());
+  }
+
+  function pintarMes() {
+    const delMes = mesVisto.dias.filter((d) => mesDe(d.fecha) === mesVisto.mes);
+    if (!delMes.some((d) => d.fecha === diaConFoco)) diaConFoco = delMes.find((d) => d.fecha === hoyVisto.fecha)?.fecha ?? delMes[0].fecha;
+    const semanas = Array.from({ length: mesVisto.dias.length / 7 }, (_, i) => mesVisto.dias.slice(i * 7, i * 7 + 7));
+    return crear('div', { class: 'p-mes', role: 'grid', 'aria-labelledby': 'titulo-calendario' },
+      crear('div', { role: 'row' }, ...DIAS_SEMANA.map((d, i) => crear('span', { role: 'columnheader', 'aria-label': d }, 'LMXJVSD'[i]))),
+      ...semanas.map((dias) => crear('div', { role: 'row' }, ...dias.map((dia) => crear('div', { role: 'gridcell' },
+        mesDe(dia.fecha) === mesVisto.mes ? celdaDia(dia) : null)))));
+  }
+
+  function celdaDia(dia) {
+    const entero = cerradoEntero(dia);
+    const semanal = entero && [dia.comida, dia.cena].every((s) => s.cierre.tipo === 'semanal');
+    // Un servicio cerrado con reservas dentro, como un evento privado, enseña también su barra.
+    const linea = (servicio) => {
+      const { cierre, ocupadas } = dia[servicio];
+      if (!cierre || ocupadas) return barraDe(dia[servicio]);
+      return entero ? null : crear('span', { class: 'p-servicio-cerrado' }, crear('span', {}, `${SERVICIOS[servicio]} cerrada`));
+    };
+    return crear('button', {
+      type: 'button', class: entero ? 'p-dia-cerrado' : '', 'data-foco': `dia-${dia.fecha}`, 'data-fecha': dia.fecha,
+      tabindex: dia.fecha === diaConFoco ? '0' : '-1', 'aria-current': dia.fecha === hoyVisto.fecha && 'date',
+      'aria-label': nombreDelDia(dia), onclick: () => abrirDia(dia),
+    },
+    crear('span', { class: 'p-numero' }, String(diaDelMes(dia.fecha)), dia.comida.pendientes + dia.cena.pendientes ? crear('i') : null),
+    ...(entero ? [crear('small', {}, semanal ? 'Cierre semanal' : 'Cerrado')] : []),
+    ...[linea('comida'), linea('cena')].filter(Boolean));
+  }
+
+  function pintarSemana(lunes) {
+    return crear('ul', { class: 'p-semana', role: 'list' }, ...Array.from({ length: 7 }, (_, i) => datosDe(sumarDias(lunes, i))).map((dia) =>
+      crear('li', { class: `${dia.fecha === hoyVisto.fecha ? 'p-es-hoy' : ''} ${cerradoEntero(dia) ? 'p-dia-cerrado' : ''}` },
+        crear('button', {
+          type: 'button', 'data-foco': `dia-${dia.fecha}`, 'data-fecha': dia.fecha, 'aria-current': dia.fecha === hoyVisto.fecha && 'date',
+          'aria-label': nombreDelDia(dia), onclick: () => abrirDia(dia),
+        }, mayuscula(enFecha(dia.fecha, { weekday: 'short' })), ` ${diaDelMes(dia.fecha)}`),
+        ...['comida', 'cena'].map((servicio) => servicioDeSemana(servicio, dia[servicio])))));
+  }
+
+  function servicioDeSemana(servicio, s) {
+    const marcas = { pendiente: ' · sin responder', en_espera: ' · en espera' };
+    const sobran = s.reservas.length - NOMBRES_POR_SERVICIO;
+    return crear('div', {},
+      crear('p', {}, crear('strong', {}, SERVICIOS[servicio]),
+        s.cierre ? ` ${s.cierre.tipo === 'semanal' ? 'Cierre semanal' : 'Cerrada'}` : '',
+        !s.cierre || s.ocupadas ? ` ${numero(s.ocupadas)} de ${numero(s.limite)}` : ''),
+      !s.cierre || s.ocupadas ? barraDe(s) : null,
+      s.reservas.length ? crear('ul', { role: 'list' },
+        ...s.reservas.slice(0, NOMBRES_POR_SERVICIO).map((r) => crear('li', { class: `p-estado-${r.estado}` }, `${r.nombre}, ${r.comensales}${marcas[r.estado] ?? ''}`)),
+        sobran > 0 ? crear('li', {}, `y ${sobran} más`) : null) : null);
+  }
+
+  // Cambia el día por el que se mira. Solo se pregunta al servidor al salir del mes que ya se tiene.
+  async function mirarDia(fecha, { enfocar = false } = {}) {
+    diaVisto = fecha;
+    if (enfocar) diaConFoco = fecha;
+    consultaHoy += 1;
+    const mia = consultaHoy;
+    try {
+      const mes = mesVisto.mes === mesDe(fecha) ? mesVisto : await api('GET', `mes?mes=${mesDe(fecha)}`);
+      if (mia !== consultaHoy) return;
+      mesVisto = mes;
+      pintarCalendario();
+      if (enfocar) $('dias-calendario').querySelector(`[data-fecha="${fecha}"]`)?.focus();
+    } catch (error) {
+      if (mia !== consultaHoy) return;
+      diaVisto = `${mesVisto.mes}-01`;
+      avisarError(error);
+    }
+  }
+
+  function pasar(sentido) {
+    if (enSemana()) return mirarDia(sumarDias(diaVisto, 7 * sentido));
+    const [ano, mes] = mesVisto.mes.split('-').map(Number);
+    const otro = new Date(Date.UTC(ano, mes - 1 + sentido, 1)).toISOString().slice(0, 10);
+    return mirarDia(mesDe(otro) === mesDe(hoyVisto.fecha) ? hoyVisto.fecha : otro);
+  }
+  $('anterior').addEventListener('click', () => pasar(-1));
+  $('siguiente').addEventListener('click', () => pasar(1));
+  $('ir-a-hoy').addEventListener('click', () => {
+    diaConFoco = hoyVisto.fecha;
+    mirarDia(hoyVisto.fecha);
+  });
+  for (const boton of document.querySelectorAll('[data-vista]')) {
+    boton.addEventListener('click', () => {
+      vistaCalendario = boton.dataset.vista;
+      pintarCalendario();
+    });
+  }
+  estrecha.addEventListener('change', () => { if (mesVisto && !vistaCalendario) conservandoFoco($('calendario'), pintarCalendario); });
+
+  // Flechas: de día en día y, en el mes, arriba y abajo de semana en semana. Intro abre, como en cualquier botón.
+  $('dias-calendario').addEventListener('keydown', (e) => {
+    const salto = enSemana() ? 1 : 7;
+    const dias = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -salto, ArrowDown: salto }[e.key];
+    const { fecha } = e.target.dataset;
+    if (!dias || !fecha || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    mirarDia(sumarDias(fecha, dias), { enfocar: true });
+  });
+
+  setInterval(() => { if (mirandoHoy()) cargarHoy({ callado: true }); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (mirandoHoy()) cargarHoy({ callado: true }); });
+
+  // ---------- Cerrar días ----------
+  const formCierre = $('form-cierre');
+  const cierre = formCierre.elements;
+  const CAMPOS_CIERRE = ['desde', 'hasta', 'motivo'];
+  let conAfectadas = false; // Ya se han enseñado las reservas de lo que se quiere cerrar.
+
+  const enBreve = (fecha) => enFecha(fecha, { weekday: 'short', day: 'numeric', month: 'short', ...(fecha.slice(0, 4) !== enElBar().slice(0, 4) && { year: 'numeric' }) });
+  const lineaReserva = (r) => `${enBreve(r.fecha)}, ${r.hora}, ${r.nombre}, ${plural(r.comensales, 'persona', 'personas')}`
+    + `${{ pendiente: ', sin responder', en_espera: ', en lista de espera' }[r.estado] ?? ''}`;
+
+  function limpiarCierre() {
+    for (const campo of CAMPOS_CIERRE) ponerError(`error-k-${campo}`, '', cierre[campo]);
+    ponerError('error-k', '');
+    conAfectadas = false;
+    $('afectadas').hidden = true;
+    $('guardar-cierre').textContent = 'Guardar cierre';
+  }
+
+  function pintarCierres({ cierres }) {
+    $('cierres').replaceChildren(...cierres.map((c) => {
+      const dias = c.desde === c.hasta ? enBreve(c.desde) : `${enBreve(c.desde)} a ${enBreve(c.hasta)}`;
+      const que = { dia: 'todo el día', comida: 'solo comida', cena: 'solo cena' }[c.que];
+      return crear('li', {},
+        crear('div', {}, crear('strong', {}, mayuscula(dias)), crear('small', {}, [que, c.motivo].filter(Boolean).join(' · ')),
+          c.afectadas.length ? crear('details', {},
+            crear('summary', {}, `${plural(c.afectadas.length, 'reserva', 'reservas')} por gestionar`),
+            crear('ul', { role: 'list' }, ...c.afectadas.map((r) => crear('li', {}, crear('button', {
+              type: 'button', class: 'p-ver-mas', onclick: () => {
+                $('dialogo-cierres').close();
+                irAReservas(r);
+              },
+            }, lineaReserva(r)))))) : null),
+        crear('button', { type: 'button', class: 'boton p-borde', 'aria-label': `Reabrir: ${dias}, ${que}`, onclick: () => reabrirCierre(c.id, dias) }, 'Reabrir'));
+    }));
+    $('estado-cierres').textContent = cierres.length ? '' : 'No hay ninguno.';
+  }
+
+  async function reabrirCierre(id, dias) {
+    try {
+      pintarCierres(await enCola(() => api('DELETE', `cierres/${id}`)));
+      $('estado-cierres').textContent = `Reabierto: ${dias}.`;
+      $('titulo-proximos').focus();
+      cargarHoy({ callado: true });
+    } catch (error) {
+      if (error.estado !== 401) $('estado-cierres').textContent = error.message;
+    }
+  }
+
+  $('cerrar-dias').addEventListener('click', async () => {
+    try {
+      const datos = await enCola(() => api('GET', 'cierres'));
+      formCierre.reset();
+      limpiarCierre();
+      cierre.desde.min = enElBar().slice(0, 10);
+      cierre.hasta.min = cierre.desde.min;
+      pintarCierres(datos);
+      $('dialogo-cierres').showModal();
+      cierre.desde.focus();
+    } catch (error) {
+      avisarError(error);
+    }
+  });
+  $('salir-cierres').addEventListener('click', () => $('dialogo-cierres').close());
+  formCierre.addEventListener('input', ({ target }) => {
+    if (target.name !== 'motivo') limpiarCierre(); // Lo que se enseñó era de otras fechas.
+    else ponerError('error-k-motivo', '', target);
+    if (target.name === 'desde') cierre.hasta.min = cierre.desde.value || enElBar().slice(0, 10);
+  });
+
+  formCierre.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = $('guardar-cierre');
+    if (boton.disabled) return;
+    const aunque = conAfectadas;
+    limpiarCierre();
+    if (!cierre.desde.value) {
+      ponerError('error-k-desde', 'Elige un día.', cierre.desde);
+      cierre.desde.focus();
+      return;
+    }
+    boton.disabled = true;
+    try {
+      pintarCierres(await enCola(() => api('POST', 'cierres', {
+        desde: cierre.desde.value, hasta: cierre.hasta.value, que: cierre.que.value, motivo: cierre.motivo.value, aunque_haya: aunque,
+      })));
+      formCierre.reset();
+      $('estado-cierres').textContent = 'Cerrado. La web ya no admite reservas ahí.';
+      $('titulo-proximos').focus();
+      cargarHoy({ callado: true });
+    } catch (error) {
+      if (error.estado === 401) return;
+      if (error.afectadas) {
+        conAfectadas = true;
+        $('texto-afectadas').textContent = error.message;
+        $('lista-afectadas').replaceChildren(...error.afectadas.map((r) => crear('li', {}, lineaReserva(r))));
+        $('afectadas').hidden = false;
+        boton.textContent = 'Cerrar igualmente';
+        $('afectadas').focus();
+        return;
+      }
+      const control = CAMPOS_CIERRE.includes(error.campo) ? cierre[error.campo] : null;
+      ponerError(control ? `error-k-${error.campo}` : 'error-k', error.message, control);
+      control?.focus();
+    } finally {
+      boton.disabled = false;
+    }
+  });
 
   // ---------- Clientes ----------
   let clientes = null; // Lo último que ha devuelto el servidor.
@@ -1075,16 +1726,52 @@
     $('cuenta-clientes').textContent = vistos.length === clientes.length ? total : `${numero(vistos.length)} de ${total}`;
     const dato = (rotulo, valor, clase = '') => crear('span', { class: `p-dato ${clase}` }, crear('span', { class: 'p-rotulo' }, `${rotulo}: `), String(valor));
     $('clientes').replaceChildren(...(vistos.length ? vistos.map((c) => crear('li', { class: 'p-cliente' },
-      crear('button', { type: 'button', 'data-id': c.id, onclick: () => abrirCliente(c.id) }, c.nombre),
+      crear('button', { type: 'button', 'data-id': c.id, onclick: () => abrirCliente(c.id) }, c.nombre, c.habitual ? crear('small', {}, ' · Habitual') : null),
       crear('span', { class: 'p-contacto' }, crear('span', {}, c.telefono || 'Sin teléfono'), c.email ? crear('span', {}, c.email) : null),
       dato('Reservas', numero(c.reservas)), dato('Comensales', numero(c.comensales)),
       dato('Última reserva', fechaConAno(c.ultima)), dato('Próxima reserva', fechaConAno(c.proxima)),
-      dato('Canceladas', numero(c.cancelaciones)), dato('Aviso de cumpleaños', diaYMes(c.cumple))))
+      dato('Canceladas', numero(c.cancelaciones)), dato('No presentados', numero(c.no_presentados)), dato('Aviso de cumpleaños', diaYMes(c.cumple))))
       : [crear('li', { class: 'p-estado' }, clientes.length ? 'Nadie coincide con lo que buscas.' : 'Todavía no hay clientes. Aparecen con la primera reserva.')]));
   }
   $('c-buscar').addEventListener('input', pintarClientes);
 
+  // La nota y "Habitual" son de la ficha abierta.
+  const formNota = $('form-nota');
+  const leerNota = () => ({ nota: formNota.elements.nota.value.trim(), habitual: formNota.elements.habitual.checked });
+  const notaTocada = () => Boolean(cliente) && (leerNota().nota !== cliente.nota || leerNota().habitual !== cliente.habitual);
+  const puedeDejarNota = async () => !notaTocada() || confirmar({
+    titulo: 'Hay una nota sin guardar',
+    texto: `Lo que has cambiado en la nota de ${cliente.nombre} se perderá.`,
+    accion: 'Seguir sin guardar',
+  });
+  function rellenarNota() {
+    formNota.elements.nota.value = cliente.nota;
+    formNota.elements.habitual.checked = cliente.habitual;
+    ponerError('error-nota', '', formNota.elements.nota);
+  }
+
+  formNota.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = formNota.querySelector('[type="submit"]');
+    if (boton.disabled) return;
+    boton.disabled = true;
+    ponerError('error-nota', '', formNota.elements.nota);
+    try {
+      cliente = await enCola(() => api('PUT', `clientes/${cliente.id}/nota`, leerNota()));
+      rellenarNota();
+      const { id, nota, habitual } = cliente;
+      clientes = clientes.map((c) => (c.id === id ? { ...c, nota, habitual } : c));
+      pintarClientes();
+      avisar(`Nota de ${cliente.nombre} guardada.`);
+    } catch (error) {
+      if (error.estado !== 401) ponerError('error-nota', error.message, formNota.elements.nota);
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   async function abrirCliente(id, { callado = false } = {}) {
+    const escrita = callado && notaTocada();
     try {
       cliente = await enCola(() => api('GET', `clientes/${id}`));
     } catch (error) {
@@ -1092,13 +1779,14 @@
       avisarError(error);
       return;
     }
-    const { nombre, telefono, email, reservas, comensales, ultima, proxima, cancelaciones, cumple, historial } = cliente;
+    const { nombre, telefono, email, reservas, comensales, ultima, proxima, cancelaciones, no_presentados: faltas, cumple, historial } = cliente;
+    if (!escrita) rellenarNota(); // Al volver a la pestaña, lo que se estaba escribiendo sigue ahí.
     $('nombre-cliente').textContent = nombre;
     ponerError('error-cliente', '');
     $('datos-cliente').replaceChildren(...[
       ['Teléfono', telefono ? crear('a', { href: `tel:${telefono.replace(/[^\d+]/g, '')}` }, telefono) : 'Sin teléfono'],
       ['Email', email ? crear('a', { href: `mailto:${email}` }, email) : 'Sin email'],
-      ['Reservas', numero(reservas)], ['Comensales', numero(comensales)], ['Canceladas', numero(cancelaciones)],
+      ['Reservas', numero(reservas)], ['Comensales', numero(comensales)], ['Canceladas', numero(cancelaciones)], ['No presentados', numero(faltas)],
       ['Última reserva', fechaConAno(ultima)], ['Próxima reserva', fechaConAno(proxima)], ['Aviso de cumpleaños', diaYMes(cumple)],
     ].map(([rotulo, valor]) => crear('div', {}, crear('dt', {}, rotulo), crear('dd', {}, valor))));
     $('historial-cliente').replaceChildren(...historial.map((r) => crear('li', {},
@@ -1116,7 +1804,8 @@
     $('nombre-cliente').focus({ preventScroll: true });
   }
 
-  $('volver-clientes').addEventListener('click', () => {
+  $('volver-clientes').addEventListener('click', async () => {
+    if (!(await puedeDejarNota())) return;
     const { id } = cliente;
     verLista();
     $('clientes').querySelector(`[data-id="${id}"]`)?.focus();
@@ -1127,7 +1816,7 @@
     const sinResponder = historial.filter((r) => r.estado === 'pendiente').length;
     const seguro = await confirmar({
       titulo: `Borrar a ${nombre}`,
-      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
+      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, su nota, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
       accion: 'Borrar cliente',
       peligro: true,
     });
@@ -1647,6 +2336,10 @@
       }]));
     }
     const { elements } = $(`form-${bloque}`);
+    if (bloque === 'telegram') {
+      const casillasDe = Object.fromEntries(['activo', 'reserva_nueva', 'cancelacion', 'hay_sitio'].map((c) => [c, elements[c].checked]));
+      return { ...casillasDe, token: elements.token.value.trim(), chat: elements.chat.value.trim() }; // Token vacío: vale el guardado.
+    }
     if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
     const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
     if (!textos.foto) delete textos.foto; // Una foto puesta a mano en textos.json, que no está en la galería.
@@ -1656,6 +2349,13 @@
 
   function pintarTarjeta(bloque, datos) {
     const { elements } = $(`form-${bloque}`);
+    if (bloque === 'telegram') {
+      const { token_final: final, fallo, ...resto } = datos;
+      pintarToken(final);
+      $('fallo-telegram').hidden = !fallo;
+      if (fallo) $('fallo-telegram').textContent = `Último fallo, ${fechaYHora(fallo.fecha)}: ${fallo.mensaje}`;
+      datos = { ...resto, token: '' };
+    }
     if (bloque === 'horario') {
       for (const [dia] of DIAS) {
         cerradoDia(dia).checked = datos?.[dia].cerrado ?? false;
@@ -1675,6 +2375,43 @@
     if (miniaturas[bloque]) $(`foto-${bloque}`).src = `../${miniaturas[bloque]}`;
     inicial.set(bloque, JSON.stringify(leerTarjeta(bloque)));
   }
+
+  // ---- Telegram. El token guardado no llega nunca al navegador, solo su final: para cambiarlo se escribe otro.
+  let finalToken = null;
+  function pintarToken(final, { cambiando: otro = false } = {}) {
+    finalToken = final;
+    const { token } = $('form-telegram').elements;
+    $('token-guardado').hidden = !final;
+    $('token-final').textContent = otro ? `Escribe el nuevo. Hasta que guardes vale el que termina en …${final}.` : `Guardado, termina en …${final}`;
+    $('cambiar-token').textContent = otro ? 'Dejar el de antes' : 'Cambiar';
+    $('cambiar-token').setAttribute('aria-label', otro ? 'Dejar el token de antes' : 'Cambiar el token del bot');
+    token.hidden = Boolean(final) && !otro;
+    if (token.hidden) token.value = '';
+  }
+  $('cambiar-token').addEventListener('click', () => {
+    const { token } = $('form-telegram').elements;
+    ponerError('error-a-telegram-token', '', token);
+    pintarToken(finalToken, { cambiando: token.hidden });
+    if (!token.hidden) token.focus();
+  });
+  $('probar-telegram').addEventListener('click', async () => {
+    const boton = $('probar-telegram');
+    if (boton.disabled) return;
+    if (tarjetasTocadas().includes('telegram')) return avisar('Guarda antes los cambios de la tarjeta. La prueba usa lo guardado.');
+    if (!finalToken || !$('a-telegram-chat').value) return avisar('Faltan el token o el identificador del chat. Escríbelos y guarda.');
+    boton.disabled = true;
+    boton.textContent = 'Enviando…';
+    try {
+      await api('POST', 'telegram/prueba');
+      avisar('Prueba enviada. Mira el Telegram del bar.');
+    } catch (error) {
+      avisarError(error);
+    } finally {
+      boton.disabled = false;
+      boton.textContent = 'Enviar prueba';
+    }
+    if (!$('panel').hidden) cargarGrupo('ajustes'); // Pone al día el último fallo.
+  });
 
   const grupoPintado = (grupo) => tarjetasDe(grupo).some((t) => inicial.has(t.dataset.bloque));
   const tarjetasTocadas = () => [...inicial].filter(([bloque, antes]) => JSON.stringify(leerTarjeta(bloque)) !== antes).map(([bloque]) => bloque);

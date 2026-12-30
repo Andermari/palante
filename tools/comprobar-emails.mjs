@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { componerCalendario } from './lib/calendario.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple } from './lib/contactos.mjs';
-import { cambiarEmail, componer, vistaEmails } from './lib/emails.mjs';
+import { avisoCancelacion, cambiarEmail, componer, paraEspera, rotulosDe, vistaEmails } from './lib/emails.mjs';
 import { fechaLarga, instanteEnElBar } from './lib/fechas.mjs';
 import { emailsPendientes } from './lib/pendientes.mjs';
 import { situacion, vaAlCalendario } from './lib/reservas.mjs';
@@ -143,6 +143,21 @@ caso('textos: fecha en castellano, valores escapados y sin rellenar dos veces', 
   for (const { clave, activo, asunto, texto } of vistaEmails({}, ajustes).emails) {
     assert.deepEqual(cambiarEmail({}, clave, { activo, asunto, texto }, ajustes), { emails: {} });
   }
+});
+
+caso('lista de espera: el botón dice lo suyo y al bar se le avisa de que lo es', () => {
+  const ajustes = { bar: { nombre: 'Bar', calle: 'Calle 1', localidad: 'Errenteria' }, contacto: { telefono: '600' } };
+  const { activo, asunto, texto } = vistaEmails({}, ajustes).emails.find((e) => e.clave === 'lista_espera');
+  assert.equal(activo, true);
+  const valores = { nombre: 'Maite', enlace_cancelar: 'https://a.es/?r=1' };
+  const botones = (rotulos) => componer({ asunto, texto, firma: 'F', rotulos }, valores, { base: 'https://a.es', ajustes }).bloques.flatMap((b) => b.boton ?? []);
+  assert.deepEqual(botones(rotulosDe('lista_espera')), ['Salir de la lista de espera']);
+  assert.deepEqual(botones(undefined), ['Cancelar la reserva']);
+  const aviso = paraEspera({ asunto: 'Reserva nueva', texto: 'Lo que escribió el gerente' });
+  assert.ok(aviso.asunto.startsWith('Lista de espera') && aviso.texto.endsWith('Lo que escribió el gerente'));
+  assert.ok(avisoCancelacion({}, ajustes, {}).texto.includes('vuelve a estar libre'));
+  const salida = avisoCancelacion({}, ajustes, { de_espera: true });
+  assert.ok(salida.texto.startsWith('El cliente ha salido de la lista de espera') && !salida.texto.includes('vuelve a estar libre'));
 });
 
 // ---------- Calendario ----------

@@ -55,11 +55,128 @@
 
 .p-principal { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; }
 .p-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-#vista-reservas .p-principal > .p-cabecera, #vista-clientes .p-cabecera { flex-wrap: wrap; } /* En 320 px el botón no cabe al lado. */
+#vista-hoy .p-cabecera, #vista-reservas .p-principal > .p-cabecera, #vista-clientes .p-cabecera { flex-wrap: wrap; } /* En 320 px el botón no cabe al lado. */
 .p-cabecera h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .p-estado { padding: 24px 0; color: var(--texto-2); }
 .p-estado:empty { display: none; }
 .p-estado button { margin-left: 8px; }
+
+/* ---------- Hoy ---------- */
+.p-hoy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+#vista-hoy .p-cabecera .boton { height: 48px; padding: 0 24px 0 20px; font-size: 16px; }
+.p-hoy .p-barra, .p-calendario .p-barra { display: block; }
+.p-barra.p-llena span { background: var(--error); }
+.p-cierre { font-size: 14px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.p-lista-hoy, #lista-pendiente { margin-block: -4px -10px; }
+.p-lista-hoy li, #lista-pendiente li { border-top: 1px solid var(--linea); }
+.p-lista-hoy button, #lista-pendiente button {
+  display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: transparent;
+  font-size: 15px; line-height: 1.35; text-align: left; cursor: pointer;
+}
+.p-lista-hoy button:hover, #lista-pendiente button:hover { background: var(--superficie); }
+.p-lista-hoy button > strong { flex: none; width: 44px; font-weight: 600; }
+.p-lista-hoy button > span:nth-child(2), #lista-pendiente span { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.p-lista-hoy .p-secundario { font-size: inherit; line-height: inherit; }
+#lista-pendiente strong { flex: none; font-weight: 600; }
+.p-estado-hoy { flex: none; max-width: 40%; font-size: 13px; font-weight: 500; text-align: right; }
+.p-estado-pendiente { color: var(--error); }
+.p-estado-hoy.p-estado-en_espera { color: var(--texto-2); }
+
+@media (max-width: 359px) { /* El estado, debajo: al lado no queda sitio para el nombre. */
+  .p-lista-hoy button { flex-wrap: wrap; row-gap: 2px; }
+  .p-lista-hoy .p-estado-hoy { flex: 1 1 100%; max-width: none; padding-left: 56px; text-align: left; }
+}
+
+/* ---------- Calendario de reservas ---------- */
+/* La semana es una lista y, si caben, siete columnas. En el mes, los rótulos de los cierres solo salen si caben. */
+.p-calendario { container-type: inline-size; }
+.p-mandos, .p-mandos > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.p-mandos { justify-content: space-between; }
+.p-mandos > div:first-child { margin-left: -12px; }
+.p-mandos .p-ver-mas { align-self: center; padding: 0 8px; }
+.p-tarjeta .p-mandos .boton { height: 44px; padding: 0 14px; border-color: var(--borde); font-size: 14px; }
+.p-mandos [aria-pressed='true'], .p-decision [aria-pressed='true'] { border-color: var(--texto); background: var(--texto); color: var(--fondo); }
+
+.p-mes { display: flex; flex-direction: column; gap: 4px; }
+.p-mes [role='row'] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.p-mes [role='columnheader'] { font-size: 12px; font-weight: 500; text-align: center; color: var(--texto-2); }
+.p-mes button {
+  display: flex; flex-direction: column; gap: 5px; width: 100%; min-height: 58px; padding: 6px; border: 1px solid var(--linea); border-radius: 8px;
+  background: var(--fondo); text-align: left; cursor: pointer;
+}
+.p-mes button:hover { border-color: var(--texto); }
+.p-mes [aria-current] { padding: 5px; border: 2px solid var(--texto); }
+.p-mes .p-dia-cerrado { background: var(--superficie); color: var(--texto-2); }
+.p-numero { position: relative; font-size: 13px; font-weight: 500; line-height: 1.3; }
+.p-mes [aria-current] .p-numero { font-weight: 600; }
+.p-numero i { position: absolute; top: 5px; right: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--texto); }
+.p-mes .p-barra { flex: none; width: 100%; height: 4px; border-radius: 2px; }
+.p-mes small, .p-servicio-cerrado { font-size: 11px; line-height: 1.3; color: var(--texto-2); }
+.p-mes small, .p-servicio-cerrado span { display: none; }
+.p-servicio-cerrado { height: 4px; border-top: 1px dashed var(--borde); }
+@container (max-width: 279px) {
+  .p-mes button { padding: 4px; }
+  .p-mes [aria-current] { padding: 3px; }
+  .p-numero { font-size: 12px; }
+  .p-numero i { top: 0; right: 0; width: 5px; height: 5px; }
+}
+
+.p-semana > li { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--linea); font-size: 14px; }
+.p-semana > li > button { align-self: flex-start; padding: 0; border: 0; background: transparent; font-size: 16px; font-weight: 600; cursor: pointer; }
+.p-semana > li > button::after { content: ''; position: absolute; inset: 0; } /* Se puede pulsar todo el día, no solo el rótulo. */
+.p-semana > li > button:hover { text-decoration: underline 1px; text-underline-offset: 4px; }
+.p-semana > li > button:focus-visible { outline: none; }
+.p-semana > li > button:focus-visible::after { outline: 2px solid var(--texto); outline-offset: -2px; border-radius: 8px; }
+.p-semana .p-es-hoy { padding: 14px 12px; border: 2px solid var(--texto); border-radius: 12px; }
+.p-semana .p-es-hoy + li { border-top-color: transparent; }
+.p-semana .p-dia-cerrado { background: var(--superficie); }
+.p-semana li > div { display: flex; flex-direction: column; gap: 6px; }
+.p-semana p { font-size: 13px; line-height: 1.4; color: var(--texto-2); }
+.p-semana p strong { font-weight: 500; color: var(--texto); }
+.p-semana .p-barra { height: 4px; border-radius: 2px; }
+.p-semana ul li { line-height: 1.4; overflow-wrap: anywhere; }
+.p-semana ul + div { margin-top: 4px; }
+.p-semana .p-estado-en_espera { color: var(--texto-2); }
+
+@container (min-width: 620px) {
+  .p-mes, .p-mes [role='row'] { gap: 6px; }
+  .p-mes small { display: block; }
+  .p-servicio-cerrado { height: auto; border: 0; }
+  .p-servicio-cerrado span { display: block; }
+  .p-solo-estrecho { display: none; }
+}
+@container (min-width: 760px) {
+  .p-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .p-semana > li, .p-semana .p-es-hoy { gap: 14px; min-height: 180px; padding: 10px; border: 1px solid var(--linea); border-radius: 8px; font-size: 13px; }
+  .p-semana .p-es-hoy { padding: 9px; border: 2px solid var(--texto); }
+  .p-semana .p-es-hoy + li { border-top-color: var(--linea); }
+  .p-semana > li:hover { border-color: var(--texto); }
+  .p-semana p strong { display: block; }
+}
+
+/* ---------- Cerrar días ---------- */
+.p-dialogo.p-cierres { max-width: 520px; padding: 14px 24px 24px; }
+.p-cierres form { display: flex; flex-direction: column; gap: 16px; }
+.p-cierres form p, .p-cierres section p { margin: 0; }
+@media (max-width: 479px) { .p-cierres .p-dos { grid-template-columns: minmax(0, 1fr); } }
+#estado-cierres:empty { margin-top: -10px; }
+.p-cierres form p.error { color: var(--error); }
+.p-cierres .opciones span { font-size: 15px; text-align: center; line-height: 1.2; }
+.p-cierres form .boton { align-self: flex-start; padding: 0 24px; }
+.p-cierres section { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--linea); }
+.p-cierres h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.p-cierres h3:focus, .p-afectadas:focus { outline: none; }
+.p-afectadas { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--texto); border-radius: 12px; font-size: 14px; }
+.p-cierres .p-afectadas p { color: var(--texto); }
+.p-afectadas > p:first-child { font-weight: 600; }
+.p-afectadas ul { max-height: 160px; overflow-y: auto; }
+.p-afectadas li { padding: 3px 0; overflow-wrap: anywhere; }
+.p-cierres .p-filas > li { align-items: flex-start; justify-content: space-between; }
+.p-cierres .p-filas > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.p-cierres .p-filas strong { font-weight: 500; }
+.p-cierres .p-filas small { display: block; font-size: 13px; color: var(--texto-2); }
+.p-cierres summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; }
+.p-cierres .p-ver-mas { font-weight: 400; line-height: 1.35; text-align: left; }
 
 /* ---------- Publicar ---------- */
 .p-publicar {
@@ -133,6 +250,61 @@
 .p-alergenos .p-casilla span::first-letter { text-transform: uppercase; }
 .p-alergenos .p-casilla span { display: inline-block; }
 
+/* ---------- Alérgenos: la tabla ---------- */
+/* Por defecto (móvil), cada plato con sus casillas y su nombre escrito. Desde 700 px, una tabla con cabeceras fijas. */
+.p-ver-carta { display: flex; flex-wrap: wrap; gap: 8px; }
+.p-ver-carta .boton { padding: 0 16px; border-color: var(--borde); }
+.p-ver-carta [aria-pressed='true'] { border-color: var(--texto); background: var(--texto); color: var(--fondo); }
+.p-revision, .p-revision-cabecera { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.p-revision-cabecera .boton { align-self: flex-start; }
+.p-revision-cabecera h2 { margin-bottom: 4px; font-size: 20px; font-weight: 600; line-height: 1.5; letter-spacing: -0.01em; }
+.p-revision-cabecera .p-secundario { max-width: 720px; }
+#marcados-sin-revisar { margin-top: 8px; font-size: 14px; font-weight: 500; line-height: 1.45; }
+#estado-alergenos { min-height: 21px; }
+#tabla-alergenos { display: block; font-size: 14px; }
+#tabla-alergenos th { font-weight: 500; text-align: left; }
+#tabla-alergenos label { display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.25; cursor: pointer; }
+#tabla-alergenos label > span::first-letter { text-transform: uppercase; }
+#tabla-alergenos input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--texto); }
+#tabla-alergenos small { display: block; font-size: 12px; color: var(--texto-2); }
+.p-revisado td:nth-child(2) { font-weight: 500; }
+.p-revisado small { font-weight: 400; }
+@media (max-width: 699.98px) {
+  #tabla-alergenos thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #tabla-alergenos tbody { display: block; }
+  #tabla-alergenos tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; padding: 14px 0 8px; border-top: 1px solid var(--linea); }
+  #tabla-alergenos tr > * { padding: 0; }
+  #tabla-alergenos th { grid-column: 1 / -1; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  #tabla-alergenos td:nth-child(2) { grid-column: 1 / -1; order: 1; margin-top: 4px; border-top: 1px dashed var(--linea); } /* Se marca al acabar. */
+  #tabla-alergenos .p-fila-categoria { padding: 28px 0 8px; border: 0; }
+  #tabla-alergenos .p-fila-categoria th { font-size: 20px; font-weight: 600; }
+}
+@media (min-width: 700px) {
+  .p-revision-cabecera { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 24px; }
+  .p-revision-cabecera .boton { flex: none; }
+  /* La caja se desplaza en las dos direcciones; el margen evita que lo enfocado quede bajo las cabeceras. */
+  .p-caja-alergenos {
+    max-height: max(380px, calc(100vh - 140px)); overflow: auto; scroll-padding: 150px 0 0 330px;
+    border: 1px solid var(--linea); border-radius: 12px;
+  }
+  #tabla-alergenos { display: table; width: 100%; border-collapse: separate; border-spacing: 0; }
+  #tabla-alergenos :is(th, td) { padding: 0; border-bottom: 1px solid var(--linea); background: var(--fondo); }
+  #tabla-alergenos tbody:last-child tr:last-child > * { border-bottom: 0; }
+  #tabla-alergenos th:first-child { position: sticky; left: 0; z-index: 1; width: 200px; min-width: 200px; padding: 6px 12px; line-height: 1.3; }
+  #tabla-alergenos :is(th, td):nth-child(2) { min-width: 130px; border-right: 1px solid var(--linea); }
+  #tabla-alergenos thead th { position: sticky; top: 0; z-index: 2; height: 142px; padding: 10px 0; vertical-align: bottom; line-height: 1.3; border-color: var(--texto); }
+  #tabla-alergenos thead th:first-child { z-index: 3; padding: 10px 12px; }
+  #tabla-alergenos thead th:nth-child(n + 3) span { display: block; margin: auto; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1; white-space: nowrap; }
+  #tabla-alergenos thead span::first-letter { text-transform: uppercase; }
+  #tabla-alergenos td:nth-child(n + 3) { min-width: 44px; }
+  #tabla-alergenos td:nth-child(n + 3) label { justify-content: center; }
+  #tabla-alergenos td:nth-child(n + 3) span { display: none; }
+  #tabla-alergenos tbody tr:hover > * { background: var(--superficie); }
+  #tabla-alergenos .p-fila-categoria th { position: static; padding: 18px 12px 8px; font-weight: 600; }
+  #tabla-alergenos .p-fila-categoria span { position: sticky; left: 12px; }
+  #tabla-alergenos .p-fila-categoria:hover th { background: var(--fondo); }
+}
+
 /* ---------- Reservas ---------- */
 .p-filtros { display: flex; flex-direction: column; gap: 16px; }
 .p-filtros .p-ver-mas { padding: 0; }
@@ -168,7 +340,17 @@
 .p-cancelada .p-quien { grid-column: 2 / -1; }
 .p-rechazada .p-quien, .p-rechazada .p-hora, .p-cancelada .p-quien, .p-cancelada .p-hora { color: var(--texto-2); }
 .p-decision { display: flex; flex-direction: column; gap: 12px; }
+.p-decision .p-acciones { flex-wrap: wrap; }
 .p-decision .opciones span { padding: 0 10px; height: 44px; font-size: 14px; line-height: 1.2; text-align: center; }
+
+.p-en_espera .p-situacion { border-style: dashed; }
+.p-hay-sitio .p-situacion { border: 2px solid var(--texto); font-weight: 600; }
+.p-caducada .p-situacion { border-color: transparent; background: var(--superficie); color: var(--texto-2); }
+.p-caducada .p-quien, .p-caducada .p-hora { color: var(--texto-2); }
+.p-nota-bar { color: var(--texto); }
+#grupo-espera { margin-top: 28px; }
+#grupo-espera h2 { margin-bottom: 4px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+#titulo-vista-reservas:focus { outline: none; }
 
 /* ---------- Clientes ---------- */
 /* Por defecto, una tarjeta por cliente; si cabe, una tabla. */
@@ -190,10 +372,10 @@
 .p-contacto span + span, .p-rotulo { color: var(--texto-2); }
 .p-rotulo { display: block; font-size: 13px; }
 
-@container (min-width: 780px) {
+@container (min-width: 820px) {
   #clientes { gap: 0; }
   .p-titulos-clientes, #clientes .p-cliente {
-    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 62px 84px 80px 80px 76px 88px; gap: 12px; align-items: center;
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 60px 84px 78px 78px 76px 84px 84px; gap: 10px; align-items: center;
     padding: 8px 0; border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; font-size: 13px;
   }
   .p-titulos-clientes { border-color: var(--texto); font-weight: 500; color: var(--texto-2); }
@@ -216,6 +398,10 @@
 #historial-cliente strong { font-weight: 500; }
 #historial-cliente small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--texto-2); }
 #historial-cliente .p-situacion { flex: none; max-width: 45%; height: auto; min-height: 28px; padding: 4px 12px; font-size: 13px; line-height: 1.3; }
+.p-cliente small { font-size: 13px; font-weight: 400; color: var(--texto-2); }
+.p-nota-cliente { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 640px; }
+.p-nota-cliente .campo { width: 100%; }
+.p-nota-cliente .boton { height: 44px; padding: 0 20px; font-size: 15px; }
 .p-borrar-cliente { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 16px; border-top: 1px solid var(--linea); }
 
 /* ---------- Ajustes ---------- */
@@ -236,6 +422,13 @@
 .p-interruptor input::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--fondo); }
 .p-interruptor input:checked { background: var(--texto); }
 .p-interruptor input:checked::before { margin-left: 20px; }
+
+.p-token { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 14px; line-height: 1.45; }
+.p-que-avisar { display: flex; flex-direction: column; }
+.p-tarjeta .p-que-avisar .p-casilla { min-height: 44px; }
+.p-guia summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer; }
+.p-guia ol { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 4px 20px; list-style: decimal; }
+.p-guia li { font-size: 14px; line-height: 1.5; color: var(--texto-2); overflow-wrap: anywhere; }
 
 /* ---------- Galería ---------- */
 .p-galeria { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -439,6 +632,8 @@
   .p-fila:has(.p-etiqueta:not(:empty)) .p-etiqueta { grid-area: etiqueta; align-self: start; }
   .p-fila:has(.p-etiqueta:not(:empty)) .p-nombre { align-self: end; }
   .p-mover { flex-direction: row; padding-top: 28px; }
+  .p-hoy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-pendiente { grid-column: 1 / -1; }
   .p-filtros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; }
   .p-filtros .p-ver-mas { align-self: end; min-height: 48px; }
   .p-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -482,6 +677,8 @@
   .p-principal { flex: 1; gap: 20px; padding: 32px clamp(24px, 2.8vw, 40px); }
   .p-principal-reservas { max-width: 880px; }
   .p-cabecera h1 { font-size: 36px; letter-spacing: -0.025em; }
+  .p-hoy { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr); gap: 20px; }
+  .p-pendiente { grid-area: 1 / 3; }
   .p-chips { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
 
   .p-edicion, .p-edicion:has(#form-plato[hidden]) {
@@ -503,5 +700,5 @@
 }
 
 /* Hueco al final para que el mensaje flotante no tape los últimos botones. */
-#vista-reservas .p-principal, #vista-clientes .p-principal, #vista-galeria .p-principal, #vista-textos .p-principal, #vista-emails .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
+#vista-hoy .p-principal, #vista-reservas .p-principal, #vista-clientes .p-principal, #vista-galeria .p-principal, #vista-textos .p-principal, #vista-emails .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
 @media (min-width: 1100px) { .p-vista-carta { padding-bottom: 0; } .p-vista-carta .p-principal { padding-bottom: 88px; } }

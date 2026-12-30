@@ -1,4 +1,5 @@
 // Formulario de reserva: valida los campos y envía la petición al bar (POST /api/reservas).
+// Avisa antes de enviar si ese día o servicio está cerrado. Si está completo, ofrece la lista de espera.
 // Si el bar ha apagado las reservas por la web, enseña el teléfono en lugar del formulario.
 // Si no hay servidor (página abierta como fichero o alojada sin él) o falla, avisa de que hay que llamar.
 (() => {
@@ -8,11 +9,18 @@
   const campos = form.elements;
   const aviso = document.getElementById('aviso-reserva');
   const recibida = document.getElementById('aviso-recibida');
+  const enEspera = document.getElementById('aviso-espera');
+  const completo = document.getElementById('aviso-completo');
+  const apuntarme = document.getElementById('apuntarme');
   const enviar = form.querySelector('[type="submit"]');
+  const telefono = document.querySelector('#aviso-cerradas a').textContent;
   // Fecha y hora en el bar, aunque el móvil esté en otra zona horaria.
   const enElBar = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
   const hoy = () => enElBar().slice(0, 10);
   const ahora = () => enElBar().slice(11, 16);
+
+  // Días y servicios cerrados de los próximos meses: fecha -> ['comida', 'cena']. Más allá, lo dice el servidor al enviar.
+  let cerrados = new Map();
 
   // Devuelve true si las reservas están apagadas. Si no hay servidor que lo diga, el formulario se queda.
   const comprobarCerradas = async () => {
@@ -23,23 +31,35 @@
     } catch {
       // Sin servidor o sin conexión.
     }
+    if (Array.isArray(estado.cerrados)) cerrados = new Map(estado.cerrados.map((d) => [d.fecha, d.servicios]));
     const cerradas = estado.admite === false;
     document.getElementById('aviso-cerradas').hidden = !cerradas;
     for (const id of ['form-reserva', 'entradilla-reserva', 'pasos-reserva']) document.getElementById(id).hidden = cerradas;
     return cerradas;
   };
-  comprobarCerradas();
 
   form.noValidate = true; // Los mensajes los ponemos nosotros, junto a cada campo.
   campos.fecha.min = hoy();
+
+  const enCastellano = (fecha) =>
+    new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  // El mismo texto que en tools/lib/cierres.mjs.
+  const cierreDelDia = () => (cerrados.get(campos.fecha.value)?.length === 2
+    ? `El ${enCastellano(campos.fecha.value)} cerramos. Elige otro día o llámanos al ${telefono}.` : '');
+  const cierreDelServicio = () => {
+    const suyos = cerrados.get(campos.fecha.value) ?? [];
+    if (suyos.length !== 1 || suyos[0] !== campos.servicio.value) return '';
+    return `El ${enCastellano(campos.fecha.value)} no abrimos para ${suyos[0] === 'cena' ? 'cenar' : 'comer'}. `
+      + `Elige otro servicio u otro día, o llámanos al ${telefono}.`;
+  };
 
   // Cada regla devuelve el mensaje de error, o '' si el campo está bien.
   const reglas = {
     fecha: () => {
       if (!campos.fecha.value) return 'Elige una fecha.';
-      return campos.fecha.value < hoy() ? 'La fecha no puede ser anterior a hoy.' : '';
+      return campos.fecha.value < hoy() ? 'La fecha no puede ser anterior a hoy.' : cierreDelDia();
     },
-    servicio: () => (campos.servicio.value ? '' : 'Elige comida o cena.'),
+    servicio: () => (campos.servicio.value ? cierreDelServicio() : 'Elige comida o cena.'),
     comensales: () => {
       const n = Number(campos.comensales.value);
       if (n > 100) return 'Para más de 100 personas, llámanos.';
@@ -92,11 +112,21 @@
   const comprobar = (nombre) => mostrarError(nombre, reglas[nombre]());
   const tieneError = (nombre) => !document.getElementById(`error-${nombre}`).hidden;
 
+  // Un cierre se dice en cuanto se elige el día o el servicio, sin esperar a enviar.
+  const comprobarCierres = () => {
+    if (cierreDelDia() || tieneError('fecha')) comprobar('fecha');
+    if (cierreDelServicio() || tieneError('servicio')) comprobar('servicio');
+  };
+  comprobarCerradas().then(comprobarCierres);
+
   // Tras un error, el mensaje se actualiza mientras se corrige.
   form.addEventListener('input', (e) => {
     aviso.hidden = true;
     recibida.hidden = true;
+    enEspera.hidden = true;
     const { name } = e.target;
+    if (['fecha', 'servicio', 'comensales'].includes(name)) completo.hidden = true; // Quizá ahora quepan.
+    if (['fecha', 'servicio'].includes(name)) comprobarCierres();
     if (reglas[name] && tieneError(name)) comprobar(name);
     if (name === 'fecha' && tieneError('hora')) comprobar('hora');
     if (name.startsWith('cumple_')) for (const otro of ['email', 'cumpleanos']) if (tieneError(otro)) comprobar(otro);
@@ -110,7 +140,7 @@
     });
   });
 
-  const pedir = async () => {
+  const pedir = async (esperar) => {
     const respuesta = await fetch('/api/reservas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -128,39 +158,47 @@
           cumple_aviso: true, cumple_dia: Number(campos.cumple_dia.value), cumple_mes: Number(campos.cumple_mes.value),
         }),
         consentimiento: campos.consentimiento.checked,
+        ...(esperar && { lista_espera: true }),
       }),
       signal: AbortSignal.timeout(10000),
     });
     return respuesta.json();
   };
 
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // "esperar": con el servicio completo, apuntarse a la lista de espera. "boton" es el que se ha pulsado.
+  const mandar = async (boton, esperar) => {
     if (enviar.disabled) return;
     aviso.hidden = true;
     recibida.hidden = true;
+    enEspera.hidden = true;
     const malos = Object.keys(reglas).filter((nombre) => !comprobar(nombre));
     if (malos.length) {
       controles(malos[0])[0].focus();
       return;
     }
 
-    const rotulo = enviar.textContent;
+    const rotulo = boton.textContent;
     enviar.disabled = true;
-    enviar.textContent = 'Enviando…';
+    boton.textContent = 'Enviando…';
     let resultado = {};
     try {
-      resultado = await pedir();
+      resultado = await pedir(esperar);
     } catch {
       // Sin servidor o sin conexión: se muestra el aviso con el teléfono.
     }
     enviar.disabled = false;
-    enviar.textContent = rotulo;
+    boton.textContent = rotulo;
+    completo.hidden = true;
 
     if (resultado.recibida === true) {
       form.reset();
-      recibida.hidden = false;
-      recibida.focus();
+      const dicho = resultado.en_espera ? enEspera : recibida;
+      dicho.hidden = false;
+      dicho.focus();
+    } else if (resultado.completo === true) {
+      document.getElementById('texto-completo').textContent = resultado.error;
+      completo.hidden = false;
+      completo.focus();
     } else if (reglas[resultado.campo]) {
       mostrarError(resultado.campo, resultado.error);
       controles(resultado.campo)[0].focus();
@@ -170,5 +208,14 @@
       aviso.hidden = false;
       aviso.focus();
     }
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    mandar(enviar, false);
+  });
+  apuntarme.addEventListener('click', () => mandar(apuntarme, true));
+  document.getElementById('otro-dia').addEventListener('click', () => {
+    completo.hidden = true;
+    campos.fecha.focus();
   });
 })();

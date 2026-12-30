@@ -18,6 +18,9 @@
 </head>
 <body>
   <svg width="0" height="0" hidden aria-hidden="true">
+    <symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+    <symbol id="i-izquierda" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-derecha" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-calendario" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
     <symbol id="i-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
@@ -55,6 +58,7 @@
     <header class="p-lateral">
       <span class="marca"><img src="../img/logo.png" alt="" width="336" height="214">El Palante</span>
       <nav class="p-pestanas" aria-label="Panel">
+        <a href="#hoy"><svg class="p-icono" aria-hidden="true"><use href="#i-casa"/></svg>Hoy</a>
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
         <a href="#reservas"><svg class="p-icono" aria-hidden="true"><use href="#i-calendario"/></svg>Reservas</a>
         <a href="#clientes"><svg class="p-icono" aria-hidden="true"><use href="#i-personas"/></svg>Clientes</a>
@@ -68,6 +72,50 @@
         <button type="button" id="cerrar-sesion">Cerrar sesión</button>
       </div>
     </header>
+
+    <!-- Hoy: las tarjetas y el calendario los pinta panel.js. "Pendiente" va primero: es lo primero que se ve en el móvil. -->
+    <main class="p-vista" id="vista-hoy" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Hoy</h1>
+            <p class="p-secundario" id="fecha-hoy"></p>
+          </div>
+          <button class="boton p-negro p-con-icono" type="button" id="anadir-hoy"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir reserva</button>
+        </div>
+        <p class="p-estado" id="estado-hoy" role="status"></p>
+        <div class="p-hoy" id="tarjetas-hoy" hidden>
+          <section class="p-tarjeta p-pendiente" aria-labelledby="titulo-pendiente">
+            <div>
+              <h2 id="titulo-pendiente">Pendiente</h2>
+              <p class="p-secundario" id="nota-pendiente"></p>
+            </div>
+            <ul id="lista-pendiente" role="list"></ul>
+          </section>
+          <section class="p-tarjeta" id="hoy-comida" aria-labelledby="titulo-hoy-comida"></section>
+          <section class="p-tarjeta" id="hoy-cena" aria-labelledby="titulo-hoy-cena"></section>
+        </div>
+        <section class="p-tarjeta p-calendario" id="calendario" aria-labelledby="titulo-calendario" hidden>
+          <div>
+            <h2 id="titulo-calendario" aria-live="polite"></h2>
+            <p class="p-secundario" id="nota-calendario"></p>
+          </div>
+          <div class="p-mandos">
+            <div>
+              <button class="p-boton-icono" type="button" id="anterior"><svg class="p-icono" aria-hidden="true"><use href="#i-izquierda"/></svg></button>
+              <button class="p-boton-icono" type="button" id="siguiente"><svg class="p-icono" aria-hidden="true"><use href="#i-derecha"/></svg></button>
+              <button class="p-ver-mas" type="button" id="ir-a-hoy">Ir a hoy</button>
+            </div>
+            <div>
+              <button class="boton p-borde" type="button" data-vista="semana">Semana</button>
+              <button class="boton p-borde" type="button" data-vista="mes">Mes</button>
+              <button class="boton p-borde" type="button" id="cerrar-dias">Cerrar días</button>
+            </div>
+          </div>
+          <div id="dias-calendario"></div>
+        </section>
+      </div>
+    </main>
 
     <!-- Carta -->
     <main class="p-vista p-vista-carta" id="vista-carta" hidden>
@@ -84,8 +132,12 @@
             <button class="boton boton-principal" type="button" id="publicar">Publicar</button>
           </div>
         </div>
+        <div class="p-ver-carta" id="ver-carta" role="group" aria-label="Qué ver de la carta">
+          <button class="boton p-borde" type="button" data-ver="platos">Platos y precios</button>
+          <button class="boton p-borde" type="button" data-ver="alergenos">Alérgenos</button>
+        </div>
         <div class="p-chips" id="categorias" role="group" aria-label="Categorías"></div>
-        <div class="p-imprimir">
+        <div class="p-imprimir" id="imprimir-carta">
           <a class="boton p-borde" href="../imprimir/carta.html" target="_blank" rel="noopener">Imprimir carta</a>
           <a class="boton p-borde" id="imprimir-seccion" href="../imprimir/carta.html" target="_blank" rel="noopener">Imprimir esta sección</a>
           <p class="p-secundario" id="aviso-imprimir" role="status" hidden>La carta impresa muestra lo publicado, sin los cambios pendientes.</p>
@@ -95,8 +147,21 @@
           <div class="p-fila p-titulos" aria-hidden="true"><span>Plato</span><span>Precio (€)</span><span>Estado</span><span></span></div>
           <fieldset class="p-conjunto" data-parte="carta" aria-label="Platos"><ul id="platos" role="list" aria-label="Platos"></ul></fieldset>
         </div>
+        <!-- Los alérgenos de muchos platos a la vez. La tabla la pinta panel.js. -->
+        <section class="p-revision" id="revision" aria-labelledby="cuenta-revisados" hidden>
+          <div class="p-revision-cabecera">
+            <div>
+              <h2 id="cuenta-revisados"></h2>
+              <p class="p-secundario">Marca lo que lleva cada plato y, cuando lo hayas comprobado, "Revisado". La web solo enseña los alérgenos de los platos revisados. Revisado sin ninguno marcado significa que no contiene ninguno de los 14.</p>
+              <p id="marcados-sin-revisar" hidden></p>
+            </div>
+            <fieldset class="p-conjunto" data-parte="carta" aria-label="Categoría"><button class="boton p-borde" type="button" id="revisar-categoria">Marcar categoría como revisada</button></fieldset>
+          </div>
+          <p class="p-secundario" id="estado-alergenos" role="status"></p>
+          <fieldset class="p-conjunto" data-parte="carta" aria-label="Alérgenos"><div class="p-caja-alergenos"><table id="tabla-alergenos" role="grid" aria-label="Alérgenos de cada plato"></table></div></fieldset>
+        </section>
       </div>
-      <aside class="p-edicion" aria-labelledby="titulo-plato">
+      <aside class="p-edicion" id="edicion" aria-labelledby="titulo-plato">
         <div id="sin-plato">
           <h2>Editar plato</h2>
           <p class="p-secundario">Elige un plato de la lista para cambiarlo, o añade uno nuevo.</p>
@@ -135,6 +200,8 @@
           <fieldset class="p-grupo">
             <legend>Alérgenos</legend>
             <div class="p-alergenos" id="p-alergenos"></div>
+            <label class="p-casilla"><input type="checkbox" name="revisado" aria-describedby="nota-revisado">Alérgenos revisados</label>
+            <p class="p-secundario" id="nota-revisado">Sin esta marca, la web no dice nada de sus alérgenos.</p>
           </fieldset>
           <label class="p-casilla"><input type="checkbox" name="disponible">Disponible hoy</label>
           <p class="error" id="error-plato" role="alert" hidden></p>
@@ -150,7 +217,7 @@
     <main class="p-vista" id="vista-reservas" hidden>
       <div class="p-principal p-principal-reservas">
         <div class="p-cabecera">
-          <h1>Reservas</h1>
+          <h1 id="titulo-vista-reservas" tabindex="-1">Reservas</h1>
           <button class="boton p-borde p-con-icono" type="button" id="anadir-reserva"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir reserva</button>
         </div>
         <form class="p-tarjeta" id="form-mesa" aria-labelledby="titulo-mesa" novalidate hidden>
@@ -206,6 +273,7 @@
               <div class="opciones">
                 <label><input type="radio" name="estado" value="aceptada"><span>Aceptada</span></label>
                 <label><input type="radio" name="estado" value="pendiente"><span>Pendiente</span></label>
+                <label><input type="radio" name="estado" value="en_espera"><span>En espera</span></label>
               </div>
             </fieldset>
             <fieldset class="campo" id="m-peso">
@@ -215,11 +283,11 @@
                 <label><input type="radio" name="peso" value="0.5"><span>Bocadillo o ligero (0,5)</span></label>
               </div>
             </fieldset>
-            <p class="p-secundario" id="m-nota-pendiente">Mientras esté pendiente ocupa una plaza por comensal. Al aceptarla se elige qué van a tomar.</p>
+            <p class="p-secundario" id="m-nota-pendiente"></p>
           </div>
           <div id="m-aviso">
             <label class="p-casilla"><input type="checkbox" name="avisar" aria-describedby="m-aviso-apagado"><span id="m-aviso-texto"></span></label>
-            <p class="p-secundario" id="m-aviso-apagado">El email "Reserva confirmada" está apagado en Emails: no se enviará.</p>
+            <p class="p-secundario" id="m-aviso-apagado"></p>
           </div>
           <p class="error" id="error-m" role="alert" hidden></p>
           <button class="boton p-negro" type="submit">Guardar reserva</button>
@@ -244,6 +312,7 @@
         </div>
         <p class="p-estado" id="estado-reservas" role="status"></p>
         <div id="servicio" hidden>
+          <p class="p-aviso-demo" id="aviso-cierre" role="status" hidden></p>
           <section class="p-aforo" aria-label="Ocupación">
             <div class="p-ocupacion">
               <p class="p-cifra" id="ocupadas"></p>
@@ -259,6 +328,11 @@
             </form>
           </section>
           <ul id="reservas" role="list" aria-label="Reservas"></ul>
+          <section id="grupo-espera" aria-labelledby="titulo-espera" hidden>
+            <h2 id="titulo-espera">Lista de espera</h2>
+            <p class="p-secundario">Por orden de llegada. No ocupan plazas y nadie entra solo: cuando haya sitio, acéptala tú.</p>
+            <ul id="espera" role="list" aria-labelledby="titulo-espera"></ul>
+          </section>
         </div>
       </div>
     </main>
@@ -281,7 +355,7 @@
             <p class="p-secundario" id="cuenta-clientes" role="status"></p>
           </div>
           <div class="p-tabla-clientes">
-            <div class="p-cliente p-titulos-clientes" aria-hidden="true"><span>Nombre</span><span>Teléfono y email</span><span>Reservas</span><span>Comensales</span><span>Última</span><span>Próxima</span><span>Canceladas</span><span>Cumpleaños</span></div>
+            <div class="p-cliente p-titulos-clientes" aria-hidden="true"><span>Nombre</span><span>Teléfono y email</span><span>Reservas</span><span>Comensales</span><span>Última</span><span>Próxima</span><span>Canceladas</span><span>No presentados</span><span>Cumpleaños</span></div>
             <ul id="clientes" role="list" aria-label="Clientes"></ul>
           </div>
         </div>
@@ -289,11 +363,21 @@
           <button class="p-ver-mas" type="button" id="volver-clientes">Volver a la lista</button>
           <h2 id="nombre-cliente" tabindex="-1"></h2>
           <dl class="p-ficha" id="datos-cliente"></dl>
+          <form class="p-nota-cliente" id="form-nota" novalidate>
+            <div class="campo">
+              <label for="c-nota">Nota del bar</label>
+              <textarea id="c-nota" name="nota" rows="3" maxlength="500" aria-describedby="ayuda-nota error-nota"></textarea>
+              <p class="p-secundario" id="ayuda-nota">Apunta solo lo útil para atenderle (mesa preferida, celebra algo). Evita datos de salud y opiniones personales: el cliente tiene derecho a ver lo que guardas sobre él.</p>
+              <p class="error" id="error-nota" role="alert" hidden></p>
+            </div>
+            <label class="p-casilla"><input type="checkbox" name="habitual">Habitual</label>
+            <button class="boton p-negro" type="submit">Guardar nota</button>
+          </form>
           <h3 class="p-subtitulo">Historial de reservas</h3>
           <ul class="p-filas" id="historial-cliente" role="list"></ul>
           <div class="p-borrar-cliente">
             <button class="boton p-borde p-peligro" type="button" id="borrar-cliente">Borrar cliente</button>
-            <p class="p-secundario">Quita sus reservas, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
+            <p class="p-secundario">Quita sus reservas, su nota, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
             <p class="error" id="error-cliente" role="alert" hidden></p>
           </div>
         </section>
@@ -567,6 +651,44 @@
               <p class="error" id="error-a-horario" role="alert" hidden></p>
               <button class="boton p-negro" type="submit">Guardar</button>
             </form>
+            <form class="p-tarjeta" id="form-telegram" data-bloque="telegram" aria-labelledby="titulo-telegram" novalidate>
+              <div>
+                <h2 id="titulo-telegram">Avisos al móvil (Telegram)</h2>
+                <p class="p-secundario">Un mensaje al momento, además del email. Cambia al guardar. Lleva el día, la hora, cuántos son y el nombre de pila; nunca el teléfono ni el email del cliente.</p>
+              </div>
+              <label class="p-interruptor">Avisar por Telegram<input type="checkbox" role="switch" name="activo"></label>
+              <div class="campo">
+                <label for="a-telegram-token" id="rotulo-token">Token del bot</label>
+                <p class="p-token" id="token-guardado" hidden><span id="token-final"></span> <button class="p-ver-mas" type="button" id="cambiar-token" aria-label="Cambiar el token del bot">Cambiar</button></p>
+                <input type="password" id="a-telegram-token" name="token" maxlength="100" autocomplete="off" spellcheck="false" aria-describedby="error-a-telegram-token">
+                <p class="error" id="error-a-telegram-token" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-telegram-chat">Identificador del chat</label>
+                <input type="text" id="a-telegram-chat" name="chat" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Solo números" aria-describedby="error-a-telegram-chat">
+                <p class="error" id="error-a-telegram-chat" hidden></p>
+              </div>
+              <fieldset class="p-grupo p-que-avisar">
+                <legend>Qué se avisa</legend>
+                <label class="p-casilla"><input type="checkbox" name="reserva_nueva">Reserva nueva por la web</label>
+                <label class="p-casilla"><input type="checkbox" name="cancelacion">Cancelación del cliente</label>
+                <label class="p-casilla"><input type="checkbox" name="hay_sitio">Hay sitio para alguien en lista de espera</label>
+              </fieldset>
+              <details class="p-guia">
+                <summary>Cómo crear el bot, en tres pasos</summary>
+                <ol>
+                  <li>En Telegram, busca BotFather (el que lleva la marca de verificado), escríbele /newbot y sigue sus preguntas. Al final te da el token: pégalo arriba. Es una contraseña, no lo compartas.</li>
+                  <li>Abre la conversación con tu bot nuevo y pulsa Iniciar. Si los avisos son para varias personas, mételo en un grupo privado y escribe en él /start.</li>
+                  <li>En una ventana privada del navegador, abre https://api.telegram.org/bot<strong>TOKEN</strong>/getUpdates, con tu token en lugar de TOKEN. El identificador es el número que sigue a "chat":{"id": (el de un grupo empieza por -). Cópialo arriba, guarda y pulsa "Enviar prueba".</li>
+                </ol>
+              </details>
+              <p class="p-secundario" id="fallo-telegram" role="status" hidden></p>
+              <p class="error" id="error-a-telegram" role="alert" hidden></p>
+              <div class="p-acciones-email">
+                <button class="boton p-negro" type="submit">Guardar</button>
+                <button class="boton p-borde" type="button" id="probar-telegram">Enviar prueba</button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
@@ -601,6 +723,54 @@
         <pre id="visor-texto"></pre>
       </details>
     </form>
+  </dialog>
+
+  <dialog class="p-dialogo p-cierres" id="dialogo-cierres" aria-labelledby="titulo-cierres">
+    <form id="form-cierre" novalidate>
+      <div class="p-cabecera">
+        <h2 id="titulo-cierres">Cerrar días</h2>
+        <button class="p-boton-icono" type="button" id="salir-cierres" aria-label="Volver al calendario"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+      </div>
+      <p class="p-secundario">La web no admite reservas en lo que cierres. Vale desde que lo guardas.</p>
+      <div class="p-dos">
+        <div class="campo">
+          <label for="k-desde">Desde</label>
+          <input type="date" id="k-desde" name="desde" aria-describedby="error-k-desde">
+          <p class="error" id="error-k-desde" hidden></p>
+        </div>
+        <div class="campo">
+          <label for="k-hasta">Hasta (opcional)</label>
+          <input type="date" id="k-hasta" name="hasta" aria-describedby="error-k-hasta">
+          <p class="error" id="error-k-hasta" hidden></p>
+        </div>
+      </div>
+      <fieldset class="campo">
+        <legend>Qué se cierra</legend>
+        <div class="opciones">
+          <label><input type="radio" name="que" value="dia" checked><span>Todo el día</span></label>
+          <label><input type="radio" name="que" value="comida"><span>Comida</span></label>
+          <label><input type="radio" name="que" value="cena"><span>Cena</span></label>
+        </div>
+      </fieldset>
+      <div class="campo">
+        <label for="k-motivo">Motivo (opcional, solo lo ves tú)</label>
+        <input type="text" id="k-motivo" name="motivo" maxlength="80" autocomplete="off" placeholder="Vacaciones, evento privado" aria-describedby="error-k-motivo">
+        <p class="error" id="error-k-motivo" hidden></p>
+      </div>
+      <div class="p-afectadas" id="afectadas" tabindex="-1" hidden>
+        <p id="texto-afectadas"></p>
+        <ul id="lista-afectadas" role="list"></ul>
+        <p>Cerrar no cancela ninguna. Siguen en Reservas, para que las gestiones una a una.</p>
+      </div>
+      <p class="error" id="error-k" role="alert" hidden></p>
+      <button class="boton p-negro" type="submit" id="guardar-cierre">Guardar cierre</button>
+    </form>
+    <section aria-labelledby="titulo-proximos">
+      <h3 id="titulo-proximos" tabindex="-1">Próximos cierres</h3>
+      <p class="p-secundario" id="estado-cierres" role="status"></p>
+      <ul class="p-filas" id="cierres" role="list"></ul>
+      <p class="p-secundario">Los días que cierras todas las semanas se cambian en Ajustes, en el horario de apertura.</p>
+    </section>
   </dialog>
 
   <dialog class="p-dialogo" id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">

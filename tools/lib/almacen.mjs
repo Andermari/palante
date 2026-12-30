@@ -7,11 +7,11 @@ import { dirname, join } from 'node:path';
 const esperar = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 // Se escribe en un temporal y se renombra: si algo falla a medias, el fichero bueno sigue entero.
-export function escribirAtomico(ruta, contenido) {
+export function escribirAtomico(ruta, contenido, opciones) {
   mkdirSync(dirname(ruta), { recursive: true });
   const temporal = `${ruta}.${process.pid}.tmp`;
   try {
-    writeFileSync(temporal, contenido);
+    writeFileSync(temporal, contenido, opciones);
     for (let intento = 1; ; intento += 1) {
       try {
         renameSync(temporal, ruta);
@@ -56,10 +56,13 @@ export function crearAlmacen(raiz) {
     privados: join(raiz, 'datos', 'ajustes-privados.json'),
     reservas: join(raiz, 'datos', 'reservas.json'),
     aforo: join(raiz, 'datos', 'aforo.json'),
+    cierres: join(raiz, 'datos', 'cierres.json'),
+    notas: join(raiz, 'datos', 'notas.json'),
     emails: join(raiz, 'datos', 'emails.json'),
     contactos: join(raiz, 'datos', 'contactos.json'),
     correo: join(raiz, 'datos', 'correo'),
     enviados: join(raiz, 'datos', 'enviados'),
+    telegram: join(raiz, 'datos', 'telegram-estado.json'),
   };
   const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes o textos
   const rutaPagina = (pagina) => join(raiz, 'web', pagina);
@@ -129,11 +132,19 @@ export function crearAlmacen(raiz) {
       }
     },
     leerPrivados: () => leerJson(rutas.privados, {}),
-    guardarPrivados: (privados) => guardar(rutas.privados, privados),
+    // Lleva el token de Telegram: que solo lo pueda leer quien arranca el servidor (en Windows no tiene efecto).
+    guardarPrivados: (privados) => escribirAtomico(rutas.privados, enTexto(privados), { mode: 0o600 }),
+    // El último fallo al avisar por Telegram: { fecha, mensaje }, o null si el último aviso salió bien.
+    leerFalloTelegram: () => leerJson(rutas.telegram, null),
+    guardarFalloTelegram: (fallo) => (fallo ? guardar(rutas.telegram, fallo) : rmSync(rutas.telegram, { force: true })),
     leerReservas: () => leerJson(rutas.reservas, []),
     guardarReservas: (reservas) => guardar(rutas.reservas, reservas),
     leerAforo: () => leerJson(rutas.aforo, {}),
     guardarAforo: (aforo) => guardar(rutas.aforo, aforo),
+    leerCierres: () => leerJson(rutas.cierres, []),
+    guardarCierres: (cierres) => guardar(rutas.cierres, cierres),
+    leerNotas: () => leerJson(rutas.notas, {}),
+    guardarNotas: (notas) => guardar(rutas.notas, notas),
     leerEmails: () => leerJson(rutas.emails, {}),
     guardarEmails: (cambios) => guardar(rutas.emails, cambios),
     leerContactos: () => leerJson(rutas.contactos, []),

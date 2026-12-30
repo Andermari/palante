@@ -3,7 +3,7 @@
 // Un transporte es cualquier objeto con enviar({ para, asunto, texto, html, referencia }), que falla si no se ha podido enviar.
 // "referencia" es el id de la reserva o del contacto, para poder borrar lo guardado de un cliente. En internet será un servicio de correo; en la demo es la bandeja de salida de más abajo.
 import { contactoAvisos, enmascararEmail, PRIVADOS_INICIALES, validarPublicos } from './ajustes.mjs';
-import { avisoCancelacion, componer, emailActual, firmaActual, valoresContacto, valoresReserva } from './emails.mjs';
+import { avisoCancelacion, componer, emailActual, firmaActual, paraEspera, rotulosDe, valoresContacto, valoresReserva } from './emails.mjs';
 import { emailsPendientes } from './pendientes.mjs';
 
 // Bandeja de salida: guarda cada email en datos/correo/ y no envía nada.
@@ -38,11 +38,13 @@ export function crearCorreo({ almacen, transporte, base }) {
 
   const estaActivo = (clave, { cambios, ajustes } = contexto()) => emailActual(cambios, clave, ajustes).activo;
 
-  const enviarPlantilla = (clave, elegirPara, valores, referencia) => sinRomper(async () => {
+  const enviarPlantilla = (clave, elegirPara, valores, referencia, adaptar = (mensaje) => mensaje) => sinRomper(async () => {
     const { ajustes, cambios } = contexto();
     const { activo, ...mensaje } = emailActual(cambios, clave, ajustes);
     const para = elegirPara(ajustes);
-    if (activo && para) await enviar({ ...mensaje, firma: firmaActual(cambios, ajustes) }, para, valores, ajustes, referencia);
+    if (activo && para) {
+      await enviar({ ...adaptar(mensaje), rotulos: rotulosDe(clave), firma: firmaActual(cambios, ajustes) }, para, valores, ajustes, referencia);
+    }
   });
 
   return {
@@ -50,10 +52,11 @@ export function crearCorreo({ almacen, transporte, base }) {
     envia: transporte.envia !== false,
     estaActivo,
     alCliente: (clave, reserva) => enviarPlantilla(clave, () => reserva.email, valoresReserva(reserva, base), reserva.id),
-    alBar: (clave, reserva) => enviarPlantilla(clave, emailDelBar, valoresReserva(reserva, base), reserva.id),
+    alBar: (clave, reserva) => enviarPlantilla(clave, emailDelBar, valoresReserva(reserva, base), reserva.id,
+      reserva.estado === 'en_espera' ? paraEspera : undefined),
     cancelacionAlBar: (reserva) => sinRomper(async () => {
       const { ajustes, cambios } = contexto();
-      await enviar(avisoCancelacion(cambios, ajustes), emailDelBar(ajustes), valoresReserva(reserva, base), ajustes, reserva.id);
+      await enviar(avisoCancelacion(cambios, ajustes, reserva), emailDelBar(ajustes), valoresReserva(reserva, base), ajustes, reserva.id);
     }),
     // La única que avisa del fallo: quien pide la prueba quiere saber si ha salido.
     async prueba(mensaje, valores) {

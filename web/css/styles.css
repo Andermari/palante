@@ -261,6 +261,26 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .precio { flex: none; font-weight: 500; white-space: nowrap; }
 .alergenos { padding-block: 24px 36px; font-size: 14px; line-height: 1.45; color: var(--texto-2); }
 
+/* Alérgenos de los platos revisados y su filtro, plegado bajo las pestañas. Solo existen si hay alguno revisado. */
+.plato .contiene, .plato .nota-filtro { font-size: 13px; }
+.plato .nota-filtro { font-weight: 500; color: var(--texto); }
+.plato.evitado :is(h3, p:not(.nota-filtro), .precio) { color: #767676; } /* Atenuado, pero todavía legible. */
+.filtro { padding-top: 12px; font-size: 14px; line-height: 1.45; color: var(--texto-2); }
+.filtro summary { width: fit-content; padding-block: 12px; font-weight: 500; cursor: pointer; }
+.filtro summary:hover { color: var(--texto); }
+.filtro fieldset {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 0 16px; max-width: 760px; padding: 0; border: 0;
+}
+.filtro legend { padding: 0; }
+.filtro label { display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.25; color: var(--texto); cursor: pointer; }
+.filtro input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--texto); }
+.filtro details > p { max-width: 620px; padding-block: 8px; font-size: 13px; }
+.filtro-resumen { max-width: 760px; }
+.filtro-resumen button {
+  display: block; min-height: 44px; padding: 0; border: 0; background: transparent; font-weight: 500; color: var(--texto);
+  text-decoration: underline 1px; text-underline-offset: 4px; cursor: pointer;
+}
+
 /* ---------- Galería ---------- */
 .titulo-pagina { display: flex; flex-direction: column; gap: 10px; padding-block: 32px 24px; }
 .galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 40px; }
@@ -379,6 +399,10 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .nota { font-size: 14px; line-height: 1.45; color: var(--texto-2); }
 .aviso { padding: 16px 20px; border: 1px solid var(--texto); border-radius: 12px; }
 .aviso a { font-weight: 500; white-space: nowrap; }
+.aviso-completo { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.aviso-completo p { flex: 1 1 100%; }
+.aviso-completo .nota { margin-bottom: 8px; }
+.aviso-completo .boton { flex: 1 1 200px; }
 
 /* ---------- Enlaces de los emails y privacidad ---------- */
 .fuente-propia { font-family: system-ui, sans-serif; } /* Sin fuentes de otras webs: la dirección lleva un código secreto. */
@@ -493,6 +517,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .pestanas { margin-top: 0; }
   .pestanas-lista { gap: 36px; }
 
+  .filtro fieldset { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 880px; }
   .categorias-carta { display: flex; flex-direction: column; gap: 136px; padding-top: 72px; }
   .categoria { display: grid; gap: 72px; align-items: start; padding: 0; scroll-margin-top: 90px; }
   .foto-izquierda { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }

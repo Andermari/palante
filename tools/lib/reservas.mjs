@@ -4,8 +4,11 @@ import { ErrorDatos } from './errores.mjs';
 import { ahoraEnElBar, instanteEnElBar, sumarDias } from './fechas.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
-const SERVICIOS = ['comida', 'cena'];
-const ESTADOS = ['pendiente', 'aceptada', 'rechazada']; // Los que se ponen al responder. A "cancelada" se llega aparte.
+export const SERVICIOS = ['comida', 'cena'];
+const ESTADOS = ['pendiente', 'aceptada', 'rechazada']; // Los que se ponen al responder. A los demás se llega aparte.
+// "en_espera": no hay sitio y quiere que le avisen si lo hay; no ocupa plazas. "caducada": seguía en espera al pasar el servicio.
+const ASISTENCIAS = ['vino', 'no_presentado'];
+const FIN_COMIDA = '17:00'; // Desde esta hora, la comida de hoy ya ha pasado. La cena, al acabar el día.
 const PESOS = [1, 0.5]; // 1: menú o carta. 0,5: bocadillo o algo ligero.
 const COMENSALES_MAXIMO = 100;
 const LIMITE_MAXIMO = 500;
@@ -13,11 +16,11 @@ const DIAS_VISTA = 365;
 const PLAZO_CANCELAR = 24 * 60 * 60 * 1000; // 24 horas reales, también si en medio cambia la hora.
 
 // ---------- Validación ----------
-export function comprobarFecha(fecha) {
+export function comprobarFecha(fecha, { campo = 'fecha', etiqueta = 'Fecha' } = {}) {
   const bien = typeof fecha === 'string' && /^20\d\d-\d\d-\d\d$/.test(fecha);
   const d = bien ? new Date(`${fecha}T00:00:00Z`) : null;
   if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== fecha) {
-    throw new ErrorDatos('Fecha: elige un día válido.', { campo: 'fecha' });
+    throw new ErrorDatos(`${etiqueta}: elige un día válido.`, { campo });
   }
   return fecha;
 }
@@ -67,7 +70,7 @@ function validarReserva(datos, { instante, delBar = false, previa = null }) {
 
 const CAMPOS_RESERVA = ['fecha', 'servicio', 'comensales', 'hora', 'nombre', 'telefono', 'email', 'comentario'];
 
-// Petición pública: siempre entra como pendiente, sea cual sea el aforo. "codigo" es el secreto del enlace para cancelar.
+// Petición pública. Entra como pendiente; quien llama la pasa a la lista de espera si no cabe (enEspera). "codigo" es el secreto del enlace para cancelar.
 // Los datos del cumpleaños se admiten pero no se guardan aquí: van a los contactos (contactos.mjs).
 export function nuevaReserva(datos, { id, codigo, instante }) {
   exigirCampos(datos, [...CAMPOS_RESERVA, 'consentimiento', ...CAMPOS_CUMPLE]);
@@ -78,6 +81,20 @@ export function nuevaReserva(datos, { id, codigo, instante }) {
   const creada = instante.toISOString();
   return { id, codigo, origen: 'web', ...reserva, estado: 'pendiente', peso: null, creada, consentimiento: creada };
 }
+
+// ---------- Lista de espera ----------
+export const enEspera = (reserva) => ({ ...reserva, estado: 'en_espera', peso: null });
+
+// Si el servicio de esa reserva ya ha terminado. Una comida apuntada para más tarde de las 17:00 espera a su hora.
+export function servicioPasado({ fecha, servicio, hora }, instante) {
+  const ahora = ahoraEnElBar(instante);
+  if (fecha !== ahora.fecha) return fecha < ahora.fecha;
+  return servicio === 'comida' && ahora.hora >= FIN_COMIDA && ahora.hora > hora;
+}
+
+// Al pasar el servicio, quien seguía en espera caduca. Se aplica al leer: no depende de que nada se ejecute a su hora.
+export const caducarEsperas = (reservas, instante) =>
+  reservas.map((r) => (r.estado === 'en_espera' && servicioPasado(r, instante) ? { ...r, estado: 'caducada' } : r));
 
 // ---------- Reservas apuntadas o corregidas por el bar ----------
 function comprobarPeso(peso) {
@@ -90,34 +107,44 @@ const siONo = (valor, campo) => {
   return valor;
 };
 
-// "avisar": escribir al cliente. "aunque_supere": guardarla aunque no quepa. Devuelve { reserva, avisar, aunqueSupere }.
+// "avisar": escribir al cliente. "aunque_supere": guardarla aunque no quepa. "aunque_cerrado": aunque ese servicio esté cerrado.
+// Devuelve { reserva, avisar, aunqueSupere, aunqueCerrado }.
 export function apuntarReserva(datos, { id, codigo, instante }) {
-  exigirCampos(datos, [...CAMPOS_RESERVA, 'estado', 'peso', 'avisar', 'aunque_supere']);
-  const { estado = 'aceptada', avisar = false, aunque_supere: aunqueSupere = false } = datos;
+  exigirCampos(datos, [...CAMPOS_RESERVA, 'estado', 'peso', 'avisar', 'aunque_supere', 'aunque_cerrado']);
+  const { estado = 'aceptada', avisar = false, aunque_supere: aunqueSupere = false, aunque_cerrado: aunqueCerrado = false } = datos;
   const reserva = validarReserva(datos, { instante, delBar: true });
-  if (!['aceptada', 'pendiente'].includes(estado)) throw new ErrorDatos('Estado: elige aceptada o pendiente.', { campo: 'estado' });
+  if (!['aceptada', 'pendiente', 'en_espera'].includes(estado)) {
+    throw new ErrorDatos('Estado: elige aceptada, pendiente o lista de espera.', { campo: 'estado' });
+  }
+  if (estado === 'en_espera' && servicioPasado(reserva, instante)) {
+    throw new ErrorDatos('Ese servicio ya ha pasado: no se puede esperar sitio en él.', { campo: 'fecha' });
+  }
   const peso = estado === 'aceptada' ? comprobarPeso(datos.peso) : null;
   return {
     reserva: { id, codigo, origen: 'bar', ...reserva, estado, peso, creada: instante.toISOString(), consentimiento: null },
-    avisar: siONo(avisar, 'avisar') && estado === 'aceptada' && Boolean(reserva.email),
+    avisar: siONo(avisar, 'avisar') && estado !== 'pendiente' && Boolean(reserva.email),
     aunqueSupere: siONo(aunqueSupere, 'aunque_supere'),
+    aunqueCerrado: siONo(aunqueCerrado, 'aunque_cerrado'),
   };
 }
 
 // El estado no cambia aquí. Solo se avisa al cliente si a una aceptada le cambia el día o la hora.
 export function editarReserva(previa, datos, instante) {
-  exigirCampos(datos, [...CAMPOS_RESERVA, 'peso', 'avisar', 'aunque_supere']);
-  if (!['pendiente', 'aceptada'].includes(previa.estado)) {
+  exigirCampos(datos, [...CAMPOS_RESERVA, 'peso', 'avisar', 'aunque_supere', 'aunque_cerrado']);
+  if (!['pendiente', 'aceptada', 'en_espera'].includes(previa.estado)) {
     throw new ErrorDatos(`Esta reserva está ${previa.estado}: ya no se puede editar.`, { estado: 409 });
   }
-  const { avisar = false, aunque_supere: aunqueSupere = false } = datos;
+  const { avisar = false, aunque_supere: aunqueSupere = false, aunque_cerrado: aunqueCerrado = false } = datos;
   const cambios = validarReserva(datos, { instante, delBar: true, previa });
   const peso = previa.estado === 'aceptada' ? comprobarPeso(datos.peso) : null;
   const otroMomento = cambios.fecha !== previa.fecha || cambios.hora !== previa.hora;
+  const otroServicio = cambios.fecha !== previa.fecha || cambios.servicio !== previa.servicio;
   return {
-    reserva: { ...previa, ...cambios, peso },
+    reserva: { ...(otroServicio ? sinAsistencia(previa) : previa), ...cambios, peso },
     avisar: siONo(avisar, 'avisar') && previa.estado === 'aceptada' && otroMomento && Boolean(cambios.email),
     aunqueSupere: siONo(aunqueSupere, 'aunque_supere'),
+    aunqueCerrado: siONo(aunqueCerrado, 'aunque_cerrado'),
+    otroServicio,
     otroDia: cambios.fecha !== previa.fecha,
   };
 }
@@ -131,23 +158,47 @@ export function plazasQueFaltan(reservas, limites, reserva) {
   return { faltan: plazas(reserva) > antes ? Math.max(0, total - limite) : 0, total, limite };
 }
 
+// Si cabe quien pide mesa ahora mismo, a una plaza por comensal: todavía no se sabe qué va a tomar.
+export const haySitio = (reservas, limites, reserva) =>
+  plazasQueFaltan(reservas, limites, { ...reserva, estado: 'pendiente', peso: null }).faltan === 0;
+
 // ---------- Decisión del gerente ----------
 export function decidirReserva(reserva, datos) {
   exigirCampos(datos, ['estado', 'peso']);
   const { estado, peso } = datos;
-  if (reserva.estado === 'cancelada') {
-    throw new ErrorDatos('Esta reserva está cancelada: ya no se puede cambiar.', { estado: 409 });
+  if (['cancelada', 'caducada'].includes(reserva.estado)) {
+    throw new ErrorDatos(`Esta reserva está ${reserva.estado}: ya no se puede cambiar.`, { estado: 409 });
   }
   if (!ESTADOS.includes(estado)) throw new ErrorDatos('Estado: tiene que ser pendiente, aceptada o rechazada.', { campo: 'estado' });
-  if (estado !== 'aceptada') return { ...reserva, estado, peso: null };
+  if (estado !== 'aceptada') return { ...sinAsistencia(reserva), estado, peso: null };
   return { ...reserva, estado, peso: comprobarPeso(peso) };
+}
+
+// ---------- Si vinieron ----------
+// "asistencia" es un dato aparte del estado: "vino", "no_presentado" o nada, mientras no se marque.
+const sinAsistencia = ({ asistencia: _, ...reserva }) => reserva;
+
+export function marcarAsistencia(reserva, datos, instante) {
+  exigirCampos(datos, ['asistencia']);
+  const { asistencia } = datos;
+  if (asistencia !== null && !ASISTENCIAS.includes(asistencia)) {
+    throw new ErrorDatos('Elige si vino o no se presentó.', { campo: 'asistencia' });
+  }
+  if (reserva.estado !== 'aceptada') throw new ErrorDatos('Solo se puede marcar en una reserva aceptada.', { estado: 409 });
+  if (reserva.fecha > ahoraEnElBar(instante).fecha) {
+    throw new ErrorDatos('Esta reserva es para otro día: todavía no se puede marcar.', { estado: 409 });
+  }
+  return asistencia ? { ...reserva, asistencia } : sinAsistencia(reserva);
 }
 
 // ---------- Cancelación ----------
 // Por el cliente, desde el enlace del email.
 // "cancelable" o el motivo por el que ya no lo es. Se puede cancelar hasta 24 horas antes, incluido ese minuto.
+// De la lista de espera se sale cuando se quiera: no hay ninguna mesa guardada.
 export function situacion(reserva, instante) {
   if (['cancelada', 'rechazada'].includes(reserva.estado)) return reserva.estado;
+  if (reserva.estado === 'caducada') return 'pasada';
+  if (reserva.estado === 'en_espera') return servicioPasado(reserva, instante) ? 'pasada' : 'cancelable';
   const falta = instanteEnElBar(reserva.fecha, reserva.hora) - instante;
   if (falta <= 0) return 'pasada';
   return falta >= PLAZO_CANCELAR ? 'cancelable' : 'tarde';
@@ -157,9 +208,11 @@ export function situacion(reserva, instante) {
 export const vaAlCalendario = (reserva, instante) =>
   reserva.estado === 'aceptada' && ['cancelable', 'tarde'].includes(situacion(reserva, instante));
 
-// "por" es "cliente" o "bar".
-export const cancelarReserva = (reserva, instante, por) =>
-  ({ ...reserva, estado: 'cancelada', peso: null, cancelada: instante.toISOString(), cancelada_por: por });
+// "por" es "cliente" o "bar". "de_espera" recuerda que solo salió de la lista de espera: no llegó a tener mesa.
+export const cancelarReserva = (reserva, instante, por) => ({
+  ...sinAsistencia(reserva), estado: 'cancelada', peso: null, cancelada: instante.toISOString(), cancelada_por: por,
+  ...(reserva.estado === 'en_espera' && { de_espera: true }),
+});
 
 // Desde el panel, sin plazo: vale hasta el mismo día. Devuelve { reserva, avisar }.
 export function cancelarDesdeBar(reserva, datos, instante) {
@@ -194,7 +247,7 @@ export function fijarLimite(aforo, normal, { fecha, servicio, limite }) {
   return limite === normal ? resto : { ...resto, [claveAforo(fecha, servicio)]: limite };
 }
 
-// Plazas que ocupa una reserva: pendiente, 1 por comensal; aceptada, según su peso; rechazada o cancelada, 0.
+// Plazas que ocupa una reserva: pendiente, 1 por comensal; aceptada, según su peso; las demás, 0.
 export function plazas({ estado, comensales, peso }) {
   if (estado === 'pendiente') return comensales;
   return estado === 'aceptada' ? comensales * peso : 0;
@@ -218,7 +271,11 @@ export function resumenServicio(reservas, { aforo, normal }, fecha, servicio) {
     supera: ocupadas > limite,
     plazasAceptadas: aceptadas,
     plazasPendientes: pendientes,
-    reservas: lista.map(({ codigo, ...r }) => ({ ...r, plazas: plazas(r) })), // El código solo va en el email del cliente.
+    reservas: lista.map(({ codigo, ...r }) => ({ // El código solo va en el email del cliente.
+      ...r,
+      plazas: plazas(r),
+      ...(r.estado === 'en_espera' && { hay_sitio: ocupadas + r.comensales <= limite }),
+    })),
   };
 }
 

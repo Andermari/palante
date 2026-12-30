@@ -155,6 +155,13 @@
           </div>
           <button class="boton boton-principal" type="submit">Pedir reserva</button>
           <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>Hemos recibido tu petición. No es una reserva hasta que el bar te la confirme, por teléfono o por email.</p>
+          <p class="aviso" id="aviso-espera" role="status" tabindex="-1" hidden>Estás en la lista de espera. Todavía no es una reserva: si queda sitio, el bar te avisa por teléfono o por email.</p>
+          <div class="aviso aviso-completo" id="aviso-completo" role="group" aria-labelledby="texto-completo" tabindex="-1" hidden>
+            <p id="texto-completo"></p>
+            <p class="nota">Si te apuntas a la lista de espera, el bar te avisa si queda sitio. También puedes elegir otro día.</p>
+            <button class="boton boton-negro" type="button" id="apuntarme">Apuntarme a la lista de espera</button>
+            <button class="boton" type="button" id="otro-dia">Elegir otro día</button>
+          </div>
           <!-- sin-servicio:inicio -->
           <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>Las reservas por la web estarán disponibles pronto. Mientras tanto, llámanos al <a href="tel:+34625735403">+34 625 735 403</a>.</p>
           <!-- sin-servicio:fin -->

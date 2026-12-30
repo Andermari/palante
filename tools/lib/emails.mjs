@@ -32,6 +32,7 @@ const esEnlace = (variable) => variable in BOTONES || variable in DISCRETOS;
 const DE_LA_RESERVA = ['nombre', 'fecha', 'hora', 'comensales'];
 
 // ---------- Emails ----------
+// "rotulos": el texto de un botón, si en ese email tiene que decir otra cosa.
 // "obligatoria": variable que el texto no puede perder. Sin ella, quien recibe el cumpleaños no podría darse de baja.
 const PLANTILLAS = {
   reserva_nueva: {
@@ -67,6 +68,25 @@ Confírmala o recházala en el panel: {enlace_panel}`,
 Hemos recibido tu petición para el {fecha} a las {hora}, mesa para {comensales}, en ${bar}.
 
 Todavía no es una reserva: te avisaremos cuando la revisemos.
+
+Gracias por contar con nosotros.`,
+  },
+  lista_espera: {
+    nombre: 'Lista de espera',
+    cuando: 'Al cliente · al apuntarse, si no hay sitio',
+    descripcion: 'Al cliente, cuando el servicio está completo y se apunta a la lista de espera. Solo a quien dejó su email.',
+    destino: 'cliente',
+    activo: true,
+    variables: [...DE_LA_RESERVA, 'enlace_cancelar'],
+    rotulos: { enlace_cancelar: 'Salir de la lista de espera' },
+    asunto: (bar) => `Estás en la lista de espera de ${bar}`,
+    texto: (bar) => `Hola, {nombre}:
+
+Estás en la lista de espera de ${bar} para el {fecha} a las {hora}, mesa para {comensales}.
+
+Ahora mismo ese servicio está completo, así que todavía no tienes reserva. Si queda sitio, te avisaremos.
+
+Si ya no te interesa, sal de la lista aquí: {enlace_cancelar}
 
 Gracias por contar con nosotros.`,
   },
@@ -169,6 +189,19 @@ Teléfono: {telefono}
 Puedes verla en el panel: {enlace_panel}`,
 };
 
+// Lo mismo cuando quien se va estaba en la lista de espera: no tenía mesa que liberar.
+const SALIDA_ESPERA = {
+  asunto: 'Sale de la lista de espera: {nombre}, {fecha} a las {hora}',
+  texto: CANCELACION.texto.replace(/^.*\n/, 'El cliente ha salido de la lista de espera desde el enlace del email. No tenía mesa guardada.\n'),
+};
+
+// El aviso de siempre al bar, cuando la petición entra en la lista de espera. Va delante de lo que haya escrito el gerente.
+export const paraEspera = ({ asunto, texto, ...mensaje }) => ({
+  ...mensaje,
+  asunto: `Lista de espera. ${asunto}`,
+  texto: `Es para la lista de espera: ahora no hay sitio en ese servicio. El panel te avisará si lo hay.\n\n${texto}`,
+});
+
 const plantillaDe = (clave) => {
   if (!Object.hasOwn(PLANTILLAS, clave)) throw new ErrorDatos('Ese email no existe.', { estado: 404 });
   return PLANTILLAS[clave];
@@ -226,6 +259,7 @@ export const validarFirma = (valor) =>
 // "cambios" es lo que ha cambiado el gerente: { firma, emails: { clave: { activo, asunto, texto } } }. Lo que no está vale
 // como en el original. Los originales llevan el nombre y el contacto de "ajustes", así que siguen a lo publicado.
 export const emailActual = (cambios, clave, ajustes) => ({ ...original(clave, ajustes), ...cambios.emails?.[clave] });
+export const rotulosDe = (clave) => plantillaDe(clave).rotulos;
 export const firmaActual = (cambios, ajustes) => cambios.firma ?? firmaOriginal(ajustes);
 
 const conEmail = (cambios, clave, valor) => {
@@ -303,12 +337,12 @@ export const valoresEjemplo = (base) => ({
 const rellenar = (texto, valores) => texto.replace(/\{([a-z_]+)\}/g, (entera, v) => (Object.hasOwn(valores, v) ? valores[v] : entera));
 
 // El texto, en párrafos, botones y enlaces: { lineas: [...] }, { boton, url } o { enlace, url }. Un enlace parte su párrafo en dos.
-function enBloques(texto, valores) {
+function enBloques(texto, valores, rotulos) {
   return texto.split(/\n{2,}/).flatMap((parrafo) => {
     const trozos = parrafo.split(/\{(enlace_[a-z]+)\}/); // En las posiciones impares, los enlaces.
     return trozos.flatMap((trozo, i) => {
       if (i % 2) {
-        const rotulo = trozo in DISCRETOS ? { enlace: DISCRETOS[trozo] } : { boton: BOTONES[trozo] };
+        const rotulo = trozo in DISCRETOS ? { enlace: DISCRETOS[trozo] } : { boton: rotulos?.[trozo] ?? BOTONES[trozo] };
         return [{ ...rotulo, url: valores[trozo] }];
       }
       const limpio = trozo.trim();
@@ -356,13 +390,14 @@ ${bloques.map(htmlBloque).join('\n')}
 `;
 
 // Devuelve el email en sus dos versiones y, para la vista previa del panel, los bloques de los que salen.
-export function componer({ asunto, texto, firma }, valores, { base, ajustes }) {
+export function componer({ asunto, texto, firma, rotulos }, valores, { base, ajustes }) {
   const partes = {
     asunto: rellenar(asunto, valores).replace(/[\p{Cc}\u2028\u2029]+/gu, ' '),
-    bloques: enBloques(texto, valores),
+    bloques: enBloques(texto, valores, rotulos),
     firma: firma.split('\n'),
   };
   return { ...partes, texto: `${rellenar(texto, valores)}\n\n-- \n${firma}\n`, html: enHtml(partes, { base, bar: ajustes.bar }) };
 }
 
-export const avisoCancelacion = (cambios, ajustes) => ({ ...CANCELACION, firma: firmaActual(cambios, ajustes) });
+export const avisoCancelacion = (cambios, ajustes, { de_espera: deEspera }) =>
+  ({ ...(deEspera ? SALIDA_ESPERA : CANCELACION), firma: firmaActual(cambios, ajustes) });

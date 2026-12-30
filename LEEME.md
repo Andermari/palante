@@ -1,6 +1,6 @@
 # El Palante
 
-Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros y reservas, con un panel para que el gerente cambie la carta, las fotos, los textos, los emails y los datos del bar, lleve las reservas y consulte los clientes. Esta versión es una demo que funciona en tu ordenador.
+Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros y reservas, con un panel para que el gerente vea el día y el calendario, lleve las reservas, consulte los clientes y cambie la carta, las fotos, los textos, los emails y los datos del bar. Esta versión es una demo que funciona en tu ordenador.
 
 ## Arrancar la demo
 
@@ -18,6 +18,38 @@ Pide una contraseña para el panel (mínimo 8 caracteres; no se ve al escribirla
 Si el puerto está ocupado: `node tools/servidor-local.mjs --puerto 8080`.
 
 También se puede dar la contraseña en la variable de entorno `PALANTE_CLAVE`.
+
+## Hoy y calendario
+
+El panel se abre en "Hoy": la comida y la cena del día, lo que espera una decisión ("Pendiente") y el calendario. Se actualiza solo cada minuto.
+
+- "Pendiente" cuenta las peticiones sin responder de hoy en adelante, quien está en lista de espera y ahora tiene sitio, las reservas de ayer sin marcar si vinieron y los cambios sin publicar. Cada línea lleva a su sitio.
+- En las tarjetas no salen las reservas canceladas, rechazadas ni caducadas: están en la pestaña Reservas.
+- El calendario se ve por mes o por semana (en el móvil, empieza por semana). La barra pasa a rojo con el 95 % del aforo ocupado. Con las flechas del teclado se va de un día a otro; Intro lo abre en Reservas.
+
+## Cerrar días y turnos
+
+"Cerrar días", en el calendario, cierra un día o un rango: todo el día, solo la comida o solo la cena. Vale al guardar, sin pasar por Publicar.
+
+- La web deja de admitir peticiones ahí y lo dice al elegir la fecha. El motivo solo se ve en el panel.
+- Cerrar no cancela nada. Si hay reservas, el panel las enseña antes y se quedan en la lista del cierre como "por gestionar".
+- El bar sí puede apuntar o aceptar una reserva en un servicio cerrado, por ejemplo la de un evento privado: el panel pregunta antes.
+- El horario de Ajustes cierra igual, una vez publicado: un día sin horas de comida o de cena cuenta como "Cierre semanal". Se cambia en Ajustes. Si el horario está sin rellenar, no cierra nada.
+- "Reabrir" quita el cierre entero. Para abrir un solo día de un rango, reabre y vuelve a cerrar el resto.
+
+## Lista de espera
+
+Si al pedir mesa por la web no quedan plazas para todos, el formulario ofrece apuntarse a la lista de espera. Quien espera no ocupa plazas.
+
+- Nadie entra solo. Cuando hay sitio (alguien cancela, se amplía el aforo o son menos), sale en "Pendiente" y la reserva dice "Ahora hay sitio". Se acepta o se quita de la lista a mano, con los emails de confirmar o rechazar.
+- Para saber si cabe se cuenta una plaza por comensal, como en las peticiones. Si hay varias personas esperando, cada una se mira por separado.
+- El cliente sale de la lista con el enlace del email, sin el plazo de 24 horas.
+- Al pasar el servicio, quien seguía esperando queda como "Caducada", sin email: la comida a las 17:00 y la cena al acabar el día.
+- El bar también puede apuntar a alguien: "Añadir reserva", estado "En espera".
+
+## Si vinieron o no
+
+En las reservas aceptadas de hoy y de días anteriores hay dos botones, "Vino" y "No se presentó". Se puede corregir; pulsar otra vez el marcado lo quita. Las faltas se cuentan en la ficha del cliente, en la lista y en el CSV. Al cliente no se le envía nada.
 
 ## Galería de fotos
 
@@ -54,9 +86,37 @@ En la pestaña Reservas, "Añadir reserva" apunta una mesa que no ha llegado por
 La pestaña Clientes agrupa las reservas por teléfono (da igual cómo esté escrito) y, si no hay, por email. Sin ninguno de los dos, cada reserva es un cliente. No hay una lista aparte que mantener.
 
 - "Reservas" las cuenta todas. "Comensales" y las fechas no cuentan las canceladas ni las rechazadas.
-- "Borrar cliente" quita sus reservas, su aviso de cumpleaños y sus emails guardados. Si tiene una reserva aceptada que no ha pasado, hay que cancelarla antes. Las peticiones sin responder también se borran.
+- En la ficha hay una nota (500 caracteres) y la casilla "Habitual". Se ven junto a sus reservas en Hoy y en Reservas. El cliente puede pedir ver lo que se guarda sobre él: nada de datos de salud ni opiniones.
+- La nota va con el teléfono o el email. Si se corrige el de su única reserva, la nota pasa al nuevo.
+- Salir de la lista de espera no cuenta como cancelación.
+- "Borrar cliente" quita sus reservas, su nota, su aviso de cumpleaños y sus emails guardados. Si tiene una reserva aceptada que no ha pasado, hay que cancelarla antes. Las peticiones sin responder también se borran.
 - Quien reservó unas veces con teléfono y otras solo con email sale dos veces: para borrarlo, búscalo también por el email.
 - "Descargar clientes (CSV)" se abre con Excel. Un apóstrofo delante de un `+` o un `=` es a propósito: evita que Excel lo trate como fórmula. El fichero lleva datos personales: bórralo cuando no haga falta.
+
+## Alérgenos
+
+En la pestaña Carta, el botón "Alérgenos" abre una tabla con los platos y los 14 alérgenos de la normativa europea. Se guarda sola en el borrador y sale en la web al pulsar "Publicar".
+
+- Cada plato está "Sin revisar" hasta que se marca "Revisado". **La web solo dice algo de los revisados**: "Contiene: ..." o, si no hay ninguno marcado, "Sin ninguno de los 14 alérgenos declarables". Márcalo solo tras comprobar todos los ingredientes, también salsas, aceite y pan.
+- De un plato sin revisar la web no dice nada, aunque tenga alérgenos marcados. El panel avisa de cuántos están así.
+- Si cambia la receta o el proveedor, repasa ese plato: la marca "Revisado" no se quita sola.
+- "Marcar categoría como revisada" avisa antes de cuántos platos quedarían como "no contiene ninguno".
+- Con el teclado: flechas para moverse, Inicio y Fin para ir a los extremos, espacio para marcar.
+- Con algún plato revisado, la carta web añade "Alérgenos", un filtro plegado bajo las pestañas. Atenúa los platos que contienen lo elegido y etiqueta los que están sin revisar; no esconde ninguno. Se recuerda mientras la pestaña del navegador siga abierta.
+- La nota "Consulta los alérgenos con el personal." sale siempre.
+- Los datos para Google no llevan alérgenos: schema.org no tiene una propiedad para ellos.
+
+## Avisos al móvil del bar por Telegram
+
+En Ajustes, "Avisos al móvil (Telegram)" manda un mensaje al bar cuando entra una reserva por la web, cuando un cliente cancela y cuando queda sitio para alguien de la lista de espera. La tarjeta explica cómo crear el bot. Vale al guardar.
+
+- El servidor necesita salida a internet hacia `api.telegram.org`.
+- El mensaje lleva el tipo de aviso, el día, el servicio, la hora, cuántos son y el nombre de pila. Nunca el teléfono, el email, los apellidos ni el comentario. Aun así, ese nombre sale hacia Telegram: hay que contarlo en la política de privacidad.
+- El token es la contraseña del bot. Se guarda en `datos/ajustes-privados.json` y no vuelve al navegador: el panel solo enseña sus cuatro últimos caracteres. Si se filtra, anúlalo en BotFather (`/revoke`) y pon el nuevo con "Cambiar".
+- Solo se admite un identificador numérico, no un canal público `@nombre`.
+- Cada aviso se intenta una vez, con 5 segundos de límite. Si falla, la reserva sigue adelante y la tarjeta enseña el último fallo. Los emails al bar son independientes.
+- Si una misma acción deja sitio para varias personas en espera, llega un solo mensaje.
+- `PALANTE_TELEGRAM_URL` cambia la dirección solo para pruebas y solo admite `http://127.0.0.1:<puerto>`.
 
 ## Cambios guardados sobre una versión antigua
 
@@ -74,7 +134,7 @@ Cada borrador apunta sobre qué versión publicada se hizo. Si lo publicado camb
 | Tarjeta | Se aplica |
 |---|---|
 | Contacto en la web, Datos del bar, Horario de apertura | al pulsar "Publicar" |
-| Avisos de reservas, Reservas (admitirlas o no, aforo por servicio) | al guardar |
+| Avisos de reservas, Reservas (admitirlas o no, aforo por servicio), Avisos al móvil (Telegram) | al guardar |
 
 - Hay un solo borrador para todo lo público: "Publicar" y "Descartar" actúan a la vez sobre la carta, la galería, los textos y los ajustes pendientes.
 - Horario: un día sin horas sale como cerrado. Si no se rellena ninguno, la web no enseña horario. Una cena puede cerrar pasada la medianoche (hasta las 06:00).
@@ -95,13 +155,15 @@ En la pestaña Emails se cambian el asunto, el texto y la firma, y se apaga o en
 |---|---|---|
 | Reserva nueva | Al bar (email de avisos de Ajustes) | Al entrar una petición |
 | Petición recibida | Al cliente | Al enviar el formulario |
+| Lista de espera | Al cliente | Al apuntarse a la lista de espera |
 | Reserva confirmada / rechazada | Al cliente | Al aceptar o rechazar |
 | Reserva cancelada | Al cliente | Al cancelarla desde el panel, si se marca la casilla |
 | Recordatorio | Al cliente | El día anterior, desde las 9:00 |
 | Cumpleaños (apagado de inicio) | A quien marcó la casilla | 10 días antes, desde las 9:00 |
 
 - Al cliente solo se le escribe si dejó su email. Si no, el panel recuerda avisarle por teléfono.
-- Hay un aviso más al bar, cuando un cliente cancela. Tiene un texto fijo y no se apaga.
+- Hay un aviso más al bar, cuando un cliente cancela o sale de la lista de espera. Tiene un texto fijo y no se apaga.
+- Si la petición es para la lista de espera, el de reserva nueva lo dice en el asunto y en la primera línea.
 - El de reserva confirmada lleva `{enlace_calendario}`, con el que el cliente guarda la reserva en su calendario. Se puede quitar del texto.
 - Los datos como `{nombre}` se rellenan solos. Cada email admite los suyos; con otro, no deja guardar. El de cumpleaños tiene que llevar `{enlace_baja}`.
 - No reciben recordatorio las reservas sin confirmar ni las pedidas el mismo día anterior.
@@ -113,7 +175,7 @@ Los recordatorios y los cumpleaños los envía el servidor local al arrancar y c
 
 Se puede repetir: nunca envía dos veces lo mismo. En Cloudflare será una tarea programada (Cron Trigger) cada hora que ejecute esa misma función. Todo se calcula en hora de Madrid.
 
-Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, reservas a mano, clientes y galería: `node tools/comprobar-reglas.mjs`.
+Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, alérgenos, reservas a mano, lista de espera, cierres, calendario del panel, clientes, galería y avisos de Telegram: `node tools/comprobar-reglas.mjs`.
 
 ## Cancelar una reserva y darse de baja
 
@@ -135,9 +197,12 @@ Para comprobar las reglas con fechas fijas, también el fichero del calendario: 
   - `galeria.borrador.json`: cambios de la galería sin publicar (solo existe si los hay).
   - `ajustes.borrador.json`: ajustes sin publicar (solo existe si los hay).
   - `textos.borrador.json`: textos sin publicar (solo existe si los hay).
-  - `ajustes-privados.json`: contacto para los avisos, si se admiten reservas y aforo por servicio.
+  - `ajustes-privados.json`: contacto para los avisos, si se admiten reservas, aforo por servicio y el bot de Telegram, con su token.
+  - `telegram-estado.json`: el último fallo al avisar por Telegram (solo existe si lo hay).
   - `reservas.json`: peticiones de reserva.
   - `aforo.json`: servicios con un límite puesto a mano, distinto del aforo de Ajustes.
+  - `cierres.json`: días y servicios cerrados, con su motivo.
+  - `notas.json`: la nota y la marca de habitual de cada cliente.
   - `emails.json`: lo que se ha cambiado de los emails (los textos originales están en `tools/lib/emails.mjs`).
   - `contactos.json`: quien aceptó el email de cumpleaños, con el día y el mes y cuándo lo aceptó.
   - `correo/`: los emails guardados por la demo.
@@ -155,7 +220,9 @@ En las páginas, lo que hay entre `<!-- nombre:inicio -->` y `<!-- nombre:fin --
 - `tools/servidor-local.mjs`: servidor, contraseña y direcciones de la API.
 - `tools/lib/carta.mjs`, `galeria.mjs`, `ajustes.mjs`, `textos.mjs` y `reservas.mjs`: las reglas del negocio, sin ficheros ni red.
 - `tools/lib/borradores.mjs`: de qué versión publicada partió cada borrador. `clientes.mjs`: la lista de clientes, su borrado y el CSV.
+- `tools/lib/cierres.mjs`: qué está cerrado, por el bar o por el horario. `hoy.mjs`: la pantalla Hoy y el resumen del mes, que viaja en una sola petición.
 - `tools/lib/emails.mjs`: textos originales, validación y composición de los emails. `pendientes.mjs`: qué recordatorios y cumpleaños tocan. `contactos.mjs`: quién aceptó el de cumpleaños. `fechas.mjs`: hora de Madrid. `codigos.mjs`: códigos secretos de los enlaces.
+- `tools/lib/avisos.mjs`: ajustes y textos de los avisos de Telegram. `telegram.mjs`: los envía.
 - `tools/lib/calendario.mjs`: compone el fichero `.ics` de una reserva.
 - `tools/lib/correo.mjs`: une esas reglas con el almacén y con el transporte. Para enviar de verdad se cambia el transporte, un objeto con `enviar({ para, asunto, texto, html, referencia })`.
 - `tools/lib/hojas.mjs`: reparte los platos de la carta impresa en hojas A4.
@@ -166,6 +233,7 @@ En las páginas, lo que hay entre `<!-- nombre:inicio -->` y `<!-- nombre:fin --
 ## Qué no hace todavía
 
 - No envía emails de verdad: los guarda (ver Emails). Tampoco envía SMS ni WhatsApp.
+- No avisa sola a quien está en la lista de espera: lo decide el bar.
 - No hay otros idiomas, solo castellano.
 - No hay pedidos por QR ni pagos.
 - No está alojada en internet: funciona mientras el servidor esté arrancado en tu ordenador.

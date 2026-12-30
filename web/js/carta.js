@@ -1,5 +1,5 @@
-// Carta: marca la pestaña de la categoría que se está viendo.
-// Sin este fichero las pestañas siguen funcionando como enlaces a cada categoría.
+// Carta: pestañas y filtro de alérgenos.
+// Marca la pestaña de la categoría que se está viendo. Sin este fichero las pestañas siguen funcionando como enlaces a cada categoría.
 (() => {
   const lista = document.querySelector('.pestanas-lista');
   if (!lista || !('IntersectionObserver' in window)) return;
@@ -63,4 +63,93 @@
   window.addEventListener('scroll', () => { if (espera) esperarQuietud(); }, { passive: true });
 
   marcar(pestanas[0]);
+})();
+
+// Filtro de alérgenos. Solo está en la página si el bar ha revisado algún plato, y sin este fichero no se enseña.
+// Nunca esconde un plato ni da por seguro uno sin revisar: atenúa los que contienen algo de lo elegido y etiqueta los dos.
+(() => {
+  const filtro = document.getElementById('filtro');
+  if (!filtro) return;
+
+  const GUARDADO = 'palante-evitar'; // En esta pestaña del navegador; al cerrarla se olvida.
+  const casillas = [...filtro.querySelectorAll('input')];
+  const resumen = filtro.querySelector('[role="status"]');
+  const platos = [...document.querySelectorAll('.plato')];
+
+  function recordar(elegidos) {
+    try {
+      if (elegidos.length) sessionStorage.setItem(GUARDADO, elegidos.join(' '));
+      else sessionStorage.removeItem(GUARDADO);
+    } catch {
+      // Sin permiso para guardar: el filtro funciona igual, pero no se recuerda.
+    }
+  }
+  function recordados() {
+    try {
+      return (sessionStorage.getItem(GUARDADO) ?? '').split(' ');
+    } catch {
+      return [];
+    }
+  }
+
+  const nombreDe = (casilla) => casilla.parentElement.textContent.trim();
+  const juntar = (nombres) => (nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0]);
+  const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+  function etiquetar(plato, texto) {
+    let nota = plato.querySelector('.nota-filtro');
+    if (!texto) {
+      nota?.remove();
+      return;
+    }
+    if (!nota) {
+      nota = document.createElement('p');
+      nota.className = 'nota-filtro';
+      plato.firstElementChild.append(nota);
+    }
+    nota.textContent = texto;
+  }
+
+  function aplicar() {
+    const elegidas = casillas.filter((c) => c.checked);
+    let evitados = 0;
+    let sinRevisar = 0;
+    for (const plato of platos) {
+      const revisado = plato.dataset.alergenos !== undefined;
+      const suyos = (plato.dataset.alergenos ?? '').split(' ');
+      const tiene = elegidas.filter((c) => suyos.includes(c.value)).map(nombreDe);
+      const dudoso = elegidas.length > 0 && !revisado;
+      evitados += tiene.length ? 1 : 0;
+      sinRevisar += dudoso ? 1 : 0;
+      plato.classList.toggle('evitado', tiene.length > 0);
+      etiquetar(plato, tiene.length ? `Contiene ${juntar(tiene)}` : dudoso ? 'Sin revisar: pregunta al personal' : '');
+    }
+    recordar(elegidas.map((c) => c.value));
+    if (!elegidas.length) {
+      resumen.replaceChildren();
+      return;
+    }
+    const quedan = platos.length - evitados - sinRevisar;
+    const quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.textContent = 'Quitar el filtro';
+    quitar.addEventListener('click', () => {
+      for (const casilla of casillas) casilla.checked = false;
+      aplicar();
+      filtro.querySelector('summary').focus();
+    });
+    resumen.replaceChildren(
+      `Evitando ${juntar(elegidas.map(nombreDe))}: ${quedan === 1 ? 'queda' : 'quedan'} ${quedan} de ${contar(platos.length, 'plato', 'platos')}. `
+      + `${elegidas.length > 1 ? contar(evitados, 'contiene alguno', 'contienen alguno') : contar(evitados, 'lo contiene', 'lo contienen')}${sinRevisar ? ` y ${contar(sinRevisar, 'está', 'están')} sin revisar: pregunta al personal` : ''}. `,
+      quitar,
+    );
+  }
+
+  const antes = recordados();
+  for (const casilla of casillas) {
+    casilla.checked = antes.includes(casilla.value);
+    casilla.addEventListener('change', aplicar);
+  }
+  filtro.hidden = false;
+  if (casillas.some((c) => c.checked)) aplicar();
 })();

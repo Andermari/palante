@@ -3,7 +3,6 @@
 window.abrirEnlace = ({ parametro, ruta, cargando, errorEnlace, pintar }) => {
   const $ = (id) => document.getElementById(id);
   const boton = $('accion');
-  const rotulo = boton.textContent;
   const codigo = new URLSearchParams(window.location.search).get(parametro) || 'vacio';
 
   // Enseña el mensaje; con "llamar", también el teléfono, y con "accion", el botón.
@@ -36,6 +35,7 @@ window.abrirEnlace = ({ parametro, ruta, cargando, errorEnlace, pintar }) => {
 
   boton.addEventListener('click', async () => {
     if (boton.disabled) return;
+    const rotulo = boton.textContent;
     boton.disabled = true;
     boton.textContent = 'Un momento…';
     const datos = await pedir('POST');
