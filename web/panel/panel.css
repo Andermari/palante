@@ -33,6 +33,7 @@
 .p-lateral { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid var(--linea); }
 .p-lateral .marca { padding: 10px 0 10px 20px; }
 @media (min-width: 350px) { .p-lateral .marca { white-space: nowrap; } }
+@media (max-width: 349px) { .p-lateral .marca img { display: none; } }
 .p-pestanas { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 24px; padding: 0 20px; border-top: 1px solid var(--linea); }
 .p-pestanas a {
   display: flex; align-items: center; min-height: 52px; margin-bottom: -1px; border-bottom: 1px solid transparent;
@@ -141,6 +142,66 @@
 .p-decision { display: flex; flex-direction: column; gap: 12px; }
 .p-decision .opciones span { padding: 0 10px; height: 44px; font-size: 14px; line-height: 1.2; text-align: center; }
 
+/* ---------- Ajustes ---------- */
+.p-ajustes, .p-ajustes > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.p-tarjeta { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; border: 1px solid var(--linea); border-radius: 16px; }
+.p-tarjeta h2 { margin-bottom: 4px; font-size: 20px; font-weight: 600; line-height: 1.5; letter-spacing: -0.01em; }
+.p-tarjeta .boton { align-self: flex-start; height: 44px; padding: 0 22px; font-size: 15px; }
+.p-tarjeta .p-casilla { align-self: flex-start; min-height: 24px; }
+.p-tarjeta input:disabled { border-color: var(--linea); background: var(--superficie); color: var(--texto-2); }
+.p-direccion { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: start; }
+#a-reservas-aforo { width: 120px; }
+
+.p-interruptor { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 500; cursor: pointer; }
+.p-interruptor input {
+  -webkit-appearance: none; appearance: none; flex: none; display: flex; align-items: center;
+  width: 52px; height: 32px; margin: 0; padding: 2px; border-radius: 999px; background: var(--borde); cursor: pointer;
+}
+.p-interruptor input::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--fondo); }
+.p-interruptor input:checked { background: var(--texto); }
+.p-interruptor input:checked::before { margin-left: 20px; }
+
+/* Horario: por defecto, un día debajo de otro; si la tarjeta es ancha, una tabla. */
+.p-horario { container-type: inline-size; }
+#dias { border-top: 1px solid var(--linea); }
+.p-horario-titulos { display: none; }
+.p-dia {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'nombre cerrado' 'comida cena' 'error error';
+  gap: 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--linea);
+}
+.p-dia-nombre { grid-area: nombre; font-weight: 500; }
+.p-dia .p-cerrado { grid-area: cerrado; place-self: center end; color: var(--texto-2); }
+.p-comida { grid-area: comida; }
+.p-cena { grid-area: cena; }
+.p-dia .error { grid-area: error; }
+.p-tramo-rotulo { display: block; margin-bottom: 4px; font-size: 13px; color: var(--texto-2); }
+.p-horas {
+  display: flex; align-items: center; height: 44px; border: 1px solid var(--borde); border-radius: 12px;
+  background: var(--fondo); font-size: 14px; color: var(--texto-2);
+}
+.p-horas input {
+  flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 11px;
+  background: transparent; font-size: 16px; text-align: center; color: var(--texto);
+}
+.p-horas input:focus-visible { outline-offset: -1px; }
+.p-horas ::placeholder { color: var(--texto-2); opacity: 1; }
+.p-horas:has(input:disabled) { border-color: var(--linea); background: var(--superficie); }
+.p-horas:has([aria-invalid]) { border-color: var(--error); }
+
+@container (min-width: 420px) {
+  .p-horario-titulos, .p-dia { display: grid; grid-template-columns: 92px repeat(2, minmax(0, 1fr)) 64px; gap: 8px; }
+  #dias { border: 0; }
+  .p-horario-titulos { font-size: 14px; font-weight: 500; color: var(--texto-2); }
+  .p-dia { grid-template-areas: 'nombre comida cena cerrado' 'error error error error'; row-gap: 0; padding: 8px 0 0; border: 0; }
+  .p-dia .error { padding-top: 4px; }
+  .p-dia-nombre { font-size: 15px; }
+  .p-dia .p-cerrado { justify-self: start; padding-left: 4px; }
+  .p-cerrado span, .p-tramo-rotulo, .p-horas span { display: none; }
+  .p-horas, .p-horas:has(input:disabled) { gap: 4px; border: 0; background: transparent; }
+  .p-horas input { border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo); font-size: 15px; }
+  .p-horas input[aria-invalid] { border-color: var(--error); }
+}
+
 /* ---------- Mensaje y diálogo ---------- */
 .p-mensaje {
   position: fixed; left: 50%; bottom: 20px; z-index: 30; transform: translateX(-50%);
@@ -209,9 +270,11 @@
   }
   .p-edicion h2 { font-size: 22px; }
   .p-alergenos .p-casilla { min-height: 36px; }
+  .p-ajustes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .p-ajustes > div { gap: 20px; }
   #sin-plato { display: flex; flex-direction: column; gap: 12px; }
 }
 
 /* Hueco al final para que el mensaje flotante no tape los últimos botones. */
-#vista-reservas .p-principal, .p-vista-carta { padding-bottom: 88px; }
+#vista-reservas .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
 @media (min-width: 1100px) { .p-vista-carta { padding-bottom: 0; } .p-vista-carta .p-principal { padding-bottom: 88px; } }

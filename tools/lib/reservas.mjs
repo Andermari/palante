@@ -2,7 +2,6 @@
 import { ErrorDatos } from './errores.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
-export const AFORO_NORMAL = 60;
 const SERVICIOS = ['comida', 'cena'];
 const ESTADOS = ['pendiente', 'aceptada', 'rechazada'];
 const PESOS = [1, 0.5]; // 1: menú o carta. 0,5: bocadillo o algo ligero.
@@ -97,12 +96,12 @@ export function validarAforo(datos) {
 }
 
 const claveAforo = (fecha, servicio) => `${fecha} ${servicio}`;
-export const limiteDe = (aforo, fecha, servicio) => aforo[claveAforo(fecha, servicio)] ?? AFORO_NORMAL;
 
-// Solo se guardan los servicios con un límite distinto del normal.
-export function fijarLimite(aforo, { fecha, servicio, limite }) {
+// "aforo" son los límites puestos a mano para un día y servicio; "normal", el de Ajustes, vale para el resto.
+// Fijar un límite igual al normal quita el puesto a mano.
+export function fijarLimite(aforo, normal, { fecha, servicio, limite }) {
   const { [claveAforo(fecha, servicio)]: _, ...resto } = aforo;
-  return limite === AFORO_NORMAL ? resto : { ...resto, [claveAforo(fecha, servicio)]: limite };
+  return limite === normal ? resto : { ...resto, [claveAforo(fecha, servicio)]: limite };
 }
 
 // Plazas que ocupa una reserva: pendiente, 1 por comensal; aceptada, según su peso; rechazada, 0.
@@ -111,14 +110,14 @@ export function plazas({ estado, comensales, peso }) {
   return estado === 'aceptada' ? comensales * peso : 0;
 }
 
-export function resumenServicio(reservas, aforo, fecha, servicio) {
+export function resumenServicio(reservas, { aforo, normal }, fecha, servicio) {
   const lista = reservas
     .filter((r) => r.fecha === fecha && r.servicio === servicio)
     .sort((a, b) => a.hora.localeCompare(b.hora) || a.creada.localeCompare(b.creada));
   const sumar = (estado) => lista.filter((r) => r.estado === estado).reduce((suma, r) => suma + plazas(r), 0);
   const aceptadas = sumar('aceptada');
   const pendientes = sumar('pendiente');
-  const limite = limiteDe(aforo, fecha, servicio);
+  const limite = aforo[claveAforo(fecha, servicio)] ?? normal;
   const ocupadas = aceptadas + pendientes;
   return {
     fecha,

@@ -127,7 +127,56 @@ Palante/
 5. **Sin empezar:** paso a Cloudflare (funciones y D1), emails de aviso, pedidos por QR, multi-bar real.
 6. `DESIGN.md` existe solo como documento de la conversación y está desfasado (dirección "Barra" antes del afinado). Lo vigente es el apartado "Diseño" de este resumen.
 
-## 7. Reglas de trabajo con Ander
+## 7. Backend y hoja de ruta (decidido el 30-12-2026)
+
+**Alcance:** de momento el producto es **solo para El Palante**. Se mantiene `bar_id` en el diseño de datos, pero no se construye nada multi-bar (alta de bares, cobros, panel de control de varios bares).
+
+**Backend final:** lo mismo que la demo, cambiando el almacenamiento. Web estática en Cloudflare, API en funciones JS, datos en D1 (SQLite). Las reglas de `tools/lib/` se reutilizan sin tocar; solo se reescribe `almacen.mjs`. En Cloudflare una función no puede reescribir un fichero publicado, así que la carta se generará desde la base de datos y se guardará en caché hasta el siguiente "Publicar". El envío de emails necesita un servicio aparte. Todo lo de Cloudflare está dicho de memoria: confirmar en su documentación antes de construir.
+
+**Pestaña Ajustes del panel** (mockup en el lienzo, "Panel · Ajustes", pendiente de aprobar):
+
+| Bloque | Qué se cambia | Se aplica |
+|---|---|---|
+| Contacto en la web | Teléfono y email públicos | Al pulsar Publicar |
+| Avisos de reservas | Móvil y email del gestor, con casilla "usar los mismos" | Al guardar |
+| Reservas | Interruptor para admitir reservas y aforo por servicio (hoy 60 fijo en código) | Al guardar |
+| Datos del bar | Nombre y dirección | Al pulsar Publicar |
+| Horario de apertura | Comida y cena por día, y cerrado | Al pulsar Publicar |
+
+El teléfono, el email, la dirección y el horario dejan de estar escritos a mano en las páginas y salen de los ajustes (también en el JSON-LD).
+
+**Mejoras elegidas por Ander, por fases**
+
+Fase 1, en la demo local (no depende de nada externo):
+- Ajustes y portada nueva (cuando apruebe los mockups).
+- Front: fotos optimizadas en varios tamaños, botón fijo de Llamar y Reservar en móvil, galería ampliable, filtro de alérgenos (cuando el bar los rellene).
+- Carta: sugerencias fuera de carta que caducan solas, cambios programados por fecha.
+- Panel: registro de actividad y deshacer la última publicación, estadísticas para el bar, QR por mesa.
+- Páginas legales (aviso legal, privacidad, cookies) como plantilla a validar por la gestoría, y formulario de contacto.
+- Reserva: añadir al calendario.
+
+Fase 2, al pasar a Cloudflare y tener dominio:
+- Antispam en el formulario, acceso más seguro (recuperar contraseña, segundo paso), varios usuarios con permisos.
+- Emails desde el dominio del bar: confirmación y recordatorio al cliente con enlace para cancelar, lista de espera, historial de clientes.
+- Copias diarias y avisos de caída. Analítica de visitas (si es sin cookies, puede sobrar el aviso de cookies).
+
+Fase 3, después de publicar:
+- Sincronizar horario y datos con la ficha de Google, pedir opinión tras la visita, noticias y eventos.
+- Páginas SEO (grupos, bacalao, ambiente familiar) y versión en euskera.
+
+**SEO, prioridad transversal** (Ander pide "especial fijación"). Toda pantalla o función nueva se revisa también por su efecto en el SEO:
+- Fase 1: fotos optimizadas y medidas de velocidad (LCP, CLS) en cada página; horario, dirección y contacto de Ajustes volcados en el JSON-LD; enlaces internos entre portada, carta y páginas nuevas; migas de pan y títulos revisados; página 404 útil.
+- Fase 2 (con dominio): dominio definitivo en canonical, sitemap y JSON-LD; alta en Google Search Console y envío del sitemap; redirecciones; `hreflang` al añadir euskera.
+- Fase 3: páginas por búsqueda (grupos, bacalao, ambiente familiar, noticias y eventos); ficha de Google con el mismo nombre, dirección y teléfono que la web; reseñas; revisión mensual de qué búsquedas traen visitas.
+- Regla: el contenido sale siempre escrito en el HTML, nunca pintado solo con JavaScript.
+
+**Campañas de cumpleaños** (idea de Ander): pedir el cumpleaños para felicitar y captar. Condiciones propuestas: campo opcional, solo día y mes (sin año), con una casilla de consentimiento para publicidad separada de la de la reserva y enlace de baja en cada email. Es tratamiento de datos con fines comerciales: lo debe validar la gestoría del bar. Va en la fase 2 porque necesita emails e historial.
+
+**Descartado o aplazado:** asistente de alta de bares, importar carta, plantillas por bar, subdominios, cobro automático, marca blanca, confirmación automática de reservas y "agotado en un toque". El "panel de control" de Ander no tiene sentido con un solo bar; queda aplazado.
+
+**Sin decidir:** el borrado automático de reservas antiguas no se eligió, pero con historial de clientes y cumpleaños hará falta fijar un plazo de conservación.
+
+## 8. Reglas de trabajo con Ander
 
 - Pasos pequeños, con el objetivo de cada paso claro, y todo explicado: quiere aprender y no perder el control.
 - Respuestas cortas.

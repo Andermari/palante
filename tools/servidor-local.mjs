@@ -13,7 +13,11 @@ import { dirname, extname, join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { generarHtml } from './generar-carta.mjs';
+import { generarPaginas, PAGINAS } from './generar-sitio.mjs';
+import {
+  ajustesCambiados, cambiarPrivados, cambiarPublicos, contactoAvisos, enmascararEmail, esPublico, PRIVADOS_INICIALES,
+  validarPublicos,
+} from './lib/ajustes.mjs';
 import { crearAlmacen } from './lib/almacen.mjs';
 import { anadirPlato, contarCambios, eliminarPlato, modificarPlato, serializarCarta, vistaPanel } from './lib/carta.mjs';
 import { ErrorDatos } from './lib/errores.mjs';
@@ -93,6 +97,63 @@ function cerrarSesion({ req, res }) {
   return { sesion: false };
 }
 
+// ---------- Ajustes ----------
+const leerAjustes = () => {
+  const publicados = validarPublicos(almacen.leerAjustes());
+  return { publicados, borrador: almacen.leerBorradorAjustes() ?? publicados };
+};
+const leerPrivados = () => ({ ...PRIVADOS_INICIALES, ...almacen.leerPrivados() });
+
+const verAjustes = () => {
+  const { borrador, publicados } = leerAjustes();
+  return { ...verPendientes(), cambiados: ajustesCambiados(borrador, publicados), ...borrador, ...leerPrivados() };
+};
+
+function cambiarAjustes({ id: bloque, datos }) {
+  if (!esPublico(bloque)) {
+    almacen.guardarPrivados(cambiarPrivados(leerPrivados(), bloque, datos));
+    return verAjustes();
+  }
+  const { borrador, publicados } = leerAjustes();
+  const nuevos = cambiarPublicos(borrador, bloque, datos);
+  if (ajustesCambiados(nuevos, publicados).length) almacen.guardarBorradorAjustes(nuevos);
+  else almacen.borrarBorradorAjustes();
+  return verAjustes();
+}
+
+// ---------- Publicar: la carta y los ajustes públicos van juntos ----------
+function verPendientes() {
+  const cartas = leerCartas();
+  const ajustes = leerAjustes();
+  const { total, ...platos } = contarCambios(cartas.borrador, cartas.publicada);
+  const deAjustes = ajustesCambiados(ajustes.borrador, ajustes.publicados).length;
+  return { cambios: total + deAjustes, detalle: { ...platos, ajustes: deAjustes } };
+}
+
+function borrarBorradores() {
+  almacen.borrarBorrador();
+  almacen.borrarBorradorAjustes();
+}
+
+function publicar() {
+  const { cambios } = verPendientes();
+  if (cambios) {
+    const ajustes = leerAjustes().borrador;
+    const carta = { ...leerCartas().borrador, bar: ajustes.bar.nombre };
+    // Las páginas se generan antes de escribir nada: si algo falla, la web se queda como estaba.
+    const paginas = generarPaginas({ carta, ajustes }, almacen.leerPaginas(PAGINAS));
+    almacen.publicar({ textoCarta: serializarCarta(carta), ajustes, paginas });
+    borrarBorradores();
+    console.log(`Web publicada: ${cambios} ${cambios === 1 ? 'cambio' : 'cambios'}.`);
+  }
+  return { publicados: cambios, ...verCarta() };
+}
+
+function descartar() {
+  borrarBorradores();
+  return verCarta();
+}
+
 // ---------- Carta ----------
 const leerCartas = () => {
   const publicada = almacen.leerPublicada();
@@ -102,12 +163,12 @@ const leerCartas = () => {
 function guardarBorrador(carta, publicada) {
   if (contarCambios(carta, publicada).total) almacen.guardarBorrador(carta);
   else almacen.borrarBorrador();
-  return vistaPanel(carta, publicada);
+  return verCarta();
 }
 
 const verCarta = () => {
   const { borrador, publicada } = leerCartas();
-  return vistaPanel(borrador, publicada);
+  return { ...verPendientes(), ...vistaPanel(borrador, publicada) };
 };
 
 function crearPlato({ res, datos }) {
@@ -125,23 +186,6 @@ function cambiarPlato({ id, datos }) {
 function quitarPlato({ id }) {
   const { borrador, publicada } = leerCartas();
   return guardarBorrador(eliminarPlato(borrador, id), publicada);
-}
-
-function publicarCarta() {
-  const { borrador, publicada } = leerCartas();
-  const { total } = contarCambios(borrador, publicada);
-  if (total) {
-    // La página se genera antes de escribir nada: si algo falla, la web se queda como estaba.
-    almacen.publicar(serializarCarta(borrador), generarHtml(borrador, almacen.leerHtml()));
-    almacen.borrarBorrador();
-    console.log(`Carta publicada: ${total} ${total === 1 ? 'cambio' : 'cambios'}.`);
-  }
-  return { publicados: total, ...verCarta() };
-}
-
-function descartarCarta() {
-  almacen.borrarBorrador();
-  return verCarta();
 }
 
 // ---------- Reservas ----------
@@ -166,17 +210,27 @@ function limitarPeticiones({ req, res }) {
 const verServicio = (fecha, servicio) => {
   const reservas = almacen.leerReservas();
   return {
-    ...resumenServicio(reservas, almacen.leerAforo(), fecha, servicio),
+    ...resumenServicio(reservas, { aforo: almacen.leerAforo(), normal: leerPrivados().reservas.aforo }, fecha, servicio),
     pendientes: serviciosConPendientes(reservas, ahoraEnElBar().fecha),
   };
 };
 
+const verEstado = () => ({ admite: leerPrivados().reservas.admitir });
+
 function pedirReserva({ res, datos }) {
+  const { publicados } = leerAjustes();
+  if (!verEstado().admite) {
+    throw new ErrorDatos(
+      `Ahora mismo no admitimos reservas por la web. Llámanos al ${publicados.contacto.telefono}.`,
+      { estado: 503 },
+    );
+  }
   const reserva = nuevaReserva(datos, { id: randomUUID(), instante: new Date() });
   almacen.guardarReservas([...almacen.leerReservas(), reserva]);
   const { fecha, servicio, hora, comensales, nombre, telefono } = reserva;
+  const avisarA = enmascararEmail(contactoAvisos(leerPrivados(), publicados).email);
   console.log(
-    `Aviso al bar: nueva petición de reserva de ${nombre}, ${fecha}, ${servicio}, ${hora}, ` +
+    `Aviso al bar (iría a ${avisarA}): nueva petición de reserva de ${nombre}, ${fecha}, ${servicio}, ${hora}, ` +
     `${comensales} ${comensales === 1 ? 'comensal' : 'comensales'}, teléfono acabado en ${telefono.replace(/\D/g, '').slice(-3)}.`,
   );
   res.statusCode = 201;
@@ -198,7 +252,7 @@ function cambiarReserva({ id, datos }) {
 
 function cambiarAforo({ datos }) {
   const cambio = validarAforo(datos);
-  almacen.guardarAforo(fijarLimite(almacen.leerAforo(), cambio));
+  almacen.guardarAforo(fijarLimite(almacen.leerAforo(), leerPrivados().reservas.aforo, cambio));
   return verServicio(cambio.fecha, cambio.servicio);
 }
 
@@ -209,12 +263,15 @@ const RUTAS = [
   ['POST', /^\/api\/sesion$/, abrirSesion, { publica: true }],
   ['DELETE', /^\/api\/sesion$/, cerrarSesion, { publica: true }],
   ['GET', /^\/api\/carta$/, verCarta],
-  ['POST', /^\/api\/carta\/publicar$/, publicarCarta, { sinCuerpo: true }],
-  ['POST', /^\/api\/carta\/descartar$/, descartarCarta, { sinCuerpo: true }],
+  ['POST', /^\/api\/carta\/publicar$/, publicar, { sinCuerpo: true }],
+  ['POST', /^\/api\/carta\/descartar$/, descartar, { sinCuerpo: true }],
   ['POST', /^\/api\/platos$/, crearPlato],
   ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato],
   ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
+  ['GET', /^\/api\/ajustes$/, verAjustes],
+  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|avisos|reservas)$/, cambiarAjustes],
   ['GET', /^\/api\/reservas$/, verReservas],
+  ['GET', /^\/api\/reservas\/estado$/, verEstado, { publica: true }],
   ['POST', /^\/api\/reservas$/, pedirReserva, { publica: true, antes: limitarPeticiones }],
   ['PUT', /^\/api\/reservas\/(.+)$/, cambiarReserva],
   ['PUT', /^\/api\/aforo$/, cambiarAforo],

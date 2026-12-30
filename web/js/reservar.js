@@ -1,4 +1,5 @@
 // Formulario de reserva: valida los campos y envía la petición al bar (POST /api/reservas).
+// Si el bar ha apagado las reservas por la web, enseña el teléfono en lugar del formulario.
 // Si no hay servidor (página abierta como fichero o alojada sin él) o falla, avisa de que hay que llamar.
 (() => {
   const form = document.getElementById('form-reserva');
@@ -12,6 +13,22 @@
   const enElBar = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
   const hoy = () => enElBar().slice(0, 10);
   const ahora = () => enElBar().slice(11, 16);
+
+  // Devuelve true si las reservas están apagadas. Si no hay servidor que lo diga, el formulario se queda.
+  const comprobarCerradas = async () => {
+    if (!window.location.protocol.startsWith('http')) return false;
+    let estado = {};
+    try {
+      estado = await (await fetch('/api/reservas/estado', { signal: AbortSignal.timeout(10000) })).json();
+    } catch {
+      // Sin servidor o sin conexión.
+    }
+    const cerradas = estado.admite === false;
+    document.getElementById('aviso-cerradas').hidden = !cerradas;
+    for (const id of ['form-reserva', 'entradilla-reserva', 'pasos-reserva']) document.getElementById(id).hidden = cerradas;
+    return cerradas;
+  };
+  comprobarCerradas();
 
   form.noValidate = true; // Los mensajes los ponemos nosotros, junto a cada campo.
   campos.fecha.min = hoy();
@@ -126,6 +143,8 @@
     } else if (reglas[resultado.campo]) {
       mostrarError(resultado.campo, resultado.error);
       controles(resultado.campo)[0].focus();
+    } else if (await comprobarCerradas()) {
+      document.getElementById('aviso-cerradas').focus(); // Las han apagado mientras se rellenaba.
     } else {
       aviso.hidden = false;
       aviso.focus();

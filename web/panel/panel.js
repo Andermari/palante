@@ -1,4 +1,4 @@
-// Panel del gerente: carta y reservas. Habla con la API del servidor (/api/...).
+// Panel del gerente: carta, reservas y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -146,7 +146,7 @@
   });
 
   $('cerrar-sesion').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario())) return;
+    if (!(await puedeDejarFormulario()) || !(await puedeDejarAjustes())) return;
     try {
       await enCola(() => api('DELETE', 'sesion'));
       window.location.replace(window.location.pathname); // Recargar borra de la página los datos que se veían.
@@ -156,7 +156,7 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['carta', 'reservas'];
+  const VISTAS = ['carta', 'reservas', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
@@ -169,10 +169,33 @@
       if (v === vista) enlace.setAttribute('aria-current', 'page');
       else enlace.removeAttribute('aria-current');
     }
-    if (vista === 'carta') cargarCarta();
-    else cargarReservas();
+    // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
+    if (vista !== 'reservas') $(`vista-${vista}`).querySelector('.p-cabecera').after($('barra-publicar'));
+    $('barra-publicar').hidden = !pendiente;
+    ({ carta: cargarCarta, reservas: cargarReservas, ajustes: cargarAjustes })[vista]();
   }
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
+
+  // ---------- Cambios sin publicar: carta y ajustes juntos ----------
+  let pendiente = null; // { cambios, detalle } de la última respuesta del servidor.
+
+  function pintarBarra({ cambios, detalle }) {
+    pendiente = { cambios, detalle };
+    const [titulo, resto] = $('cambios').children;
+    const partes = [
+      detalle.anadidos && plural(detalle.anadidos, 'plato añadido', 'platos añadidos'),
+      detalle.modificados && plural(detalle.modificados, 'plato modificado', 'platos modificados'),
+      detalle.eliminados && plural(detalle.eliminados, 'plato eliminado', 'platos eliminados'),
+      detalle.ajustes && plural(detalle.ajustes, 'ajuste', 'ajustes'),
+    ].filter(Boolean);
+    $('barra-publicar').hidden = false;
+    titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : 'Todo publicado.';
+    resto.textContent = cambios
+      ? `${partes.join(', ')}. La web sigue mostrando la versión anterior.`
+      : 'La web muestra lo mismo que ves aquí.';
+    // No se usa "disabled": el botón tiene que responder aunque el último cambio se esté guardando todavía.
+    for (const id of ['publicar', 'descartar']) $(id).setAttribute('aria-disabled', String(!cambios));
+  }
 
   // ---------- Carta ----------
   let carta = null; // Lo último que ha devuelto el servidor.
@@ -195,26 +218,10 @@
   function aplicarCarta(nueva) {
     carta = nueva;
     categoria ??= carta.categorias[0].id;
-    pintarBarra();
+    pintarBarra(carta);
     pintarCategorias();
     pintarPlatos();
     refrescarFormulario();
-  }
-
-  function pintarBarra() {
-    const { cambios, detalle } = carta;
-    const [titulo, resto] = $('cambios').children;
-    const partes = [
-      detalle.anadidos && plural(detalle.anadidos, 'añadido', 'añadidos'),
-      detalle.modificados && plural(detalle.modificados, 'modificado', 'modificados'),
-      detalle.eliminados && plural(detalle.eliminados, 'eliminado', 'eliminados'),
-    ].filter(Boolean);
-    titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : 'Todo publicado.';
-    resto.textContent = cambios
-      ? `${partes.join(', ')}. La web sigue mostrando la carta anterior.`
-      : 'La web muestra esta misma carta.';
-    // No se usa "disabled": el botón tiene que responder aunque el último cambio se esté guardando todavía.
-    for (const id of ['publicar', 'descartar']) $(id).setAttribute('aria-disabled', String(!cambios));
   }
 
   function pintarCategorias() {
@@ -368,17 +375,18 @@
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
   $('publicar').addEventListener('click', async () => {
-    if (!(await puedeDejarFormulario('publicar'))) return;
+    if (!(await puedeDejarFormulario('publicar')) || !(await puedeDejarAjustes('publicar'))) return;
     await cola;
     if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
-    if (!carta?.cambios) return avisar('No hay cambios que publicar.');
+    if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
     try {
       await enCola(async () => {
         const { publicados, ...nueva } = await api('POST', 'carta/publicar');
         aplicarCarta(nueva);
+        const [pagina, rotulo] = vista === 'carta' ? ['carta', 'Ver la carta'] : ['index', 'Ver la web'];
         avisar(
-          `Carta publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
-          crear('a', { href: '../carta.html', target: '_blank', rel: 'noopener' }, 'Ver la carta'),
+          `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
+          crear('a', { href: `../${pagina}.html`, target: '_blank', rel: 'noopener' }, rotulo),
         );
       });
     } catch (error) {
@@ -388,10 +396,10 @@
 
   $('descartar').addEventListener('click', async () => {
     await cola;
-    if (!carta?.cambios) return avisar('No hay cambios que descartar.');
+    if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(carta.cambios, 'cambio', 'cambios')} sin publicar y volverás a la carta que se ve en la web.`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta y de los ajustes, y volverás a lo que se ve en la web.`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -402,6 +410,7 @@
         filas.clear();
         cerrarFormulario();
         aplicarCarta(nueva);
+        if (tarjetasPintadas()) aplicarAjustes(await api('GET', 'ajustes'), { repintar: PUBLICOS });
       });
       avisar('Cambios descartados.');
     } catch (error) {
@@ -544,7 +553,8 @@
   });
 
   window.addEventListener('beforeunload', (e) => {
-    if (!$('panel').hidden && editando && camposTocados().length) e.preventDefault();
+    if ($('panel').hidden) return;
+    if ((editando && camposTocados().length) || tarjetasTocadas().length) e.preventDefault();
   });
 
   // ---------- Reservas ----------
@@ -728,6 +738,239 @@
     const mirando = !$('panel').hidden && vista === 'reservas' && !document.hidden && !$('dialogo').open;
     if (mirando && !$('servicio').hidden) cargarReservas({ callado: true });
   }, 15000);
+
+  // ---------- Ajustes ----------
+  // Cada tarjeta es un formulario que guarda su bloque. Lo público pasa por el borrador; lo privado vale al guardar.
+  const PUBLICOS = ['contacto', 'bar', 'horario'];
+  const DIAS = [
+    ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'],
+    ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo'],
+  ];
+  const TRAMOS = [['comida', 'Comida'], ['cena', 'Cena']];
+  const tarjetas = [...document.querySelectorAll('.p-tarjeta')];
+  const inicial = new Map(); // bloque -> lo que había al pintar la tarjeta, para saber si se ha tocado
+
+  const campoDia = (dia, tramo, momento) => $('form-horario').elements[`${dia}.${tramo}.${momento}`];
+  const cerradoDia = (dia) => $('form-horario').elements[`${dia}.cerrado`];
+
+  // "9", "930", "9.30" y "9:30" se entienden como 09:00 y 09:30. Lo que no parece una hora se deja como está.
+  function leerHora(texto) {
+    const limpio = texto.trim();
+    const partes = /^(\d{1,2})(?:[:.,h ]?(\d{2}))?$/.exec(limpio);
+    return partes ? `${partes[1].padStart(2, '0')}:${partes[2] ?? '00'}` : limpio;
+  }
+
+  function crearDia([dia, nombre]) {
+    const hora = (tramo, momento, rotulo) => crear('input', {
+      type: 'text', inputmode: 'numeric', maxlength: 5, autocomplete: 'off', placeholder: '--:--',
+      name: `${dia}.${tramo}.${momento}`, 'aria-label': `${nombre}, ${tramo}, ${rotulo}`, 'aria-describedby': `error-${dia}`,
+      onchange: (e) => { e.target.value = leerHora(e.target.value); },
+    });
+    return crear('div', { class: 'p-dia', role: 'group', 'aria-label': nombre },
+      crear('span', { class: 'p-dia-nombre' }, nombre),
+      ...TRAMOS.map(([tramo, rotulo]) => crear('div', { class: `p-tramo p-${tramo}` },
+        crear('span', { class: 'p-tramo-rotulo', 'aria-hidden': 'true' }, rotulo),
+        crear('div', { class: 'p-horas' },
+          hora(tramo, 'abre', 'abre'), crear('span', { 'aria-hidden': 'true' }, 'a'), hora(tramo, 'cierra', 'cierra')))),
+      crear('label', { class: 'p-casilla p-cerrado' },
+        crear('input', { type: 'checkbox', name: `${dia}.cerrado`, 'aria-label': `${nombre}, cerrado`, onchange: ajustarDesactivados }),
+        crear('span', {}, 'Cerrado')),
+      crear('p', { class: 'error', id: `error-${dia}`, hidden: true }));
+  }
+  $('dias').append(...DIAS.map(crearDia));
+
+  // Un día cerrado no necesita horas, ni los avisos otro contacto si se usa el de la web.
+  function ajustarDesactivados() {
+    for (const [dia] of DIAS) {
+      for (const [tramo] of TRAMOS) {
+        for (const momento of ['abre', 'cierra']) campoDia(dia, tramo, momento).disabled = cerradoDia(dia).checked;
+      }
+    }
+    const { mismos, telefono, email } = $('form-avisos').elements;
+    telefono.disabled = mismos.checked;
+    email.disabled = mismos.checked;
+  }
+  $('form-avisos').elements.mismos.addEventListener('change', () => {
+    limpiarTarjeta('avisos');
+    ajustarDesactivados();
+  });
+
+  const camposTexto = (bloque) => [...$(`form-${bloque}`).elements].filter((c) => c.name && c.type !== 'checkbox');
+
+  function leerTarjeta(bloque) {
+    if (bloque === 'horario') {
+      return Object.fromEntries(DIAS.map(([dia]) => [dia, {
+        cerrado: cerradoDia(dia).checked,
+        ...Object.fromEntries(TRAMOS.map(([tramo]) => [tramo, {
+          abre: leerHora(campoDia(dia, tramo, 'abre').value),
+          cierra: leerHora(campoDia(dia, tramo, 'cierra').value),
+        }])),
+      }]));
+    }
+    const { elements } = $(`form-${bloque}`);
+    if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
+    const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
+    return bloque === 'avisos' ? { mismos: elements.mismos.checked, ...textos } : textos;
+  }
+
+  function pintarTarjeta(bloque, datos) {
+    const { elements } = $(`form-${bloque}`);
+    if (bloque === 'horario') {
+      for (const [dia] of DIAS) {
+        cerradoDia(dia).checked = datos?.[dia].cerrado ?? false;
+        for (const [tramo] of TRAMOS) {
+          for (const momento of ['abre', 'cierra']) campoDia(dia, tramo, momento).value = datos?.[dia][tramo]?.[momento] ?? '';
+        }
+      }
+    } else {
+      for (const [campo, valor] of Object.entries(datos)) {
+        if (typeof valor === 'boolean') elements[campo].checked = valor;
+        else elements[campo].value = valor;
+      }
+    }
+    limpiarTarjeta(bloque);
+    ajustarDesactivados();
+    inicial.set(bloque, JSON.stringify(leerTarjeta(bloque)));
+  }
+
+  const tarjetasPintadas = () => inicial.size > 0;
+  const tarjetasTocadas = () => [...inicial].filter(([bloque, antes]) => JSON.stringify(leerTarjeta(bloque)) !== antes).map(([bloque]) => bloque);
+
+  async function puedeDejarAjustes(motivo) {
+    const tocadas = tarjetasTocadas();
+    if (!tocadas.length) return true;
+    const titulos = tocadas.map((bloque) => $(`titulo-${bloque}`).textContent).join(', ');
+    return confirmar({
+      titulo: 'Hay ajustes sin guardar',
+      texto: motivo === 'publicar'
+        ? `Lo que has escrito en estas tarjetas no se publicará si no pulsas antes "Guardar": ${titulos}.`
+        : `Se perderá lo que has escrito en: ${titulos}.`,
+      accion: motivo === 'publicar' ? 'Publicar sin ello' : 'Seguir sin guardar',
+    });
+  }
+
+  async function cargarAjustes() {
+    if (!tarjetasPintadas()) ponerEstado('estado-ajustes', 'Cargando los ajustes…');
+    try {
+      aplicarAjustes(await enCola(() => api('GET', 'ajustes')));
+    } catch (error) {
+      if (tarjetasPintadas()) avisarError(error);
+      else ponerEstado('estado-ajustes', error.message, cargarAjustes);
+    }
+  }
+
+  // Las tarjetas que se están escribiendo se respetan, salvo las de "repintar".
+  function aplicarAjustes(ajustes, { repintar = [] } = {}) {
+    const tocadas = tarjetasTocadas();
+    for (const { dataset: { bloque } } of tarjetas) {
+      if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, ajustes[bloque]);
+    }
+    pintarBarra(ajustes);
+    ponerEstado('estado-ajustes', '');
+    $('tarjetas').hidden = false;
+  }
+
+  // ---- Errores: { campo: mensaje }. En el horario el campo es "lunes.cena" y el mensaje va bajo el día.
+  const controlesDe = (bloque, campo) => {
+    if (bloque !== 'horario') return [$(`form-${bloque}`).elements[campo]].filter(Boolean);
+    const [dia, tramo] = campo.split('.');
+    return ['abre', 'cierra'].map((momento) => campoDia(dia, tramo, momento));
+  };
+  const idError = (bloque, campo) => (bloque === 'horario' ? `error-${campo.split('.')[0]}` : `error-a-${bloque}-${campo}`);
+
+  function limpiarTarjeta(bloque) {
+    const formulario = $(`form-${bloque}`);
+    for (const control of formulario.querySelectorAll('[aria-invalid]')) control.removeAttribute('aria-invalid');
+    for (const error of formulario.querySelectorAll('.error')) error.hidden = true;
+  }
+
+  function ponerErrores(bloque, errores) {
+    for (const [campo, mensaje] of Object.entries(errores)) {
+      const caja = $(idError(bloque, campo));
+      if (!caja) {
+        ponerError(`error-a-${bloque}`, mensaje);
+        continue;
+      }
+      if (caja.hidden) caja.textContent = mensaje; // Con dos errores en un día se enseña el primero.
+      caja.hidden = false;
+      controlesDe(bloque, campo).forEach((c) => c.setAttribute('aria-invalid', 'true'));
+    }
+    $(`form-${bloque}`).querySelector('[aria-invalid]')?.focus();
+  }
+
+  // Las mismas reglas que aplica el servidor, para avisar antes de enviar.
+  const REGLAS = {
+    telefono: (v) => {
+      const cifras = v.replace(/\D/g, '').length;
+      return /^\+?\d[\d ]*$/.test(v) && cifras >= 9 && cifras <= 15 ? '' : 'Solo cifras y espacios, con un + delante si hace falta. Entre 9 y 15 cifras.';
+    },
+    email: (v) => (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) ? '' : 'Escribe una dirección completa, como nombre@ejemplo.com.'),
+    nombre: (v) => (v ? '' : 'Escribe el nombre del bar.'),
+    calle: (v) => (v ? '' : 'Escribe la calle y el número.'),
+    codigo_postal: (v) => (/^\d{5}$/.test(v) ? '' : 'Tiene que tener 5 cifras.'),
+    localidad: (v) => (v ? '' : 'Escribe la localidad.'),
+    provincia: (v) => (v ? '' : 'Escribe la provincia.'),
+    aforo: (v) => (Number.isInteger(v) && v >= 1 && v <= 500 ? '' : 'Indica un número entero entre 1 y 500.'),
+  };
+
+  function errorTramo(tramo, { abre, cierra }) {
+    if (!abre && !cierra) return '';
+    if (!abre || !cierra) return 'Faltan la hora de abrir o la de cerrar.';
+    if (![abre, cierra].every((h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h))) return 'Escribe las horas como 13:00.';
+    const pasaMedianoche = tramo === 'cena' && cierra < abre && cierra <= '06:00';
+    return cierra > abre || pasaMedianoche ? '' : 'La hora de cerrar tiene que ser posterior a la de abrir.';
+  }
+
+  function comprobarTarjeta(bloque, datos) {
+    const errores = {};
+    if (bloque === 'horario') {
+      for (const [dia] of DIAS) {
+        if (datos[dia].cerrado) continue;
+        for (const [tramo] of TRAMOS) {
+          const mensaje = errorTramo(tramo, datos[dia][tramo]);
+          if (mensaje) errores[`${dia}.${tramo}`] = mensaje;
+        }
+      }
+    } else if (!datos.mismos) {
+      for (const [campo, valor] of Object.entries(datos)) {
+        const mensaje = REGLAS[campo]?.(valor);
+        if (mensaje) errores[campo] = mensaje;
+      }
+    }
+    return errores;
+  }
+
+  async function guardarTarjeta(e) {
+    e.preventDefault();
+    const { bloque } = e.target.dataset;
+    const boton = e.target.querySelector('[type="submit"]');
+    if (boton.disabled) return;
+    limpiarTarjeta(bloque);
+    const datos = leerTarjeta(bloque);
+    const errores = comprobarTarjeta(bloque, datos);
+    if (Object.keys(errores).length) return ponerErrores(bloque, errores);
+
+    boton.disabled = true;
+    boton.textContent = 'Guardando…';
+    try {
+      await enCola(async () => {
+        const nuevos = await api('PUT', `ajustes/${bloque}`, datos.mismos ? { mismos: true } : datos);
+        // Si mientras tanto se ha seguido escribiendo, se respeta lo nuevo.
+        const igual = JSON.stringify(leerTarjeta(bloque)) === JSON.stringify(datos);
+        if (!igual) inicial.set(bloque, JSON.stringify(datos));
+        aplicarAjustes(nuevos, { repintar: igual ? [bloque] : [] });
+        const pendientes = nuevos.cambiados.some((campo) => campo.split('.')[0] === bloque);
+        if (!PUBLICOS.includes(bloque)) avisar('Guardado. Ya está en uso.');
+        else avisar(pendientes ? 'Guardado. Se verá en la web al publicar.' : 'Guardado. Es lo mismo que ya se ve en la web.');
+      });
+    } catch (error) {
+      if (error.estado !== 401) ponerErrores(bloque, { [error.campo ?? '']: error.message });
+    } finally {
+      boton.disabled = false;
+      boton.textContent = 'Guardar';
+    }
+  }
+  tarjetas.forEach((t) => t.addEventListener('submit', guardarTarjeta));
 
   // ---------- Arranque ----------
   (async () => {

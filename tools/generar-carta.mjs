@@ -1,28 +1,21 @@
-// Genera la carta en HTML a partir de los datos.
+// Escribe la carta en web/carta.html. Lo usa tools/generar-sitio.mjs, que genera todas las páginas.
 //
-//   node tools/generar-carta.mjs      (desde la raíz del repo)
-//
-// Lee web/data/carta.json y reescribe en web/carta.html solo lo que hay entre estas marcas:
+// Reescribe solo lo que hay entre estas marcas:
 //   <!-- indice:inicio -->      ... <!-- indice:fin -->       barra de pestañas de las categorías
 //   <!-- carta:inicio -->       ... <!-- carta:fin -->        categorías y platos
 //   <!-- menu-jsonld:inicio --> ... <!-- menu-jsonld:fin -->  datos estructurados para buscadores
-// El resto de la página se edita a mano. Ejecutarlo dos veces seguidas da el mismo resultado.
 // Los platos con "disponible": false no se publican.
-// El servidor local usa la misma función (generarHtml) al pulsar "Publicar" en el panel.
+// Ejecutar este fichero hace lo mismo que ejecutar tools/generar-sitio.mjs.
 
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nombresAlergenos } from './lib/carta.mjs';
+import { esPrograma } from './lib/cli.mjs';
+import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
 
-const DOMINIO = 'https://www.elpalante.example';
 const IDIOMA = 'es';
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
-const RUTA_JSON = join(WEB, 'data', 'carta.json');
-const RUTA_HTML = join(WEB, 'carta.html');
-
-const escapar = (texto) =>
-  String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const traducir = (campo) => campo?.[IDIOMA] ?? '';
 
@@ -97,8 +90,8 @@ const htmlIndice = (categorias) =>
     '    </nav>',
   ].join('\n');
 
-function jsonldMenu(carta) {
-  const menu = {
+const jsonldMenu = (carta) =>
+  jsonld({
     '@context': 'https://schema.org',
     '@type': 'Menu',
     '@id': `${DOMINIO}/carta.html#menu`,
@@ -122,21 +115,7 @@ function jsonldMenu(carta) {
         },
       })),
     })),
-  };
-  // "<" se escribe como \u003c para que ningún dato pueda cerrar la etiqueta script.
-  const json = JSON.stringify(menu, null, 2).replace(/</g, '\\u003c');
-  return `<script type="application/ld+json">\n${json}\n</script>`;
-}
-
-function reemplazar(html, nombre, contenido) {
-  const inicio = `<!-- ${nombre}:inicio -->`;
-  const fin = `<!-- ${nombre}:fin -->`;
-  const a = html.indexOf(inicio);
-  const b = html.indexOf(fin);
-  if (a === -1 || b < a) throw new Error(`Faltan las marcas ${inicio} y ${fin} en web/carta.html`);
-  const sangria = html.slice(html.lastIndexOf('\n', b) + 1, b);
-  return `${html.slice(0, a + inicio.length)}\n${contenido}\n${/^\s*$/.test(sangria) ? sangria : ''}${html.slice(b)}`;
-}
+  });
 
 const soloVisibles = (datos) => ({
   ...datos,
@@ -145,32 +124,12 @@ const soloVisibles = (datos) => ({
     .filter((c) => c.platos.length > 0),
 });
 
-// Recibe los datos de la carta y la página actual; devuelve la página actualizada, sin escribirla.
-export function generarHtml(datos, original) {
+// Recibe los datos de la carta y la página actual, con saltos de línea \n; devuelve la página actualizada, sin escribirla.
+export function generarCarta(datos, original) {
   const carta = soloVisibles(datos);
-  const finDeLinea = original.includes('\r\n') ? '\r\n' : '\n';
-  let html = original.replaceAll('\r\n', '\n');
-  html = reemplazar(html, 'menu-jsonld', jsonldMenu(carta));
-  html = reemplazar(html, 'indice', htmlIndice(carta.categorias));
-  html = reemplazar(html, 'carta', carta.categorias.map(htmlCategoria).join('\n\n'));
-  return html.replaceAll('\n', finDeLinea);
+  let html = reemplazar(original, 'menu-jsonld', jsonldMenu(carta), 'carta.html');
+  html = reemplazar(html, 'indice', htmlIndice(carta.categorias), 'carta.html');
+  return reemplazar(html, 'carta', carta.categorias.map(htmlCategoria).join('\n\n'), 'carta.html');
 }
 
-function ejecutar() {
-  const datos = JSON.parse(readFileSync(RUTA_JSON, 'utf8').replace(/^\uFEFF/, ''));
-  const original = readFileSync(RUTA_HTML, 'utf8');
-  const html = generarHtml(datos, original);
-  const { categorias } = soloVisibles(datos);
-  const total = categorias.reduce((suma, c) => suma + c.platos.length, 0);
-  if (html === original) {
-    console.log(`Sin cambios: ${total} platos en ${categorias.length} categorías.`);
-  } else {
-    writeFileSync(RUTA_HTML, html);
-    console.log(`web/carta.html actualizado: ${total} platos en ${categorias.length} categorías.`);
-  }
-}
-
-// Solo se ejecuta si se llama por línea de comandos, no cuando lo importa el servidor.
-// En Windows la letra de la unidad puede venir en mayúscula o minúscula.
-const mismaRuta = (a, b) => realpathSync(a).toLowerCase() === realpathSync(b).toLowerCase();
-if (process.argv[1] && existsSync(process.argv[1]) && mismaRuta(process.argv[1], fileURLToPath(import.meta.url))) ejecutar();
+if (esPrograma(import.meta.url)) import('./generar-sitio.mjs').then(({ ejecutar }) => ejecutar());

@@ -1,0 +1,161 @@
+// Reglas de los ajustes del bar. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
+// Los públicos (contacto, bar, horario) pasan por el borrador y salen en la web al publicar.
+// Los privados (avisos, reservas) valen desde que se guardan y nunca salen en la web.
+import { ErrorDatos } from './errores.mjs';
+import { exigirCampos, texto } from './validar.mjs';
+
+export const PRIVADOS_INICIALES = {
+  avisos: { mismos: true, telefono: '', email: '' },
+  reservas: { admitir: true, aforo: 60 },
+};
+
+const AFORO_MAXIMO = 500;
+const FIN_NOCHE = '06:00'; // Una cena puede cerrar pasada la medianoche, como muy tarde a esta hora.
+const DIAS = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
+const NOMBRES_DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const DIAS_SCHEMA = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SERVICIOS = ['comida', 'cena'];
+
+// ---------- Validación ----------
+function validarTelefono(valor, etiqueta) {
+  const telefono = texto(valor, { campo: 'telefono', etiqueta, maximo: 25, obligatorio: true });
+  const cifras = telefono.replace(/\D/g, '').length;
+  if (!/^\+?\d[\d ]*$/.test(telefono) || cifras < 9 || cifras > 15) {
+    throw new ErrorDatos(`${etiqueta}: solo cifras y espacios, con un + delante si hace falta. Entre 9 y 15 cifras.`, { campo: 'telefono' });
+  }
+  return telefono;
+}
+
+function validarEmail(valor, etiqueta) {
+  const email = texto(valor, { campo: 'email', etiqueta, maximo: 120, obligatorio: true });
+  if (!/^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(email)) {
+    throw new ErrorDatos(`${etiqueta}: escribe una dirección completa, como nombre@ejemplo.com.`, { campo: 'email' });
+  }
+  return email;
+}
+
+function validarContacto(datos) {
+  exigirCampos(datos, ['telefono', 'email']);
+  return { telefono: validarTelefono(datos.telefono, 'Teléfono'), email: validarEmail(datos.email, 'Email') };
+}
+
+function validarBar(datos) {
+  exigirCampos(datos, ['nombre', 'calle', 'codigo_postal', 'localidad', 'provincia']);
+  const leer = (campo, etiqueta, maximo) => texto(datos[campo], { campo, etiqueta, maximo, obligatorio: true });
+  const bar = {
+    nombre: leer('nombre', 'Nombre', 60),
+    calle: leer('calle', 'Calle y número', 100),
+    codigo_postal: leer('codigo_postal', 'Código postal', 10),
+    localidad: leer('localidad', 'Localidad', 60),
+    provincia: leer('provincia', 'Provincia', 60),
+  };
+  if (!/^\d{5}$/.test(bar.codigo_postal)) {
+    throw new ErrorDatos('Código postal: tiene que tener 5 cifras.', { campo: 'codigo_postal' });
+  }
+  return bar;
+}
+
+// Un tramo es { abre, cierra }, o null si ese día no se abre en ese servicio.
+function validarTramo(datos, dia, servicio) {
+  if (datos === undefined || datos === null) return null;
+  const lugar = { campo: `${DIAS[dia]}.${servicio}` };
+  const nombre = `${NOMBRES_DIAS[dia]}, ${servicio}`;
+  const etiqueta = nombre[0].toUpperCase() + nombre.slice(1);
+  exigirCampos(datos, ['abre', 'cierra']);
+  const { abre = '', cierra = '' } = datos;
+  if (abre === '' && cierra === '') return null;
+  if (abre === '' || cierra === '') throw new ErrorDatos(`${etiqueta}: faltan la hora de abrir o la de cerrar.`, lugar);
+  for (const hora of [abre, cierra]) {
+    if (typeof hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
+      throw new ErrorDatos(`${etiqueta}: escribe las horas como 13:00.`, lugar);
+    }
+  }
+  const pasaMedianoche = servicio === 'cena' && cierra < abre && cierra <= FIN_NOCHE;
+  if (cierra <= abre && !pasaMedianoche) throw new ErrorDatos(`${etiqueta}: la hora de cerrar tiene que ser posterior a la de abrir.`, lugar);
+  return { abre, cierra };
+}
+
+// Devuelve los siete días, o null si no se ha rellenado nada: entonces la web no enseña horario.
+function validarHorario(datos) {
+  exigirCampos(datos, DIAS);
+  const horario = {};
+  DIAS.forEach((dia, i) => {
+    const valor = datos[dia] ?? {};
+    exigirCampos(valor, ['cerrado', ...SERVICIOS]);
+    const { cerrado = false, comida, cena } = valor;
+    if (typeof cerrado !== 'boolean') throw new ErrorDatos('Cerrado: tiene que ser sí o no.', { campo: `${dia}.comida` });
+    horario[dia] = cerrado
+      ? { cerrado, comida: null, cena: null }
+      : { cerrado, comida: validarTramo(comida, i, 'comida'), cena: validarTramo(cena, i, 'cena') };
+  });
+  return Object.values(horario).some((d) => d.cerrado || d.comida || d.cena) ? horario : null;
+}
+
+function validarAvisos(datos, previo) {
+  exigirCampos(datos, ['mismos', 'telefono', 'email']);
+  if (typeof datos.mismos !== 'boolean') throw new ErrorDatos('Usar los mismos: tiene que ser sí o no.', { campo: 'mismos' });
+  if (datos.mismos) return { ...previo, mismos: true }; // Los propios se conservan por si se vuelve a ellos.
+  return {
+    mismos: false,
+    telefono: validarTelefono(datos.telefono, 'Móvil del gestor'),
+    email: validarEmail(datos.email, 'Email de avisos'),
+  };
+}
+
+function validarReservas(datos) {
+  exigirCampos(datos, ['admitir', 'aforo']);
+  const { admitir, aforo } = datos;
+  if (typeof admitir !== 'boolean') throw new ErrorDatos('Admitir reservas: tiene que ser sí o no.', { campo: 'admitir' });
+  if (!Number.isInteger(aforo) || aforo < 1 || aforo > AFORO_MAXIMO) {
+    throw new ErrorDatos(`Aforo: indica un número entero entre 1 y ${AFORO_MAXIMO}.`, { campo: 'aforo' });
+  }
+  return { admitir, aforo };
+}
+
+const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario };
+const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas };
+
+export const esPublico = (bloque) => Object.hasOwn(PUBLICOS, bloque);
+
+// Cambia un bloque y devuelve los ajustes completos; los que recibe no se tocan.
+export const cambiarPublicos = (ajustes, bloque, datos) => ({ ...ajustes, [bloque]: PUBLICOS[bloque](datos) });
+export const cambiarPrivados = (ajustes, bloque, datos) => ({ ...ajustes, [bloque]: PRIVADOS[bloque](datos, ajustes[bloque]) });
+
+// Para comprobar ajustes.json, que también se puede editar a mano.
+export function validarPublicos({ contacto, bar, horario }) {
+  return { contacto: validarContacto(contacto), bar: validarBar(bar), horario: validarHorario(horario ?? {}) };
+}
+
+// ---------- Lectura ----------
+// Campos distintos entre el borrador y lo publicado ("contacto.telefono"...). El horario cuenta como uno.
+export function ajustesCambiados(borrador, publicados) {
+  const campos = ['contacto', 'bar'].flatMap((bloque) => Object.keys(borrador[bloque])
+    .filter((campo) => borrador[bloque][campo] !== publicados[bloque][campo])
+    .map((campo) => `${bloque}.${campo}`));
+  return JSON.stringify(borrador.horario) === JSON.stringify(publicados.horario) ? campos : [...campos, 'horario'];
+}
+
+export const contactoAvisos = (privados, publicados) => (privados.avisos.mismos ? publicados.contacto : privados.avisos);
+
+export const enmascararEmail = (email) => `${email[0]}***${email.slice(email.lastIndexOf('@'))}`;
+
+export const direccionCorta = ({ calle, codigo_postal: cp, localidad }) => `${calle}, ${cp} ${localidad}`;
+export const direccionCompleta = (bar) => `${direccionCorta(bar)}, ${bar.provincia}`;
+
+// Días seguidos con las mismas horas, juntos: { dias, tramos, schema }. Un día sin horas sale como cerrado.
+export function agruparHorario(horario) {
+  if (!horario) return [];
+  const grupos = [];
+  DIAS.forEach((dia, i) => {
+    const tramos = SERVICIOS.map((s) => horario[dia][s]).filter(Boolean);
+    const ultimo = grupos.at(-1);
+    if (ultimo && JSON.stringify(ultimo.tramos) === JSON.stringify(tramos)) ultimo.hasta = i;
+    else grupos.push({ desde: i, hasta: i, tramos });
+  });
+  return grupos.map(({ desde, hasta, tramos }) => {
+    const [primero, ultimo] = [NOMBRES_DIAS[desde], NOMBRES_DIAS[hasta]];
+    const juntos = hasta - desde === 1 ? `${primero} y ${ultimo}` : `${primero} a ${ultimo}`;
+    const dias = hasta - desde === 6 ? 'todos los días' : desde === hasta ? primero : juntos;
+    return { dias: dias[0].toUpperCase() + dias.slice(1), tramos, schema: DIAS_SCHEMA.slice(desde, hasta + 1) };
+  });
+}

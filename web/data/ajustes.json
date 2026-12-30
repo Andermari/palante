@@ -1,0 +1,14 @@
+{
+  "contacto": {
+    "telefono": "+34 625 735 403",
+    "email": "barflores530@gmail.com"
+  },
+  "bar": {
+    "nombre": "El Palante",
+    "calle": "Pje. Aitzbitarte, 4",
+    "codigo_postal": "20100",
+    "localidad": "Errenteria",
+    "provincia": "Gipuzkoa"
+  },
+  "horario": null
+}

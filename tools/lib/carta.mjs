@@ -95,13 +95,10 @@ export function contarCambios(borrador, publicada) {
   return { ...cambios, total: cambios.anadidos + cambios.modificados + cambios.eliminados };
 }
 
-// Todo lo que el panel necesita para pintar la carta.
+// Lo que el panel necesita para pintar la carta.
 export function vistaPanel(borrador, publicada) {
   const antes = platosPorId(publicada);
-  const { total, ...detalle } = contarCambios(borrador, publicada);
   return {
-    cambios: total,
-    detalle,
     alergenos: ALERGENOS,
     categorias: borrador.categorias.map((c) => ({
       id: c.id,

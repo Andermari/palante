@@ -19,6 +19,7 @@
   <svg width="0" height="0" hidden aria-hidden="true">
     <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-calendario" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></symbol>
     <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-editar" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
     <symbol id="i-eliminar" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
@@ -50,6 +51,7 @@
       <nav class="p-pestanas" aria-label="Panel">
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
         <a href="#reservas"><svg class="p-icono" aria-hidden="true"><use href="#i-calendario"/></svg>Reservas</a>
+        <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
       </nav>
       <div class="p-salidas">
         <a href="../index.html" target="_blank" rel="noopener">Ver la web</a>
@@ -64,7 +66,7 @@
           <h1>Carta</h1>
           <button class="boton p-borde p-con-icono" type="button" id="anadir"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir plato</button>
         </div>
-        <div class="p-publicar">
+        <div class="p-publicar" id="barra-publicar">
           <p id="cambios" role="status"><strong></strong> <span></span></p>
           <div>
             <button class="boton p-borde" type="button" id="descartar">Descartar</button>
@@ -169,6 +171,122 @@
             </form>
           </section>
           <ul id="reservas" role="list" aria-label="Reservas"></ul>
+        </div>
+      </div>
+    </main>
+
+    <!-- Ajustes: el horario lo pinta panel.js, y la barra de publicar es la misma que la de Carta -->
+    <main class="p-vista" id="vista-ajustes" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <h1>Ajustes</h1>
+        </div>
+        <p class="p-estado" id="estado-ajustes" role="status"></p>
+        <div class="p-ajustes" id="tarjetas" hidden>
+          <div>
+            <form class="p-tarjeta" id="form-contacto" data-bloque="contacto" aria-labelledby="titulo-contacto" novalidate>
+              <div>
+                <h2 id="titulo-contacto">Contacto en la web</h2>
+                <p class="p-secundario">Lo ve el cliente en todas las páginas. Cambia al pulsar Publicar.</p>
+              </div>
+              <div class="campo">
+                <label for="a-contacto-telefono">Teléfono</label>
+                <input type="tel" id="a-contacto-telefono" name="telefono" maxlength="25" autocomplete="off" aria-describedby="error-a-contacto-telefono">
+                <p class="error" id="error-a-contacto-telefono" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-contacto-email">Email</label>
+                <input type="email" id="a-contacto-email" name="email" maxlength="120" autocomplete="off" aria-describedby="error-a-contacto-email">
+                <p class="error" id="error-a-contacto-email" hidden></p>
+              </div>
+              <p class="error" id="error-a-contacto" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
+            <form class="p-tarjeta" id="form-avisos" data-bloque="avisos" aria-labelledby="titulo-avisos" novalidate>
+              <div>
+                <h2 id="titulo-avisos">Avisos de reservas</h2>
+                <p class="p-secundario">Aquí avisamos al bar de cada petición. Cambia al guardar; no sale en la web.</p>
+              </div>
+              <label class="p-casilla"><input type="checkbox" name="mismos">Usar los mismos que en la web</label>
+              <div class="campo">
+                <label for="a-avisos-telefono">Móvil del gestor</label>
+                <input type="tel" id="a-avisos-telefono" name="telefono" maxlength="25" placeholder="Tu móvil" autocomplete="off" aria-describedby="error-a-avisos-telefono">
+                <p class="error" id="error-a-avisos-telefono" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-avisos-email">Email de avisos</label>
+                <input type="email" id="a-avisos-email" name="email" maxlength="120" placeholder="Tu email" autocomplete="off" aria-describedby="error-a-avisos-email">
+                <p class="error" id="error-a-avisos-email" hidden></p>
+              </div>
+              <p class="error" id="error-a-avisos" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
+            <form class="p-tarjeta" id="form-reservas" data-bloque="reservas" aria-labelledby="titulo-reservas" novalidate>
+              <div>
+                <h2 id="titulo-reservas">Reservas</h2>
+                <p class="p-secundario">Cambia al guardar.</p>
+              </div>
+              <label class="p-interruptor">Admitir reservas por la web<input type="checkbox" role="switch" name="admitir" aria-describedby="nota-admitir"></label>
+              <p class="p-secundario" id="nota-admitir">Apágalo en vacaciones o con el local completo. La web mostrará el teléfono en lugar del formulario.</p>
+              <div class="campo">
+                <label for="a-reservas-aforo">Aforo por servicio</label>
+                <input type="number" id="a-reservas-aforo" name="aforo" inputmode="numeric" min="1" max="500" step="1" aria-describedby="error-a-reservas-aforo">
+                <p class="error" id="error-a-reservas-aforo" hidden></p>
+              </div>
+              <p class="p-secundario">Comida y cena por separado. Se puede ampliar un día concreto desde Reservas.</p>
+              <p class="error" id="error-a-reservas" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
+          </div>
+          <div>
+            <form class="p-tarjeta" id="form-bar" data-bloque="bar" aria-labelledby="titulo-bar" novalidate>
+              <div>
+                <h2 id="titulo-bar">Datos del bar</h2>
+                <p class="p-secundario">Nombre y dirección en la web y en Google. Cambia al pulsar Publicar.</p>
+              </div>
+              <div class="campo">
+                <label for="a-bar-nombre">Nombre</label>
+                <input type="text" id="a-bar-nombre" name="nombre" maxlength="60" autocomplete="off" aria-describedby="error-a-bar-nombre">
+                <p class="error" id="error-a-bar-nombre" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-bar-calle">Calle y número</label>
+                <input type="text" id="a-bar-calle" name="calle" maxlength="100" autocomplete="off" aria-describedby="error-a-bar-calle">
+                <p class="error" id="error-a-bar-calle" hidden></p>
+              </div>
+              <div class="p-direccion">
+              <div class="campo">
+                <label for="a-bar-codigo_postal">Código postal</label>
+                <input type="text" id="a-bar-codigo_postal" name="codigo_postal" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="error-a-bar-codigo_postal">
+                <p class="error" id="error-a-bar-codigo_postal" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-bar-localidad">Localidad</label>
+                <input type="text" id="a-bar-localidad" name="localidad" maxlength="60" autocomplete="off" aria-describedby="error-a-bar-localidad">
+                <p class="error" id="error-a-bar-localidad" hidden></p>
+              </div>
+              </div>
+              <div class="campo">
+                <label for="a-bar-provincia">Provincia</label>
+                <input type="text" id="a-bar-provincia" name="provincia" maxlength="60" autocomplete="off" aria-describedby="error-a-bar-provincia">
+                <p class="error" id="error-a-bar-provincia" hidden></p>
+              </div>
+              <p class="error" id="error-a-bar" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
+            <form class="p-tarjeta" id="form-horario" data-bloque="horario" aria-labelledby="titulo-horario" novalidate>
+              <div>
+                <h2 id="titulo-horario">Horario de apertura</h2>
+                <p class="p-secundario">En la web y en Google. Cambia al pulsar Publicar. Un día sin horas sale como cerrado; si no rellenas ninguno, no se enseña horario.</p>
+              </div>
+              <div class="p-horario">
+                <div class="p-horario-titulos" aria-hidden="true"><span>Día</span><span>Comida</span><span>Cena</span><span>Cerrado</span></div>
+                <div id="dias"></div>
+              </div>
+              <p class="error" id="error-a-horario" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
+          </div>
         </div>
       </div>
     </main>
