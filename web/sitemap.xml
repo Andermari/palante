@@ -1,8 +1,63 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.elpalante.example/</loc></url>
-  <url><loc>https://www.elpalante.example/carta.html</loc></url>
-  <url><loc>https://www.elpalante.example/galeria.html</loc></url>
-  <url><loc>https://www.elpalante.example/sobre-nosotros.html</loc></url>
-  <url><loc>https://www.elpalante.example/reservar.html</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://www.elpalante.example/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/carta.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/carta.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/carta.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/carta.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/carta.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/carta.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/carta.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/carta.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/galeria.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/galeria.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/galeria.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/galeria.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/galeria.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/galeria.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/galeria.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/galeria.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/sobre-nosotros.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/sobre-nosotros.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/sobre-nosotros.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/sobre-nosotros.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/sobre-nosotros.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/sobre-nosotros.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/sobre-nosotros.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/sobre-nosotros.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/reservar.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/reservar.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/reservar.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/reservar.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/reservar.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/reservar.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/reservar.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/reservar.html"/>
+  </url>
 </urlset>
