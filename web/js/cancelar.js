@@ -4,13 +4,15 @@ window.abrirEnlace({
   ruta: 'cancelacion',
   cargando: 'Buscando tu reserva…',
   errorEnlace: 'Este enlace no es válido. Comprueba que lo has abierto entero desde el email.',
-  pintar({ situacion, reserva }, { hecho, decir }) {
+  pintar({ situacion, reserva, calendario }, { hecho, decir }) {
     const $ = (id) => document.getElementById(id);
     $('f-nombre').textContent = reserva.nombre;
     $('f-dia').textContent = reserva.dia;
     $('f-hora').textContent = reserva.hora;
     $('f-comensales').textContent = reserva.comensales;
     $('ficha').hidden = false;
+    $('calendario').href = `calendario.ics${window.location.search}`; // Con el mismo código secreto.
+    $('calendario').hidden = !calendario;
     const mensajes = {
       cancelable: ['Esta es tu reserva. Puedes cancelarla hasta 24 horas antes.', { accion: true }],
       tarde: ['Faltan menos de 24 horas para tu reserva y ya no se puede cancelar por la web.', { llamar: true }],

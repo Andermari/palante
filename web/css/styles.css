@@ -13,7 +13,8 @@
   --marca: #ffd700;
   --marca-pulsada: #ebc600;
   --sobre-marca: #141414;
-  --margen: 20px;
+  /* En un móvil en horizontal, el margen salva también la muesca de la pantalla. */
+  --margen: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
 }
 
 /* ---------- Base ---------- */
@@ -81,7 +82,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .cabecera { position: relative; z-index: 10; border-bottom: 1px solid var(--linea); background: var(--fondo); }
 .cabecera > .contenedor {
   display: flex; align-items: center; justify-content: space-between;
-  padding-block: 10px; padding-right: 8px;
+  padding-block: 10px; padding-right: max(8px, env(safe-area-inset-right));
 }
 .marca {
   display: flex; align-items: center; gap: 10px; min-height: 44px;
@@ -127,6 +128,22 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .pie a:hover { color: var(--texto); text-decoration: underline 1px; }
 .pie address { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; }
 .pie-enlaces { display: flex; flex-wrap: wrap; column-gap: 24px; }
+
+/* ---------- Barra fija del móvil ---------- */
+/* Por debajo de las pestañas de la carta (5) y del menú (10). js/barra.js la esconde sobre "¿Mesa para hoy?". */
+.barra-movil { display: none; }
+@media screen and (max-width: 767.98px) {
+  :root { --barra: calc(65px + env(safe-area-inset-bottom)); }
+  html:has(.con-barra) { scroll-padding-bottom: var(--barra); } /* Al tabular, el enlace con el foco no queda debajo. */
+  .con-barra { padding-bottom: var(--barra); }
+  .barra-movil {
+    position: fixed; inset: auto 0 0; z-index: 4; display: flex; gap: 8px; height: var(--barra);
+    padding: 8px var(--margen) calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--linea); background: var(--fondo);
+  }
+  .barra-movil .boton { flex: 1; }
+  .barra-movil.escondida:not(:focus-within) { visibility: hidden; transform: translateY(100%); }
+}
 
 /* ---------- Contacto ---------- */
 .contacto { display: flex; flex-direction: column; gap: 4px; }
@@ -247,8 +264,49 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 /* ---------- Galería ---------- */
 .titulo-pagina { display: flex; flex-direction: column; gap: 10px; padding-block: 32px 24px; }
 .galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 40px; }
-.galeria a { display: block; border-radius: 4px; }
-.galeria .foto { aspect-ratio: 1; }
+.galeria a { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+.galeria .foto { height: 100%; }
+/* Las fotos que destacan las elige el generador por su posición (tools/generar-sitio.mjs). */
+.galeria :is(.grande, .panoramica, .remate) { grid-column: 1 / -1; }
+.galeria :is(.grande, .panoramica, .remate) a { aspect-ratio: 4 / 3; }
+
+/* Velo y descripción, al pasar el ratón o al llegar con el teclado. En pantallas táctiles no salen. */
+.leyenda {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 12px 14px; opacity: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.5) 35%, rgb(0 0 0 / 0.08) 80%); color: #ffffff;
+  font-size: 13px; line-height: 1.4;
+}
+.galeria a:focus-visible .leyenda { opacity: 1; }
+@media (hover: hover) { .galeria a:hover .leyenda { opacity: 1; } }
+
+/* Foto en grande. El visor lo crea js/galeria.js y ocupa toda la pantalla. */
+.visor {
+  width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: hidden;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: #101010; color: #ffffff;
+}
+.visor::backdrop { background: none; }
+.visor[open] {
+  display: grid; grid-template: 'contador contador cerrar' auto 'foto foto foto' minmax(0, 1fr) 'anterior pie siguiente' auto / 44px minmax(0, 1fr) 44px;
+  gap: 8px;
+}
+.visor-contador { grid-area: contador; align-self: center; padding-left: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.visor-foto { grid-area: foto; container-type: size; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.visor-foto img {
+  grid-area: 1 / 1; width: min(100cqw, 100cqh * var(--proporcion)); aspect-ratio: var(--proporcion);
+  object-fit: cover; border-radius: 4px; background: #262626;
+}
+.visor-pie { grid-area: pie; align-self: center; min-height: 42px; font-size: 14px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.visor button {
+  display: inline-flex; align-items: center; justify-content: center; align-self: center;
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer;
+}
+@media (hover: hover) { .visor button:hover { background: #333333; } }
+.visor :focus-visible { outline-color: #ffffff; outline-offset: -2px; }
+.visor svg { width: 24px; height: 24px; }
+.visor .cerrar { grid-area: cerrar; }
+.visor .anterior { grid-area: anterior; }
+.visor .siguiente { grid-area: siguiente; }
 
 /* ---------- Sobre nosotros ---------- */
 .nosotros-cabecera { display: flex; flex-direction: column; gap: 20px; padding-block: 36px 8px; }
@@ -341,12 +399,18 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 
 /* ---------- Tableta ---------- */
 @media (min-width: 700px) {
-  .galeria { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .galeria { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .galeria .grande { grid-area: span 2 / span 2; }
+  .galeria .grande a { aspect-ratio: 1; }
+  .galeria .panoramica a { aspect-ratio: 2; }
+  .galeria :is(.doble, .remate) { grid-column: span 2; }
+  .galeria .doble a { aspect-ratio: 2; }
+  .galeria .remate a { height: 0; min-height: 100%; aspect-ratio: auto; } /* Tan alta como las dos de su fila. */
 }
 
 /* ---------- Escritorio ---------- */
 @media (min-width: 900px) {
-  :root { --margen: clamp(40px, 6.25vw, 80px); }
+  :root { --margen: max(clamp(40px, 6.25vw, 80px), env(safe-area-inset-left), env(safe-area-inset-right)); }
 
   h1 { font-size: clamp(60px, 6.875vw, 88px); line-height: 0.98; letter-spacing: -0.045em; }
   h2 { font-size: 36px; }
@@ -442,6 +506,13 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 
   .titulo-pagina { gap: 14px; padding-block: 64px 40px; }
   .galeria { gap: 16px; padding-bottom: 128px; }
+  .visor[open] {
+    grid-template: 'contador contador cerrar' auto 'anterior foto siguiente' minmax(0, 1fr) '. pie .' auto / 44px minmax(0, 1fr) 44px;
+    gap: 12px 24px;
+  }
+  .visor { padding-block: 16px max(16px, env(safe-area-inset-bottom)); padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right)); }
+  .visor-contador, .visor-pie { font-size: 15px; }
+  .visor-contador { padding-left: 0; }
 
   .nosotros-cabecera, .nosotros-cabecera:has(+ .mesa-hoy) {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: end; padding-block: 112px 96px;
@@ -468,13 +539,22 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 
-@media (min-width: 1100px) {
-  .galeria { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .boton, .navegacion .reservar, .categorias a, .contador button { transition: background-color 0.15s, border-color 0.15s; }
+
+  .barra-movil { transition: transform 0.25s ease-out, visibility 0.25s; }
+
+  .leyenda { transition: opacity 0.35s ease-out; }
+  .galeria .foto { transition: transform 1.2s cubic-bezier(0.2, 0.6, 0.2, 1); }
+  .galeria a:focus-visible .foto { transform: scale(1.04); }
+  @media (hover: hover) { .galeria a:hover .foto { transform: scale(1.04); } }
+
+  /* El movimiento de la foto lo pone js/galeria.js, que sabe de qué miniatura sale y a cuál vuelve. */
+  .visor[open] { animation: oscurecer 0.35s ease-out; }
+  .visor[open] > :not(.visor-foto) { animation: aparecer 0.3s ease-out 0.25s backwards; }
+  .visor.cerrando { background: transparent; transition: background-color 0.28s ease-in; }
+  .visor.cerrando > :not(.visor-foto) { opacity: 0; transition: opacity 0.12s; }
 
   .categorias svg { transition: transform 0.2s ease-out; }
   .categorias a:hover svg, .categorias a:focus-visible svg { transform: translateX(6px); }
@@ -484,6 +564,8 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .marco:nth-child(2) .foto { animation-delay: 80ms; }
   .marco:nth-child(3) .foto { animation-delay: 160ms; }
 }
+@keyframes oscurecer { from { background-color: transparent; } }
+@keyframes aparecer { from { opacity: 0; } }
 @keyframes asentar { from { transform: scale(1.05); } }
 
 /* Entrada de los bloques al llegar a ellos. js/portada.js pone "movimiento" en <html> y "visible" en cada uno;

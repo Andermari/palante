@@ -25,6 +25,7 @@ import {
   seccionesDistintas, serializarCarta, usaFoto, vistaPanel,
 } from './lib/carta.mjs';
 import { clientesEnCsv, esCorreoDe, listarClientes, prepararBorrado, verFicha } from './lib/clientes.mjs';
+import { componerCalendario } from './lib/calendario.mjs';
 import { leerPuerto, salir } from './lib/cli.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple, quitarContacto } from './lib/contactos.mjs';
@@ -43,8 +44,8 @@ import {
 import { marcaRecordatorio } from './lib/pendientes.mjs';
 import {
   apuntarReserva, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio, decidirReserva,
-  editarReserva, fijarLimite, nuevaReserva, plazasQueFaltan, resumenServicio, serviciosConPendientes, situacion, validarAforo,
-  vistaCliente,
+  editarReserva, fijarLimite, nuevaReserva, plazasQueFaltan, resumenServicio, serviciosConPendientes, situacion, vaAlCalendario,
+  validarAforo, vistaCliente,
 } from './lib/reservas.mjs';
 import {
   cambiarBloque, cambiarPresentacion, resumirTextos, textosCambiados, textosSinFotos, textosUsanFoto, validarTextos,
@@ -585,10 +586,14 @@ function reservaDelEnlace(codigo) {
   return reserva;
 }
 
-const verEnlaceReserva = (reserva) => ({
-  situacion: situacion(reserva, new Date()),
-  reserva: { ...vistaCliente(reserva), dia: fechaLarga(reserva.fecha) },
-});
+const verEnlaceReserva = (reserva) => {
+  const actual = situacion(reserva, new Date());
+  return {
+    situacion: actual,
+    calendario: reserva.estado === 'aceptada' && actual === 'cancelable', // La página ofrece guardarla en el calendario.
+    reserva: { ...vistaCliente(reserva), dia: fechaLarga(reserva.fecha) },
+  };
+};
 const consultarCancelacion = ({ id: codigo }) => verEnlaceReserva(reservaDelEnlace(codigo));
 
 function cancelarDesdeEnlace({ id: codigo, datos }) {
@@ -602,6 +607,37 @@ function cancelarDesdeEnlace({ id: codigo, datos }) {
   reemplazarReserva(cancelada);
   correo.cancelacionAlBar(cancelada);
   return verEnlaceReserva(cancelada);
+}
+
+// GET /calendario.ics?r=<código>. El enlace se abre directamente desde el email: si no vale, contesta con un texto, y siempre
+// el mismo, para no decir si la reserva existe.
+function servirCalendario(req, res, codigo) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  const responder = (estado, tipo, contenido) => {
+    res.writeHead(estado, { 'Content-Type': `${tipo}; charset=utf-8`, 'Content-Length': Buffer.byteLength(contenido) });
+    res.end(req.method === 'HEAD' ? undefined : contenido);
+  };
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, HEAD');
+    responder(405, 'text/plain', 'Método no admitido.');
+    return;
+  }
+  try {
+    limitarEnlaces({ req, res });
+  } catch (error) {
+    responder(error.estado, 'text/plain', error.message);
+    return;
+  }
+  const reserva = buscarPorCodigo(almacen.leerReservas(), codigo);
+  const ahora = new Date();
+  const { publicado: ajustes } = leerAjustes();
+  if (!reserva || !vaAlCalendario(reserva, ahora)) {
+    responder(404, 'text/plain', `Este enlace no es válido o la reserva ya no está activa. Si tienes dudas, llámanos al ${ajustes.contacto.telefono}.`);
+    return;
+  }
+  res.setHeader('Content-Disposition', 'attachment; filename="reserva-el-palante.ics"');
+  responder(200, 'text/calendar', componerCalendario(reserva, ajustes, ahora));
 }
 
 function contactoDelEnlace(codigo) {
@@ -648,7 +684,7 @@ function previsualizar({ id, datos }) {
   const delBar = () => enmascararEmail(contactoAvisos(leerPrivados(), ajustesPublicados()).email);
   return {
     de: ajustesPublicados().bar.nombre, para: destino === 'bar' ? delBar() : EMAIL_EJEMPLO,
-    asunto, firma, bloques: bloques.map(({ lineas, boton }) => (boton ? { boton } : { lineas })),
+    asunto, firma, bloques: bloques.map(({ url, ...bloque }) => bloque),
   };
 }
 
@@ -964,7 +1000,8 @@ const servidor = createServer((req, res) => {
     return;
   }
   try {
-    servirFichero(req, res, ruta, busqueda);
+    if (ruta === '/calendario.ics') servirCalendario(req, res, new URLSearchParams(busqueda).get('r') ?? '');
+    else servirFichero(req, res, ruta, busqueda);
   } catch (error) {
     console.error('Error interno:', error);
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });

@@ -153,6 +153,10 @@ export function situacion(reserva, instante) {
   return falta >= PLAZO_CANCELAR ? 'cancelable' : 'tarde';
 }
 
+// Si se puede guardar en el calendario: aceptada y todavía por llegar, también en las últimas 24 horas.
+export const vaAlCalendario = (reserva, instante) =>
+  reserva.estado === 'aceptada' && ['cancelable', 'tarde'].includes(situacion(reserva, instante));
+
 // "por" es "cliente" o "bar".
 export const cancelarReserva = (reserva, instante, por) =>
   ({ ...reserva, estado: 'cancelada', peso: null, cancelada: instante.toISOString(), cancelada_por: por });

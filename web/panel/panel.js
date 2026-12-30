@@ -1965,7 +1965,10 @@
       crear('div', { class: 'p-previa-cabecera' }, crear('span', {}, `De: ${de} · Para: ${para}`), crear('strong', {}, asunto)),
       crear('div', { class: 'p-previa-cuerpo' },
         crear('img', { src: '../img/logo.png', alt: '' }),
-        ...bloques.map(({ lineas, boton }) => (boton ? crear('span', { class: 'p-previa-boton' }, boton) : crear('p', {}, lineas.join('\n')))),
+        ...bloques.map(({ lineas, boton, enlace }) => {
+          if (boton) return crear('span', { class: 'p-previa-boton' }, boton);
+          return enlace ? crear('p', {}, crear('u', {}, enlace)) : crear('p', {}, lineas.join('\n'));
+        }),
         crear('p', { class: 'p-previa-firma' }, firma.join('\n'))));
   }
 

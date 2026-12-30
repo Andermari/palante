@@ -19,12 +19,15 @@ const VARIABLES = {
   email: 'Email',
   notas: 'Notas',
   enlace_cancelar: 'Enlace para cancelar',
+  enlace_calendario: 'Enlace al calendario',
   enlace_baja: 'Enlace para darse de baja',
   enlace_panel: 'Enlace al panel',
 };
 // En la versión HTML, cada enlace es un botón con este rótulo.
 const BOTONES = { enlace_cancelar: 'Cancelar la reserva', enlace_baja: 'Darme de baja', enlace_panel: 'Abrir el panel' };
-const esEnlace = (variable) => variable in BOTONES;
+// Los secundarios, un enlace de texto.
+const DISCRETOS = { enlace_calendario: 'Añadir al calendario' };
+const esEnlace = (variable) => variable in BOTONES || variable in DISCRETOS;
 
 const DE_LA_RESERVA = ['nombre', 'fecha', 'hora', 'comensales'];
 
@@ -73,11 +76,13 @@ Gracias por contar con nosotros.`,
     descripcion: 'Al cliente, cuando aceptas su petición. Solo a quien dejó su email.',
     destino: 'cliente',
     activo: true,
-    variables: [...DE_LA_RESERVA, 'enlace_cancelar'],
+    variables: [...DE_LA_RESERVA, 'enlace_calendario', 'enlace_cancelar'],
     asunto: (bar) => `Tu reserva en ${bar} está confirmada`,
     texto: (bar) => `Hola, {nombre}:
 
 Tu reserva en ${bar} está confirmada: {fecha} a las {hora}, mesa para {comensales}.
+
+Para que no se te olvide, guárdala en el móvil: {enlace_calendario}
 
 Si no puedes venir, cancélala aquí hasta 24 horas antes: {enlace_cancelar}
 
@@ -279,6 +284,7 @@ export const valoresReserva = (reserva, base) => ({
   email: reserva.email || 'No lo ha dejado',
   notas: reserva.comentario || 'Sin notas',
   enlace_cancelar: `${base}/cancelar.html?r=${reserva.codigo}`,
+  enlace_calendario: `${base}/calendario.ics?r=${reserva.codigo}`,
   enlace_panel: `${base}/panel/#reservas`,
 });
 export const valoresContacto = (contacto, base) => ({ nombre: contacto.nombre, enlace_baja: `${base}/baja.html?c=${contacto.codigo}` });
@@ -296,12 +302,15 @@ export const valoresEjemplo = (base) => ({
 // De una sola pasada: si un cliente escribe "{enlace_cancelar}" como nombre, sale tal cual.
 const rellenar = (texto, valores) => texto.replace(/\{([a-z_]+)\}/g, (entera, v) => (Object.hasOwn(valores, v) ? valores[v] : entera));
 
-// El texto, en párrafos y botones: { lineas: [...] } o { boton, url }. Un enlace parte su párrafo en dos.
+// El texto, en párrafos, botones y enlaces: { lineas: [...] }, { boton, url } o { enlace, url }. Un enlace parte su párrafo en dos.
 function enBloques(texto, valores) {
   return texto.split(/\n{2,}/).flatMap((parrafo) => {
     const trozos = parrafo.split(/\{(enlace_[a-z]+)\}/); // En las posiciones impares, los enlaces.
     return trozos.flatMap((trozo, i) => {
-      if (i % 2) return [{ boton: BOTONES[trozo], url: valores[trozo] }];
+      if (i % 2) {
+        const rotulo = trozo in DISCRETOS ? { enlace: DISCRETOS[trozo] } : { boton: BOTONES[trozo] };
+        return [{ ...rotulo, url: valores[trozo] }];
+      }
       const limpio = trozo.trim();
       const sobra = trozos.length > 1 && !/[\p{L}\p{N}{]/u.test(limpio); // El punto que queda detrás de un enlace.
       return !limpio || sobra ? [] : [{ lineas: rellenar(limpio, valores).split('\n') }];
@@ -312,8 +321,13 @@ function enBloques(texto, valores) {
 const FUENTE = "font-family:Montserrat,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const enLineas = (lineas) => lineas.map(escapar).join('<br>');
 
-function htmlBloque({ lineas, boton, url }) {
-  if (lineas) return `<p style="margin:0 0 16px;${FUENTE};font-size:16px;line-height:1.55;color:#141414">${enLineas(lineas)}</p>`;
+const PARRAFO = `margin:0 0 16px;${FUENTE};font-size:16px;line-height:1.55;color:#141414`;
+
+function htmlBloque({ lineas, boton, enlace, url }) {
+  if (lineas) return `<p style="${PARRAFO}">${enLineas(lineas)}</p>`;
+  if (enlace) {
+    return `<p style="${PARRAFO}"><a href="${escapar(url)}" target="_blank" rel="noopener noreferrer" style="color:#141414;text-decoration:underline">${escapar(enlace)}</a></p>`;
+  }
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>`
     + `<td bgcolor="#141414" style="border-radius:24px;background:#141414">`
     + `<a href="${escapar(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 22px;${FUENTE};font-size:15px;line-height:18px;font-weight:500;color:#ffffff;text-decoration:none">${escapar(boton)}</a>`

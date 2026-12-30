@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- metadatos:inicio -->
   <title>El Palante | Gastrobar en Errenteria: pintxos y raciones</title>
   <meta name="description" content="Gastrobar en Errenteria, Gipuzkoa. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en El Palante.">
@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/comun.js" defer></script>
+  <script src="js/barra.js" defer></script>
   <script src="js/portada.js" defer></script>
   <!-- restaurante-jsonld:inicio -->
 <script type="application/ld+json">
@@ -77,7 +78,7 @@
 </script>
   <!-- restaurante-jsonld:fin -->
 </head>
-<body>
+<body class="con-barra">
   <a class="saltar" href="#contenido">Saltar al contenido</a>
 
   <header class="cabecera">
@@ -221,5 +222,12 @@
       </nav>
     </div>
   </footer>
+
+  <!-- barra:inicio -->
+  <nav class="barra-movil" aria-label="Llamar o reservar">
+    <a class="boton" href="tel:+34625735403">Llamar</a>
+    <a class="boton boton-principal" href="reservar.html">Reservar</a>
+  </nav>
+  <!-- barra:fin -->
 </body>
 </html>

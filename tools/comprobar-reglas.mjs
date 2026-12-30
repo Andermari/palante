@@ -1,7 +1,8 @@
-// Comprueba las reglas de los borradores desfasados, el aforo de las reservas a mano y los clientes. No lee ni escribe datos.
+// Comprueba las reglas de los borradores desfasados, el aforo de las reservas a mano, los clientes y la galería. No lee ni escribe datos.
 //
 //   node tools/comprobar-reglas.mjs
 import assert from 'node:assert/strict';
+import { formasGaleria } from './generar-sitio.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import { resumirCarta } from './lib/carta.mjs';
 import { clientesEnCsv, listarClientes, normalizarTelefono, prepararBorrado } from './lib/clientes.mjs';
@@ -96,6 +97,19 @@ caso('CSV: BOM, punto y coma, comillas y sin fórmulas', () => {
   const csv = clientesEnCsv(listarClientes(lista, [], AHORA));
   assert.ok(csv.startsWith('\uFEFFNombre;'));
   assert.ok(csv.includes('"\'=1+1;""x""";\'+34600123123;'));
+});
+
+// ---------- Galería ----------
+caso('galería: destacan la 1, la 8, la 15... y las filas acaban completas con cualquier número de fotos', () => {
+  const grandes = formasGaleria(29).flatMap((forma, i) => (forma === 'grande' ? [i + 1] : []));
+  assert.deepEqual(grandes, [1, 8, 15, 22]);
+  const celdas = (formas, medidas) => formas.reduce((suma, forma) => suma + (medidas[forma] ?? 1), 0);
+  for (let n = 1; n <= 80; n += 1) {
+    const formas = formasGaleria(n);
+    assert.equal(formas.length, n);
+    assert.equal(celdas(formas, { grande: 4, panoramica: 4, doble: 2, remate: 2 }) % 4, 0, `${n} fotos, cuatro columnas`);
+    assert.equal(celdas(formas, { grande: 2, panoramica: 2, remate: 2 }) % 2, 0, `${n} fotos, móvil`);
+  }
 });
 
 console.log(`\n${total} comprobaciones, todas bien.`);

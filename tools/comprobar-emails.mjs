@@ -2,12 +2,13 @@
 //
 //   node tools/comprobar-emails.mjs
 import assert from 'node:assert/strict';
+import { componerCalendario } from './lib/calendario.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple } from './lib/contactos.mjs';
 import { cambiarEmail, componer, vistaEmails } from './lib/emails.mjs';
 import { fechaLarga, instanteEnElBar } from './lib/fechas.mjs';
 import { emailsPendientes } from './lib/pendientes.mjs';
-import { situacion } from './lib/reservas.mjs';
+import { situacion, vaAlCalendario } from './lib/reservas.mjs';
 
 let total = 0;
 function caso(nombre, comprobar) {
@@ -142,6 +143,68 @@ caso('textos: fecha en castellano, valores escapados y sin rellenar dos veces', 
   for (const { clave, activo, asunto, texto } of vistaEmails({}, ajustes).emails) {
     assert.deepEqual(cambiarEmail({}, clave, { activo, asunto, texto }, ajustes), { emails: {} });
   }
+});
+
+// ---------- Calendario ----------
+const AJUSTES = {
+  bar: { nombre: 'El Palante', calle: 'Pje. Aitzbitarte, 4', codigo_postal: '20100', localidad: 'Errenteria', provincia: 'Gipuzkoa' },
+  contacto: { telefono: '+34 625 735 403', email: 'bar@ejemplo.com' },
+};
+const calendario = (cambios = {}, bar = {}) =>
+  componerCalendario(reserva(cambios), { ...AJUSTES, bar: { ...AJUSTES.bar, ...bar } }, new Date('2027-01-02T10:00:00Z'));
+const lineasDe = (ics) => ics.replaceAll('\r\n ', '').split('\r\n'); // Como lo lee un calendario: primero despliega.
+const horasDe = (fecha, hora) => {
+  const lineas = lineasDe(calendario({ fecha, hora }));
+  return ['DTSTART', 'DTEND'].map((c) => lineas.find((l) => l.startsWith(`${c};`)).replace(`${c};TZID=Europe/Madrid:`, ''));
+};
+caso('calendario: datos, y nada del cliente ni el código secreto', () => {
+  const lineas = lineasDe(calendario({ telefono: '600 111 222', codigo: 'SECRETO', comentario: 'Trona' }));
+  assert.equal(lineas[0], 'BEGIN:VCALENDAR');
+  assert.deepEqual(lineas.slice(-2), ['END:VCALENDAR', '']);
+  for (const linea of [
+    'UID:r1@elpalante', 'DTSTAMP:20270102T100000Z', 'SUMMARY:Reserva en El Palante',
+    'LOCATION:Pje. Aitzbitarte\\, 4\\, 20100 Errenteria\\, Gipuzkoa', 'DESCRIPTION:Mesa para 4 personas.\\nTeléfono del bar: +34 625 735 403',
+  ]) assert.ok(lineas.includes(linea), linea);
+  assert.ok(!/600|Maite|maite|SECRETO|Trona/.test(calendario({ telefono: '600 111 222', codigo: 'SECRETO', comentario: 'Trona' })));
+  assert.ok(lineasDe(calendario({ comensales: 1 })).some((l) => l.includes('Mesa para 1 persona.')));
+});
+caso('calendario: líneas de 75 octetos como mucho, con CRLF y sin partir letras', () => {
+  for (let n = 1; n <= 60; n += 1) {
+    const nombre = `${'a'.repeat(n)}${'ñ€😀'.repeat(20)}`;
+    const ics = calendario({}, { nombre });
+    assert.ok(!/[^\r]\n|\r[^\n]/.test(ics));
+    assert.ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75 && l.isWellFormed()));
+    assert.ok(lineasDe(ics).includes(`SUMMARY:Reserva en ${nombre}`));
+  }
+});
+caso('calendario: comas, puntos y coma, barras y saltos escapados', () => {
+  assert.ok(lineasDe(calendario({}, { nombre: 'A,B;C\\D\nE\r\nBEGIN:VEVENT' })).includes('SUMMARY:Reserva en A\\,B\\;C\\\\D\\nE\\nBEGIN:VEVENT'));
+});
+caso('calendario: hora de Madrid en invierno, en verano y pasada la medianoche', () => {
+  assert.deepEqual(horasDe('2027-01-09', '21:00'), ['20270109T210000', '20270109T230000']);
+  assert.deepEqual(horasDe('2027-07-10', '14:30'), ['20270710T143000', '20270710T163000']);
+  assert.deepEqual(horasDe('2027-12-31', '23:00'), ['20271231T230000', '20280101T010000']);
+});
+caso('calendario: dos horas reales la noche del cambio de hora', () => {
+  assert.deepEqual(horasDe('2027-03-28', '01:30'), ['20270328T013000', '20270328T043000']);
+  assert.deepEqual(horasDe('2027-10-31', '01:30'), ['20271031T013000', '20271031T023000']);
+  assert.deepEqual(horasDe('2027-03-28', '14:00'), ['20270328T140000', '20270328T160000']);
+});
+caso('calendario: solo reservas aceptadas y por llegar', () => {
+  const antes = new Date('2027-01-05T10:00:00Z');
+  assert.equal(vaAlCalendario(reserva(), antes), true);
+  assert.equal(vaAlCalendario(reserva(), new Date('2027-01-09T19:59:00Z')), true); // Un minuto antes
+  assert.equal(vaAlCalendario(reserva(), new Date('2027-01-09T20:00:00Z')), false);
+  for (const estado of ['pendiente', 'rechazada', 'cancelada']) assert.equal(vaAlCalendario(reserva({ estado }), antes), false);
+});
+caso('calendario: en el email es un enlace de texto, y se puede quitar', () => {
+  const ajustes = AJUSTES;
+  const { activo, asunto, texto } = vistaEmails({}, ajustes).emails.find((e) => e.clave === 'reserva_confirmada');
+  const { bloques } = componer({ asunto, texto, firma: 'F' }, { enlace_calendario: 'https://a.es/calendario.ics?r=1' }, { base: 'https://a.es', ajustes });
+  assert.deepEqual(bloques.filter((b) => b.enlace), [{ enlace: 'Añadir al calendario', url: 'https://a.es/calendario.ics?r=1' }]);
+  assert.equal(bloques.filter((b) => b.boton).length, 1);
+  cambiarEmail({}, 'reserva_confirmada', { activo, asunto, texto: 'Confirmada.' }, ajustes);
+  assert.throws(() => cambiarEmail({}, 'recordatorio', { activo, asunto, texto: '{enlace_calendario}' }, ajustes), { campo: 'texto' });
 });
 
 console.log(`\n${total} comprobaciones, todas bien.`);

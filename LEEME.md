@@ -25,6 +25,8 @@ En la pestaña Galería se suben, describen, ordenan y borran las fotos, y se el
 
 - Se pueden subir JPG, PNG o WebP de hasta 40 MB. El navegador las endereza, las reduce a 1600 px y las guarda en WebP, con una miniatura de 480 px (`web/panel/convertir.js`). Donde no se puede crear WebP, como en Safari, se guardan en JPG reducido.
 - Las nuevas salen las primeras. Caben 80.
+- Salen en la web en el orden del panel. Destacan a mayor tamaño la 1, la 8, la 15, la 22 y así, de siete en siete, si quedan al menos cuatro detrás; las últimas se ensanchan lo justo para completar la fila. Para que una foto destaque, ponla en una de esas posiciones.
+- Al pulsar una foto en la web se abre grande: se pasa con las flechas o deslizando el dedo, y se cierra con Escape o pulsando fuera (`web/js/galeria.js`). Con el movimiento reducido activado en el dispositivo no hay animaciones.
 - La descripción la leen los buscadores y quien no puede ver la foto. Sin ella se puede publicar, pero el panel avisa.
 - Los ficheros subidos van a `web/img/galeria/` con un nombre que empieza por `g-`. Tras publicar, súbelos a git junto con `web/data/` y las páginas; si no, la web se quedaría sin esas fotos en otro ordenador.
 - El panel solo borra del disco ficheros que subió él y ya no se usan. Las fotos originales del repo dejan de salir en la galería, pero no se borran.
@@ -79,6 +81,10 @@ Cada borrador apunta sobre qué versión publicada se hizo. Si lo publicado camb
 - El aforo por servicio vale para todos los días, salvo los que tengan un límite puesto a mano en Reservas.
 - Con las reservas apagadas, la página de reservar enseña el teléfono en lugar del formulario.
 
+## Barra fija en el móvil
+
+En pantallas de menos de 768 px, la portada, la carta, la galería y Sobre nosotros llevan al pie una barra con "Llamar" (el teléfono de Ajustes) y "Reservar". Se aparta mientras se ve "¿Mesa para hoy?" y, con las reservas apagadas, solo deja "Llamar" (`web/js/barra.js`).
+
 ## Emails
 
 En la pestaña Emails se cambian el asunto, el texto y la firma, y se apaga o enciende cada email. Vale al pulsar Guardar; no pasa por Publicar.
@@ -96,6 +102,7 @@ En la pestaña Emails se cambian el asunto, el texto y la firma, y se apaga o en
 
 - Al cliente solo se le escribe si dejó su email. Si no, el panel recuerda avisarle por teléfono.
 - Hay un aviso más al bar, cuando un cliente cancela. Tiene un texto fijo y no se apaga.
+- El de reserva confirmada lleva `{enlace_calendario}`, con el que el cliente guarda la reserva en su calendario. Se puede quitar del texto.
 - Los datos como `{nombre}` se rellenan solos. Cada email admite los suyos; con otro, no deja guardar. El de cumpleaños tiene que llevar `{enlace_baja}`.
 - No reciben recordatorio las reservas sin confirmar ni las pedidas el mismo día anterior.
 - Cumpleaños: el 29 de febrero cuenta como 28 si el año no es bisiesto. Quien se apunta con menos de 10 días de margen recibe el primero al año siguiente.
@@ -106,14 +113,15 @@ Los recordatorios y los cumpleaños los envía el servidor local al arrancar y c
 
 Se puede repetir: nunca envía dos veces lo mismo. En Cloudflare será una tarea programada (Cron Trigger) cada hora que ejecute esa misma función. Todo se calcula en hora de Madrid.
 
-Para comprobar las reglas con fechas fijas: `node tools/comprobar-emails.mjs`. Las de borradores, reservas a mano y clientes: `node tools/comprobar-reglas.mjs`.
+Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, reservas a mano, clientes y galería: `node tools/comprobar-reglas.mjs`.
 
 ## Cancelar una reserva y darse de baja
 
 - `cancelar.html` se abre desde el enlace del email. Abrirla no cancela nada: solo el botón. Se puede cancelar hasta 24 horas antes; después, la página da el teléfono.
 - Al cancelar se liberan las plazas y el panel enseña "Cancelada por el cliente". Esa reserva ya no se puede volver a aceptar.
+- `calendario.ics?r=<código>` descarga la reserva para el calendario, dos horas en hora de Madrid. Solo vale para reservas aceptadas que no han pasado; con lo demás responde 404, siempre con el mismo texto. `cancelar.html` lo ofrece mientras se pueda cancelar.
 - `baja.html` quita el aviso de cumpleaños y borra ese contacto entero.
-- Los dos enlaces llevan un código secreto. Por eso esas páginas no cargan nada de otras webs, ni la fuente de Google. En Cloudflare hay que repetir sus cabeceras (`Referrer-Policy` y `Content-Security-Policy`, en `tools/servidor-local.mjs`).
+- Los tres enlaces llevan un código secreto. Por eso las páginas no cargan nada de otras webs, ni la fuente de Google. En Cloudflare hay que repetir sus cabeceras (`Referrer-Policy` y `Content-Security-Policy`, en `tools/servidor-local.mjs`).
 
 ## Privacidad: pendiente de revisar
 
@@ -148,6 +156,7 @@ En las páginas, lo que hay entre `<!-- nombre:inicio -->` y `<!-- nombre:fin --
 - `tools/lib/carta.mjs`, `galeria.mjs`, `ajustes.mjs`, `textos.mjs` y `reservas.mjs`: las reglas del negocio, sin ficheros ni red.
 - `tools/lib/borradores.mjs`: de qué versión publicada partió cada borrador. `clientes.mjs`: la lista de clientes, su borrado y el CSV.
 - `tools/lib/emails.mjs`: textos originales, validación y composición de los emails. `pendientes.mjs`: qué recordatorios y cumpleaños tocan. `contactos.mjs`: quién aceptó el de cumpleaños. `fechas.mjs`: hora de Madrid. `codigos.mjs`: códigos secretos de los enlaces.
+- `tools/lib/calendario.mjs`: compone el fichero `.ics` de una reserva.
 - `tools/lib/correo.mjs`: une esas reglas con el almacén y con el transporte. Para enviar de verdad se cambia el transporte, un objeto con `enviar({ para, asunto, texto, html, referencia })`.
 - `tools/lib/hojas.mjs`: reparte los platos de la carta impresa en hojas A4.
 - `tools/lib/imagen.mjs`: comprueba que un fichero es una foto WebP o JPEG y lee sus medidas.

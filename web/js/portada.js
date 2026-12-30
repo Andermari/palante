@@ -1,4 +1,4 @@
-// Portada y Sobre nosotros: cada bloque entra con suavidad al llegar a él. El aspecto está en css/styles.css ("movimiento").
+// Portada, Galería y Sobre nosotros: cada bloque entra con suavidad al llegar a él. El aspecto está en css/styles.css ("movimiento").
 (() => {
   if (!('IntersectionObserver' in window)) return;
 
@@ -15,7 +15,9 @@
 
   const observador = new IntersectionObserver((entradas) => {
     entradas.filter((e) => e.isIntersecting).forEach(({ target }, i) => {
-      target.style.transitionDelay = `${i * PASO_MS}ms`;
+      // En la galería pueden llegar muchas fotos de golpe: a partir de la quinta no se espera más.
+      const turno = target.closest('.galeria') ? Math.min(i, 4) : i;
+      target.style.transitionDelay = `${turno * PASO_MS}ms`;
       target.classList.add('visible');
       observador.unobserve(target);
     });

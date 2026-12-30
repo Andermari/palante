@@ -218,6 +218,15 @@ const htmlCategorias = (ajustes, { categorias }) => [
 const htmlLlamar = ({ contacto }) =>
   `          <a class="enlace" href="${enlaceTelefono(contacto.telefono)}">o llama al ${escapar(contacto.telefono)}</a>`;
 
+// ---------- Barra fija del móvil ----------
+// "Llamar" va primero: si js/barra.js quita "Reservar", se ensancha sin moverse de sitio.
+const htmlBarra = ({ contacto }) => [
+  '  <nav class="barra-movil" aria-label="Llamar o reservar">',
+  `    <a class="boton" href="${enlaceTelefono(contacto.telefono)}">Llamar</a>`,
+  '    <a class="boton boton-principal" href="reservar.html">Reservar</a>',
+  '  </nav>',
+].join('\n');
+
 // ---------- Sobre nosotros ----------
 const htmlPresentacion = (ajustes, carta, { presentacion }) => `      <p>${escapar(presentacion)}</p>`;
 
@@ -244,15 +253,36 @@ function htmlHistorias(ajustes, carta, { bloques }) {
 }
 
 // ---------- Galería ----------
-// Cada miniatura lleva a la foto grande. Las cuatro primeras, que se ven al abrir la página, se cargan de entrada.
-function htmlFotoGaleria({ imagen, miniatura, miniatura_ancho: ancho, miniatura_alto: alto, descripcion }, posicion) {
-  const carga = posicion === 0 ? ' fetchpriority="high"' : posicion < 4 ? '' : ' loading="lazy"';
-  const nombre = descripcion ? '' : ` aria-label="Ver la foto ${posicion + 1} en grande"`; // Un enlace no puede quedarse sin nombre.
-  return `      <li><a href="${escapar(imagen)}"${nombre}><img class="foto" src="${escapar(miniatura)}" alt="${escapar(descripcion)}" width="${ancho}" height="${alto}"${carga} decoding="async"></a></li>`;
+// Qué fotos destacan, según su posición. Una de cada siete, empezando por la primera, ocupa dos columnas y dos filas (en el
+// móvil, el ancho entero): en escritorio cae una vez a la izquierda y otra a la derecha, sin dejar huecos. Hacen falta cuatro
+// detrás para rodearla. Las que quedarían sueltas al final se ensanchan para que la última fila acabe completa.
+const CADA_CUANTAS = 7;
+const COLUMNAS = 4;
+export function formasGaleria(total) {
+  const formas = Array.from({ length: total }, (_, i) => (i % CADA_CUANTAS === 0 && total - i > COLUMNAS ? 'grande' : ''));
+  const sueltas = total % COLUMNAS; // Una grande ocupa cuatro celdas, tres de más: no basta con contar fotos.
+  const grandes = formas.filter(Boolean).length;
+  const finales = { 1: ['panoramica'], 2: ['doble', 'doble'], 3: ['', '', 'remate'] }[(sueltas + 3 * grandes) % COLUMNAS] ?? [];
+  finales.forEach((forma, i) => { formas[total - finales.length + i] = forma; });
+  return formas;
 }
 
-const htmlGaleria = (ajustes, carta, textos, { fotos }) =>
-  ['    <ul class="galeria contenedor" role="list">', ...fotos.map(htmlFotoGaleria), '    </ul>'].join('\n');
+// Cada miniatura lleva a la foto grande. Las cinco primeras, que se ven al abrir la página, se cargan de entrada.
+// Las que destacan llevan también la foto grande, porque la miniatura se vería borrosa a ese tamaño.
+function htmlFotoGaleria({ imagen, ancho: anchoGrande, miniatura, miniatura_ancho: ancho, miniatura_alto: alto, descripcion }, posicion, forma) {
+  const carga = posicion === 0 ? ' fetchpriority="high"' : posicion < 5 ? '' : ' loading="lazy"';
+  const nombre = descripcion ? '' : ` aria-label="Ver la foto ${posicion + 1} en grande"`; // Un enlace no puede quedarse sin nombre.
+  // En "sizes" va el ancho de la foto entera, antes de recortarla a su celda.
+  const sizes = forma === 'panoramica' ? '(min-width: 1280px) 1120px, 92vw' : '(min-width: 1280px) 740px, (min-width: 700px) 60vw, 92vw';
+  const tamanos = forma ? ` srcset="${escapar(miniatura)} ${ancho}w, ${escapar(imagen)} ${anchoGrande}w" sizes="${sizes}"` : '';
+  const leyenda = descripcion ? `<span class="leyenda" aria-hidden="true">${escapar(descripcion)}</span>` : ''; // Lo mismo que el alt.
+  return `      <li${forma && ` class="${forma}"`} data-entrada><a href="${escapar(imagen)}"${nombre}><img class="foto" src="${escapar(miniatura)}"${tamanos} alt="${escapar(descripcion)}" width="${ancho}" height="${alto}"${carga} decoding="async">${leyenda}</a></li>`;
+}
+
+function htmlGaleria(ajustes, carta, textos, { fotos }) {
+  const formas = formasGaleria(fotos.length);
+  return ['    <ul class="galeria contenedor" role="list">', ...fotos.map((foto, i) => htmlFotoGaleria(foto, i, formas[i])), '    </ul>'].join('\n');
+}
 
 // ---------- Reservar ----------
 const htmlSinJavaScript = ({ contacto }) =>
@@ -291,21 +321,25 @@ const BLOQUES = {
     categorias: htmlCategorias,
     llamar: htmlLlamar,
     donde: htmlDonde,
+    barra: htmlBarra,
   },
   'carta.html': {
     ...comunes('carta.html'),
     entradilla: ({ bar }) => `        <p class="entradilla">Pintxos de barra, raciones para compartir y platos de cocina, hechos al momento en nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
+    barra: htmlBarra,
   },
   'galeria.html': {
     ...comunes('galeria.html'),
     entradilla: ({ bar }) => `      <p class="entradilla">Pintxos, raciones y platos de nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
     galeria: htmlGaleria,
+    barra: htmlBarra,
   },
   'sobre-nosotros.html': {
     ...comunes('sobre-nosotros.html'),
     presentacion: htmlPresentacion,
     historias: htmlHistorias,
     llamar: htmlLlamar,
+    barra: htmlBarra,
   },
   'reservar.html': {
     ...comunes('reservar.html'),
