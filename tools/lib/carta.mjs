@@ -1,40 +1,29 @@
 // Reglas de la carta. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP,
 // para poder llevarlas más adelante a otro alojamiento sin cambiarlas.
+import { enEs, ponerEs } from './bilingue.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
-import { exigirCampos, texto } from './validar.mjs';
+import { CASTELLANO } from './idiomas.mjs';
+import { exigirCampos, precioValido, texto } from './validar.mjs';
 
-const IDIOMA = 'es';
-const PRECIO_MAXIMO = 999.99;
+const IDIOMA = 'es'; // El del panel. El euskera de cada texto (bilingue.mjs) se cambia en traducciones.mjs.
 
-// Los 14 alérgenos de la normativa europea (Reglamento UE 1169/2011).
+// Los 14 alérgenos de la normativa europea (Reglamento UE 1169/2011). Sus nombres en cada idioma están en idiomas/.
 export const ALERGENOS = [
-  { id: 'gluten', nombre: 'gluten' },
-  { id: 'crustaceos', nombre: 'crustáceos' },
-  { id: 'huevo', nombre: 'huevo' },
-  { id: 'pescado', nombre: 'pescado' },
-  { id: 'cacahuetes', nombre: 'cacahuetes' },
-  { id: 'soja', nombre: 'soja' },
-  { id: 'lacteos', nombre: 'lácteos' },
-  { id: 'frutos-de-cascara', nombre: 'frutos de cáscara' },
-  { id: 'apio', nombre: 'apio' },
-  { id: 'mostaza', nombre: 'mostaza' },
-  { id: 'sesamo', nombre: 'sésamo' },
-  { id: 'sulfitos', nombre: 'sulfitos' },
-  { id: 'altramuces', nombre: 'altramuces' },
-  { id: 'moluscos', nombre: 'moluscos' },
-];
+  'gluten', 'crustaceos', 'huevo', 'pescado', 'cacahuetes', 'soja', 'lacteos', 'frutos-de-cascara', 'apio', 'mostaza', 'sesamo',
+  'sulfitos', 'altramuces', 'moluscos',
+].map((id) => ({ id, nombre: CASTELLANO.t(`alergenos.${id}`) }));
 
 // Lo que dice la carta, la web y la impresa, de los alérgenos de un plato. Sin revisar no dice nada, aunque tenga alguno
 // marcado: que no haya ninguno solo significa "no contiene ninguno" cuando el bar lo ha revisado.
 export const estaRevisado = (plato) => plato.revisado === true;
-export function textoAlergenos(plato) {
+export function textoAlergenos(plato, i = CASTELLANO) {
   if (!estaRevisado(plato)) return '';
   // Una clave mal escrita a mano en carta.json no puede acabar en "sin ninguno": mejor que no se genere la página.
   const mal = Array.isArray(plato.alergenos) ? plato.alergenos.find((id) => !ALERGENOS.some((a) => a.id === id)) : 'falta la lista';
   if (mal !== undefined) throw new Error(`Alérgenos de "${plato.id}" en carta.json: ${mal} no es de la lista oficial.`);
-  const nombres = ALERGENOS.filter((a) => plato.alergenos.includes(a.id)).map((a) => a.nombre);
-  return nombres.length ? `Contiene: ${nombres.join(', ')}` : `Sin ninguno de los ${ALERGENOS.length} alérgenos declarables`;
+  const nombres = ALERGENOS.filter((a) => plato.alergenos.includes(a.id)).map((a) => i.t(`alergenos.${a.id}`));
+  return nombres.length ? i.t('carta.contiene', { alergenos: nombres.join(', ') }) : i.t('carta.sin_ninguno', { cuantos: ALERGENOS.length });
 }
 
 const CAMPOS = ['nombre', 'descripcion', 'precio', 'formato', 'categoria', 'alergenos', 'revisado', 'disponible'];
@@ -48,7 +37,7 @@ export function comprobarIdPlato(id) {
 }
 
 // "revisado" dice que el bar ha comprobado los 14: solo entonces se enseñan en la web.
-function validarAlergenos({ alergenos, revisado }) {
+export function validarAlergenos({ alergenos, revisado }) {
   if (!Array.isArray(alergenos) || alergenos.some((a) => !ALERGENOS.some((b) => b.id === a))) {
     throw new ErrorDatos('Alérgenos: hay alguno que no está en la lista oficial.', { campo: 'alergenos' });
   }
@@ -60,12 +49,7 @@ function validarAlergenos({ alergenos, revisado }) {
 
 function validarPlato(datos, carta) {
   const { precio, categoria, disponible } = datos;
-  if (typeof precio !== 'number' || !Number.isFinite(precio) || precio <= 0 || precio > PRECIO_MAXIMO) {
-    throw new ErrorDatos('Precio: tiene que ser un número mayor que 0 y menor que 1000.', { campo: 'precio' });
-  }
-  if (Math.abs(precio * 100 - Math.round(precio * 100)) > 1e-6) {
-    throw new ErrorDatos('Precio: como máximo dos decimales.', { campo: 'precio' });
-  }
+  const importe = precioValido(precio, { campo: 'precio', etiqueta: 'Precio' });
   if (!carta.categorias.some((c) => c.id === categoria)) {
     throw new ErrorDatos('Categoría: elige una de las de la carta.', { campo: 'categoria' });
   }
@@ -76,7 +60,7 @@ function validarPlato(datos, carta) {
   return {
     nombre: texto(datos.nombre, { campo: 'nombre', etiqueta: 'Nombre', maximo: 80, obligatorio: true }),
     descripcion: texto(datos.descripcion, { campo: 'descripcion', etiqueta: 'Descripción', maximo: 200 }),
-    precio: Math.round(precio * 100) / 100,
+    precio: importe,
     formato: texto(datos.formato, { campo: 'formato', etiqueta: 'Formato', maximo: 30 }),
     categoria,
     ...revision,
@@ -120,7 +104,7 @@ export function contarCambios(borrador, publicada) {
 // Cuántas secciones tienen distinta la foto (y, si se pide, su descripción).
 export const seccionesDistintas = (borrador, publicada, campos = ['imagen', 'imagen_alt']) => borrador.categorias.filter((c) => {
   const previa = publicada.categorias.find((x) => x.id === c.id);
-  return campos.some((campo) => (c[campo] ?? null) !== (previa?.[campo] ?? null));
+  return campos.some((campo) => (enEs(c[campo]) || null) !== (enEs(previa?.[campo]) || null));
 }).length;
 
 // Lo mismo, contado con nombres. Una categoría que falta entera se dice una vez, con cuántos platos lleva.
@@ -190,16 +174,22 @@ function buscar(carta, id) {
 }
 
 // "revisado" solo se escribe si es que sí: un plato que no lo dice está sin revisar.
-const ponerAlergenos = ({ revisado: _, ...plato }, { alergenos, revisado }) => ({ ...plato, alergenos, ...(revisado && { revisado }) });
+export const ponerAlergenos = ({ revisado: _, ...plato }, { alergenos, revisado }) => ({ ...plato, alergenos, ...(revisado && { revisado }) });
 
-// Pasa del formato del panel al de carta.json, conservando otros idiomas si los hubiera.
-const componer = (id, datos, previo) => ponerAlergenos({
+// Un formato que cambia ("copa" por "botella") no conserva su euskera: toma el de otro plato que lo tenga igual, si lo hay.
+function formatoDe(es, previo, carta) {
+  if (!es || enEs(previo) === es) return es ? previo : null;
+  return carta.categorias.flatMap((c) => c.platos).find((p) => enEs(p.formato) === es)?.formato ?? { [IDIOMA]: es };
+}
+
+// Pasa del formato del panel al de carta.json, conservando el euskera.
+const componer = (id, datos, previo, carta) => ponerAlergenos({
   ...previo,
   id,
-  nombre: { ...previo?.nombre, [IDIOMA]: datos.nombre },
-  descripcion: { ...previo?.descripcion, [IDIOMA]: datos.descripcion },
+  nombre: ponerEs(previo?.nombre ?? {}, datos.nombre),
+  descripcion: ponerEs(previo?.descripcion ?? {}, datos.descripcion),
   precio: datos.precio,
-  formato: datos.formato ? { ...previo?.formato, [IDIOMA]: datos.formato } : null,
+  formato: formatoDe(datos.formato, previo?.formato, carta),
   alergenos: datos.alergenos,
   disponible: datos.disponible,
 }, datos);
@@ -222,7 +212,7 @@ export function anadirPlato(borrador, publicada, datos) {
   exigirCampos(datos, CAMPOS);
   const limpio = validarPlato({ alergenos: [], revisado: false, disponible: true, ...datos }, borrador);
   const id = identificadorNuevo(limpio.nombre, borrador, publicada);
-  return { id, carta: conPlatos(borrador, limpio.categoria, (platos) => [...platos, componer(id, limpio)]) };
+  return { id, carta: conPlatos(borrador, limpio.categoria, (platos) => [...platos, componer(id, limpio, null, borrador)]) };
 }
 
 // "datos" puede traer solo los campos que cambian.
@@ -231,7 +221,7 @@ export function modificarPlato(borrador, publicada, id, datos) {
   exigirCampos(datos, CAMPOS);
   const { id: _, ...actual } = aplanar(plato, categoria.id);
   const limpio = validarPlato({ ...actual, ...datos }, borrador);
-  const nuevo = componer(id, limpio, plato);
+  const nuevo = componer(id, limpio, plato, borrador);
   if (limpio.categoria === categoria.id) {
     return conPlatos(borrador, categoria.id, (platos) => platos.map((p) => (p.id === id ? nuevo : p)));
   }
@@ -285,7 +275,7 @@ export const cartaSinFotos = (borrador, publicada, perdidas) => ({
 export const describirFotoDeSecciones = (borrador, { imagen, descripcion: antes }, ahora) => ({
   ...borrador,
   categorias: borrador.categorias.map((c) =>
-    (c.imagen === imagen && (c.imagen_alt ?? '') === antes ? { ...c, imagen_alt: ahora } : c)),
+    (c.imagen === imagen && enEs(c.imagen_alt) === enEs(antes) ? { ...c, imagen_alt: ahora } : c)),
 });
 
 // ---------- Texto de carta.json ----------

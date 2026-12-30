@@ -2,11 +2,11 @@
 window.abrirEnlace({
   parametro: 'c',
   ruta: 'baja',
-  cargando: 'Comprobando el enlace…',
-  errorEnlace: 'Este enlace no es válido o ya te has dado de baja.',
+  cargando: 'enlaces_avisos.comprobando',
+  errorEnlace: 'enlaces_avisos.baja_mal',
   pintar({ apuntado }, { decir }) {
     document.getElementById('explicacion').hidden = !apuntado;
     if (apuntado) decir('', { accion: true });
-    else decir('Hecho. Hemos borrado tu fecha de cumpleaños y no volveremos a escribirte por ese motivo.');
+    else decir(window.decir('enlaces_avisos.baja_hecha'));
   },
 });

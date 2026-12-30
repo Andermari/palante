@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="panel.css">
   <script src="convertir.js" defer></script>
+  <script src="graficos.js" defer></script>
   <script src="panel.js" defer></script>
 </head>
 <body>
@@ -32,6 +33,9 @@
     <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
     <symbol id="i-email" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></symbol>
     <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+    <symbol id="i-barras" viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></symbol>
+    <symbol id="i-pagina" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/></symbol>
+    <symbol id="i-idioma" viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
@@ -62,9 +66,12 @@
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
         <a href="#reservas"><svg class="p-icono" aria-hidden="true"><use href="#i-calendario"/></svg>Reservas</a>
         <a href="#clientes"><svg class="p-icono" aria-hidden="true"><use href="#i-personas"/></svg>Clientes</a>
+        <a href="#estadisticas"><svg class="p-icono" aria-hidden="true"><use href="#i-barras"/></svg>Estadísticas</a>
         <a href="#galeria"><svg class="p-icono" aria-hidden="true"><use href="#i-imagen"/></svg>Galería</a>
+        <a href="#paginas"><svg class="p-icono" aria-hidden="true"><use href="#i-pagina"/></svg>Páginas</a>
         <a href="#textos"><svg class="p-icono" aria-hidden="true"><use href="#i-editar"/></svg>Textos</a>
         <a href="#emails"><svg class="p-icono" aria-hidden="true"><use href="#i-email"/></svg>Emails</a>
+        <a href="#euskera"><svg class="p-icono" aria-hidden="true"><use href="#i-idioma"/></svg>Euskera</a>
         <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
       </nav>
       <div class="p-salidas">
@@ -134,6 +141,7 @@
         </div>
         <div class="p-ver-carta" id="ver-carta" role="group" aria-label="Qué ver de la carta">
           <button class="boton p-borde" type="button" data-ver="platos">Platos y precios</button>
+          <button class="boton p-borde" type="button" data-ver="fuera">Fuera de carta</button>
           <button class="boton p-borde" type="button" data-ver="alergenos">Alérgenos</button>
         </div>
         <div class="p-chips" id="categorias" role="group" aria-label="Categorías"></div>
@@ -147,6 +155,79 @@
           <div class="p-fila p-titulos" aria-hidden="true"><span>Plato</span><span>Precio (€)</span><span>Estado</span><span></span></div>
           <fieldset class="p-conjunto" data-parte="carta" aria-label="Platos"><ul id="platos" role="list" aria-label="Platos"></ul></fieldset>
         </div>
+        <!-- Sugerencias que caducan solas. Las listas las pinta panel.js. -->
+        <section class="p-fuera" id="fuera" aria-labelledby="titulo-fuera" hidden>
+          <div class="p-cabecera">
+            <h2 id="titulo-fuera" tabindex="-1">Fuera de carta</h2>
+            <button class="boton p-negro p-con-icono" type="button" id="anadir-sugerencia"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir</button>
+          </div>
+          <p class="p-aviso-demo"><strong>Se ve en la web al guardar, sin pulsar Publicar.</strong> Sale al principio de la carta y en la portada, y se quita sola cuando acaba.</p>
+          <form class="p-tarjeta p-formulario" id="form-sugerencia" aria-labelledby="titulo-sugerencia" novalidate hidden>
+            <div class="p-cabecera">
+              <h3 id="titulo-sugerencia"></h3>
+              <button class="p-boton-icono" type="button" id="cerrar-sugerencia" aria-label="Cerrar sin guardar"><svg class="p-icono" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
+            </div>
+            <div class="p-nombre-y-precio">
+              <div class="campo">
+                <label for="s-nombre">Nombre</label>
+                <input type="text" id="s-nombre" name="nombre" maxlength="80" autocomplete="off" aria-describedby="error-s-nombre">
+                <p class="error" id="error-s-nombre" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="s-precio">Precio (€)</label>
+                <input type="text" inputmode="decimal" id="s-precio" name="precio" autocomplete="off" placeholder="0,00" aria-describedby="error-s-precio">
+                <p class="error" id="error-s-precio" hidden></p>
+              </div>
+            </div>
+            <div class="campo">
+              <label for="s-descripcion">Descripción (opcional)</label>
+              <input type="text" id="s-descripcion" name="descripcion" maxlength="200" autocomplete="off" placeholder="Una línea corta" aria-describedby="error-s-descripcion">
+              <p class="error" id="error-s-descripcion" hidden></p>
+            </div>
+            <fieldset class="campo">
+              <legend>Cuándo se ofrece</legend>
+              <div class="opciones">
+                <label><input type="radio" name="cuando" value="hoy" checked><span>Solo hoy</span></label>
+                <label><input type="radio" name="cuando" value="hasta"><span>Hasta el día…</span></label>
+                <label><input type="radio" name="cuando" value="dias"><span>Días de la semana</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="p-grupo" id="s-dias" aria-describedby="error-s-dias">
+              <legend>Qué días</legend>
+              <div class="p-dias-semana"></div>
+              <p class="error" id="error-s-dias" hidden></p>
+            </fieldset>
+            <div class="campo" id="s-hasta-campo">
+              <label for="s-hasta" id="s-hasta-rotulo">Hasta</label>
+              <input type="date" id="s-hasta" name="hasta" aria-describedby="error-s-hasta">
+              <p class="error" id="error-s-hasta" hidden></p>
+            </div>
+            <details class="p-guia">
+              <summary id="s-resumen-alergenos">Alérgenos</summary>
+              <div class="p-alergenos" id="s-alergenos"></div>
+              <label class="p-casilla"><input type="checkbox" name="revisado" aria-describedby="s-nota-revisado">Alérgenos revisados</label>
+              <p class="p-secundario" id="s-nota-revisado">Sin esta marca, la web no dice nada de sus alérgenos.</p>
+            </details>
+            <p class="error" id="error-sugerencia" role="alert" hidden></p>
+            <button class="boton p-negro" type="submit">Guardar y mostrar en la web</button>
+          </form>
+          <p class="p-estado" id="estado-fuera" role="status"></p>
+          <div id="listas-fuera" hidden>
+            <h3>Hoy</h3>
+            <p class="p-secundario" id="sin-sugerencias">Hoy no hay nada: la web no enseña el apartado.</p>
+            <ul class="p-filas" id="sugerencias-hoy" role="list" aria-label="Se ofrecen hoy"></ul>
+            <div id="otros-dias">
+              <h3>Otros días</h3>
+              <ul class="p-filas" id="sugerencias-proximas" role="list" aria-label="Se ofrecen otros días"></ul>
+            </div>
+            <div id="las-anteriores">
+              <h3>Anteriores</h3>
+              <ul class="p-filas" id="sugerencias-anteriores" role="list" aria-label="Sugerencias anteriores"></ul>
+              <button class="p-ver-mas" type="button" id="mas-anteriores">Ver todas</button>
+            </div>
+            <p class="p-secundario">Su euskera se escribe en la pestaña Euskera y también vale al guardar.</p>
+          </div>
+        </section>
         <!-- Los alérgenos de muchos platos a la vez. La tabla la pinta panel.js. -->
         <section class="p-revision" id="revision" aria-labelledby="cuenta-revisados" hidden>
           <div class="p-revision-cabecera">
@@ -283,6 +364,13 @@
                 <label><input type="radio" name="peso" value="0.5"><span>Bocadillo o ligero (0,5)</span></label>
               </div>
             </fieldset>
+            <fieldset class="campo" id="m-idioma">
+              <legend>Idioma de sus emails</legend>
+              <div class="opciones">
+                <label><input type="radio" name="idioma" value="es"><span>Castellano</span></label>
+                <label><input type="radio" name="idioma" value="eu"><span>Euskera</span></label>
+              </div>
+            </fieldset>
             <p class="p-secundario" id="m-nota-pendiente"></p>
           </div>
           <div id="m-aviso">
@@ -292,6 +380,16 @@
           <p class="error" id="error-m" role="alert" hidden></p>
           <button class="boton p-negro" type="submit">Guardar reserva</button>
         </form>
+        <!-- Van aparte de las reservas: no ocupan plazas. -->
+        <section class="p-solicitudes" id="solicitudes" aria-labelledby="titulo-solicitudes" hidden>
+          <h2 id="titulo-solicitudes" tabindex="-1">Solicitudes de grupo</h2>
+          <p class="p-secundario">Piden presupuesto en la página Grupos. No son reservas ni ocupan plazas hasta que las conviertas.</p>
+          <ul id="solicitudes-abiertas" role="list" aria-labelledby="titulo-solicitudes"></ul>
+          <details id="solicitudes-otras">
+            <summary></summary>
+            <ul id="solicitudes-anteriores" role="list" aria-label="Solicitudes anteriores"></ul>
+          </details>
+        </section>
         <div id="pendientes" hidden>
           <h2 class="p-subtitulo">Peticiones sin responder</h2>
           <ul class="p-chips" id="lista-pendientes" role="list"></ul>
@@ -377,10 +475,46 @@
           <ul class="p-filas" id="historial-cliente" role="list"></ul>
           <div class="p-borrar-cliente">
             <button class="boton p-borde p-peligro" type="button" id="borrar-cliente">Borrar cliente</button>
-            <p class="p-secundario">Quita sus reservas, su nota, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
+            <p class="p-secundario">Quita sus reservas, sus solicitudes de grupo, su nota, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
             <p class="error" id="error-cliente" role="alert" hidden></p>
           </div>
         </section>
+      </div>
+    </main>
+
+    <!-- Estadísticas: las cifras, los gráficos y las tablas los pinta panel.js, con graficos.js -->
+    <main class="p-vista" id="vista-estadisticas" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <h1>Estadísticas</h1>
+          <button class="boton p-borde" type="button" id="descargar-reservas">Descargar (CSV)</button>
+        </div>
+        <p class="p-secundario">Salen de las reservas, las solicitudes de grupo y los clientes. Las visitas a la web no se miden. Cada reserva cuenta en el día de la mesa.</p>
+        <div class="p-periodo">
+          <div class="p-chips" id="periodos" role="group" aria-label="Periodo">
+            <button type="button" data-periodo="7">7 días</button>
+            <button type="button" data-periodo="30">30 días</button>
+            <button type="button" data-periodo="meses">3 meses</button>
+            <button type="button" data-periodo="ano">Este año</button>
+            <button type="button" data-periodo="fechas" aria-expanded="false" aria-controls="form-periodo">Otras fechas</button>
+          </div>
+          <form id="form-periodo" aria-label="Otras fechas" novalidate hidden>
+            <div class="campo">
+              <label for="e-desde">Desde</label>
+              <input type="date" id="e-desde" name="desde" aria-describedby="error-e-desde">
+              <p class="error" id="error-e-desde" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="e-hasta">Hasta</label>
+              <input type="date" id="e-hasta" name="hasta" aria-describedby="error-e-hasta">
+              <p class="error" id="error-e-hasta" hidden></p>
+            </div>
+            <button class="boton p-negro" type="submit">Ver</button>
+          </form>
+          <p id="periodo-visto" role="status"></p>
+        </div>
+        <p class="p-estado" id="estado-estadisticas" role="status"></p>
+        <div class="p-estadisticas" id="estadisticas" hidden></div>
       </div>
     </main>
 
@@ -426,6 +560,22 @@
             <fieldset class="p-conjunto" data-parte="carta" aria-label="Secciones"><ul class="p-filas" id="secciones" role="list"></ul></fieldset>
           </section>
         </div>
+      </div>
+    </main>
+
+    <!-- Páginas que se encienden y se apagan: los tres editores los pinta panel.js -->
+    <main class="p-vista" id="vista-paginas" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Páginas</h1>
+            <p class="p-secundario">Tres páginas que puedes mostrar en la web cuando las tengas listas. Cambian al pulsar Publicar.</p>
+          </div>
+        </div>
+        <div class="p-ver-carta" id="elegir-pagina" role="group" aria-label="Qué página cambiar"></div>
+        <p class="p-estado" id="estado-paginas" role="status"></p>
+        <div id="editores-paginas" hidden></div>
+        <p class="oculto" id="aviso-paginas" role="status"></p>
       </div>
     </main>
 
@@ -536,6 +686,37 @@
               <button class="p-ver-mas" type="button" id="restaurar-firma">Volver al texto original</button>
             </div>
           </form>
+        </div>
+      </div>
+    </main>
+
+    <!-- Euskera: los textos los pinta panel.js, agrupados por secciones. -->
+    <main class="p-vista" id="vista-euskera" hidden>
+      <div class="p-principal">
+        <div class="p-cabecera">
+          <div>
+            <h1>Euskera</h1>
+            <p class="p-secundario">La traducción es un borrador: repásala y marca "Revisado" en lo que esté bien. Se guarda sola y se ve en la web al pulsar Publicar, si la versión en euskera está encendida en Ajustes.</p>
+          </div>
+        </div>
+        <p class="p-estado" id="estado-euskera" role="status"></p>
+        <div class="p-euskera" id="traducciones" hidden>
+          <div class="p-cuenta-euskera">
+            <p id="cuenta-euskera"></p>
+            <div class="p-barra" aria-hidden="true"><span id="barra-euskera"></span></div>
+          </div>
+          <div class="p-buscar-euskera">
+            <div class="campo">
+              <label for="t-buscar">Buscar en castellano o en euskera</label>
+              <input type="search" id="t-buscar" autocomplete="off">
+            </div>
+            <label class="p-casilla"><input type="checkbox" id="t-pendientes">Solo pendientes</label>
+          </div>
+          <div class="p-chips" id="grupos-euskera" role="group" aria-label="Qué textos ver"></div>
+          <p class="p-secundario" id="ayuda-euskera">Con el tabulador pasas al siguiente texto. Control + Intro lo marca como revisado y pasa al siguiente.</p>
+          <p class="p-aviso-demo" id="nota-euskera-fuera" hidden>El euskera de las sugerencias fuera de carta vale al guardar, sin pulsar Publicar.</p>
+          <p class="p-secundario" id="vacio-euskera" role="status" hidden></p>
+          <fieldset class="p-conjunto" id="secciones-euskera" aria-label="Textos"></fieldset>
         </div>
       </div>
     </main>
@@ -651,6 +832,17 @@
               <p class="error" id="error-a-horario" role="alert" hidden></p>
               <button class="boton p-negro" type="submit">Guardar</button>
             </form>
+            <form class="p-tarjeta" id="form-idiomas" data-bloque="idiomas" aria-labelledby="titulo-idiomas" novalidate>
+              <div>
+                <h2 id="titulo-idiomas">Idiomas</h2>
+                <p class="p-secundario">Cambia al pulsar Publicar.</p>
+              </div>
+              <label class="p-interruptor">Versión en euskera en la web<input type="checkbox" role="switch" name="euskera" aria-describedby="nota-idiomas"></label>
+              <p class="p-secundario" id="nota-idiomas">Añade "ES / EU" en la cabecera y todas las páginas en euskera. A quien reserve en euskera se le escribe en euskera.</p>
+              <p class="p-secundario" id="pendientes-idiomas"></p>
+              <p class="error" id="error-a-idiomas" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
             <form class="p-tarjeta" id="form-telegram" data-bloque="telegram" aria-labelledby="titulo-telegram" novalidate>
               <div>
                 <h2 id="titulo-telegram">Avisos al móvil (Telegram)</h2>
@@ -673,6 +865,7 @@
                 <label class="p-casilla"><input type="checkbox" name="reserva_nueva">Reserva nueva por la web</label>
                 <label class="p-casilla"><input type="checkbox" name="cancelacion">Cancelación del cliente</label>
                 <label class="p-casilla"><input type="checkbox" name="hay_sitio">Hay sitio para alguien en lista de espera</label>
+                <label class="p-casilla"><input type="checkbox" name="solicitud_grupo">Solicitud de grupo por la web</label>
               </fieldset>
               <details class="p-guia">
                 <summary>Cómo crear el bot, en tres pasos</summary>

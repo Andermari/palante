@@ -7,7 +7,7 @@ import { ErrorDatos } from './errores.mjs';
 import { fechaLarga } from './fechas.mjs';
 import { exigirCampos } from './validar.mjs';
 
-export const TIPOS_AVISO = ['reserva_nueva', 'cancelacion', 'hay_sitio'];
+export const TIPOS_AVISO = ['reserva_nueva', 'cancelacion', 'hay_sitio', 'solicitud_grupo'];
 export const TELEGRAM_INICIAL = {
   activo: false, token: '', chat: '', avisos: Object.fromEntries(TIPOS_AVISO.map((tipo) => [tipo, true])),
 };
@@ -51,12 +51,15 @@ export function validarTelegram(datos, previo = TELEGRAM_INICIAL) {
   return { activo, token, chat, avisos };
 }
 
+// Un tipo de aviso más nuevo que lo guardado vale como de inicio: encendido.
+const conTodos = (avisos) => ({ ...TELEGRAM_INICIAL.avisos, ...avisos });
+
 // Lo que ve el panel. "token_final" son los cuatro últimos caracteres, o null si no hay token.
 export const vistaTelegram = ({ activo, token, chat, avisos }, fallo) => ({
-  activo, chat, ...avisos, token_final: token ? token.slice(-4) : null, fallo,
+  activo, chat, ...conTodos(avisos), token_final: token ? token.slice(-4) : null, fallo,
 });
 
-export const quiereAviso = ({ activo, token, chat, avisos }, tipo) => Boolean(activo && token && chat && avisos[tipo]);
+export const quiereAviso = ({ activo, token, chat, avisos }, tipo) => Boolean(activo && token && chat && conTodos(avisos)[tipo]);
 
 // ---------- Mensajes ----------
 // La primera palabra del nombre, si es un nombre: en ese campo hay quien escribe su teléfono o su email.
@@ -66,7 +69,7 @@ export function nombreDePila(nombre) {
 }
 
 const conMayuscula = (texto) => texto[0].toUpperCase() + texto.slice(1);
-const cuando = ({ fecha, servicio, hora }) => `${conMayuscula(fechaLarga(fecha))}, ${servicio}, ${hora}`;
+const cuando = ({ fecha, servicio, hora }) => [conMayuscula(fechaLarga(fecha)), servicio, hora].filter(Boolean).join(', ');
 const quien = ({ comensales, nombre }) => `${comensales} ${comensales === 1 ? 'persona' : 'personas'}, ${nombreDePila(nombre)}`;
 const CIERRE = 'Ábrela en el panel.';
 
@@ -79,6 +82,9 @@ export const avisoReservaNueva = (reserva) => componer(
   reserva.estado === 'en_espera' ? 'Nueva en la lista de espera' : 'Reserva nueva, sin responder',
   cuando(reserva), quien(reserva), CIERRE,
 );
+
+// Una solicitud no tiene hora: se acuerda con el cliente.
+export const avisoSolicitudGrupo = (solicitud) => componer('Solicitud de grupo, sin contestar', cuando(solicitud), quien(solicitud), CIERRE);
 
 export const avisoCancelacion = (reserva) => componer(
   reserva.de_espera ? 'Sale de la lista de espera' : 'Cancelada por el cliente', cuando(reserva), quien(reserva), CIERRE,

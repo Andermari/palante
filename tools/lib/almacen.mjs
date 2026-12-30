@@ -1,7 +1,7 @@
 // Guarda y lee los datos de la demo en ficheros. No sabe nada de reglas de negocio.
 // Las operaciones son síncronas a propósito: entre leer y escribir no se cuela otra petición.
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const esperar = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -45,6 +45,14 @@ function leerJson(ruta, siNoExiste) {
 
 const CORREOS_GUARDADOS = 200; // En la bandeja de salida; los más antiguos se borran.
 
+// Al apagar el euskera, sus páginas se borran una a una: web/eu/ no puede quedarse como una carpeta vacía.
+export function quitarCarpetasVacias(web) {
+  for (const carpeta of ['eu/imprimir', 'eu/js', 'eu']) {
+    const ruta = join(web, carpeta);
+    if (existsSync(ruta) && !readdirSync(ruta).length) rmdirSync(ruta);
+  }
+}
+
 const leerSiExiste = (ruta) => (existsSync(ruta) ? readFileSync(ruta, 'utf8') : null);
 
 export function crearAlmacen(raiz) {
@@ -53,10 +61,14 @@ export function crearAlmacen(raiz) {
     ajustes: join(raiz, 'web', 'data', 'ajustes.json'),
     textos: join(raiz, 'web', 'data', 'textos.json'),
     galeria: join(raiz, 'web', 'data', 'galeria.json'),
+    paginas: join(raiz, 'web', 'data', 'paginas.json'),
+    euskera: join(raiz, 'web', 'data', 'euskera.json'),
     privados: join(raiz, 'datos', 'ajustes-privados.json'),
     reservas: join(raiz, 'datos', 'reservas.json'),
+    solicitudes: join(raiz, 'datos', 'solicitudes.json'),
     aforo: join(raiz, 'datos', 'aforo.json'),
     cierres: join(raiz, 'datos', 'cierres.json'),
+    sugerencias: join(raiz, 'datos', 'sugerencias.json'),
     notas: join(raiz, 'datos', 'notas.json'),
     emails: join(raiz, 'datos', 'emails.json'),
     contactos: join(raiz, 'datos', 'contactos.json'),
@@ -64,7 +76,7 @@ export function crearAlmacen(raiz) {
     enviados: join(raiz, 'datos', 'enviados'),
     telegram: join(raiz, 'datos', 'telegram-estado.json'),
   };
-  const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes o textos
+  const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes, textos, paginas o euskera
   const rutaPagina = (pagina) => join(raiz, 'web', pagina);
   // Los únicos ficheros de fotos que se escriben o se borran son los que crea el panel, con su nombre propio.
   const rutaSubida = (ruta) => {
@@ -88,19 +100,23 @@ export function crearAlmacen(raiz) {
     leerAjustes: () => leerJson(rutas.ajustes),
     leerTextos: () => leerJson(rutas.textos),
     leerGaleria: () => leerJson(rutas.galeria),
+    leerPropias: () => leerJson(rutas.paginas), // Lo que el bar escribe en la pestaña Páginas; leerPaginas lee los .html.
     leerPaginas: (paginas) => Object.fromEntries(paginas.map((p) => [p, leerSiExiste(rutaPagina(p))])),
+    leerEuskera: () => leerJson(rutas.euskera, { textos: {} }), // Los textos fijos y los emails que el bar ha revisado o corregido.
     // Publica todo o nada: si falla algún fichero, se recuperan los que ya se habían escrito.
     // Los datos van al final: mientras no cambien, el borrador sigue contando como pendiente.
-    publicar({ textoCarta, textoGaleria, ajustes, textos, paginas }) {
+    // Una página con null en lugar de su contenido se borra: se ha apagado.
+    publicar({ textoCarta, textoGaleria, ajustes, textos, propias, euskera, paginas }) {
       const escritos = [];
       const escribir = (ruta, contenido, anterior = leerSiExiste(ruta)) => {
         if (contenido === anterior) return;
-        escribirAtomico(ruta, contenido);
+        if (contenido === null) rmSync(ruta, { force: true, maxRetries: 5, retryDelay: 40 });
+        else escribirAtomico(ruta, contenido);
         escritos.push([ruta, anterior]);
       };
       const escribirDatos = (ruta, contenido) => {
-        const anterior = readFileSync(ruta, 'utf8');
-        escribir(ruta, anterior.includes('\r\n') ? contenido.replaceAll('\n', '\r\n') : contenido, anterior);
+        const anterior = leerSiExiste(ruta);
+        escribir(ruta, anterior?.includes('\r\n') ? contenido.replaceAll('\n', '\r\n') : contenido, anterior);
       };
       try {
         for (const [pagina, html] of Object.entries(paginas)) escribir(rutaPagina(pagina), html);
@@ -108,6 +124,9 @@ export function crearAlmacen(raiz) {
         escribirDatos(rutas.galeria, textoGaleria);
         escribirDatos(rutas.ajustes, enTexto(ajustes));
         escribirDatos(rutas.textos, enTexto(textos));
+        escribirDatos(rutas.paginas, enTexto(propias));
+        escribirDatos(rutas.euskera, enTexto(euskera));
+        quitarCarpetasVacias(join(raiz, 'web'));
       } catch (error) {
         for (const [ruta, anterior] of escritos.reverse()) {
           if (anterior === null) rmSync(ruta, { force: true });
@@ -116,6 +135,7 @@ export function crearAlmacen(raiz) {
         throw error;
       }
     },
+    guardarPagina: (pagina, html) => escribirAtomico(rutaPagina(pagina), html),
     // Los borradores solo existen mientras hay cambios sin publicar.
     leerBorrador: (parte) => leerJson(rutaBorrador(parte), null),
     guardarBorrador: (parte, borrador) => guardar(rutaBorrador(parte), borrador),
@@ -139,10 +159,14 @@ export function crearAlmacen(raiz) {
     guardarFalloTelegram: (fallo) => (fallo ? guardar(rutas.telegram, fallo) : rmSync(rutas.telegram, { force: true })),
     leerReservas: () => leerJson(rutas.reservas, []),
     guardarReservas: (reservas) => guardar(rutas.reservas, reservas),
+    leerSolicitudes: () => leerJson(rutas.solicitudes, []),
+    guardarSolicitudes: (solicitudes) => guardar(rutas.solicitudes, solicitudes),
     leerAforo: () => leerJson(rutas.aforo, {}),
     guardarAforo: (aforo) => guardar(rutas.aforo, aforo),
     leerCierres: () => leerJson(rutas.cierres, []),
     guardarCierres: (cierres) => guardar(rutas.cierres, cierres),
+    leerSugerencias: () => leerJson(rutas.sugerencias, []),
+    guardarSugerencias: (sugerencias) => guardar(rutas.sugerencias, sugerencias),
     leerNotas: () => leerJson(rutas.notas, {}),
     guardarNotas: (notas) => guardar(rutas.notas, notas),
     leerEmails: () => leerJson(rutas.emails, {}),

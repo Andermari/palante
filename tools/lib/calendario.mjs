@@ -1,6 +1,7 @@
 // Compone el fichero iCalendar (RFC 5545) con el que el cliente guarda su reserva en el calendario. Solo trabaja con texto.
 import { direccionCompleta } from './ajustes.mjs';
 import { ahoraEnElBar, instanteEnElBar } from './fechas.mjs';
+import { CASTELLANO } from './idiomas.mjs';
 
 const DURACION = 2 * 60 * 60 * 1000;
 const OCTETOS_LINEA = 75;
@@ -48,20 +49,21 @@ function plegar(linea) {
 const compacta = ({ fecha, hora }) => `${fecha}T${hora}00`.replace(/[-:]/g, '');
 
 // "ajustes" son los publicados; "instante", el momento en que se genera. No lleva ningún dato del cliente.
-export function componerCalendario({ id, fecha, hora, comensales }, { bar, contacto }, instante) {
+export function componerCalendario({ id, fecha, hora, comensales }, { bar, contacto }, instante, i = CASTELLANO) {
   const fin = ahoraEnElBar(new Date(instanteEnElBar(fecha, hora).getTime() + DURACION));
-  const descripcion = `Mesa para ${comensales} ${comensales === 1 ? 'persona' : 'personas'}.\nTeléfono del bar: ${contacto.telefono}`;
+  const mesa = i.t(comensales === 1 ? 'emails.calendario_mesa_uno' : 'emails.calendario_mesa', { n: comensales });
+  const descripcion = `${mesa}\n${i.t('emails.calendario_telefono', { telefono: contacto.telefono })}`;
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//El Palante//Reservas//ES',
+    `PRODID:-//El Palante//Reservas//${i.codigo.toUpperCase()}`,
     ...ZONA_MADRID,
     'BEGIN:VEVENT',
     `UID:${id}@elpalante`, // Siempre el mismo: al guardarla otra vez se actualiza en lugar de repetirse.
     `DTSTAMP:${instante.toISOString().replace(/[-:]|\.\d+/g, '')}`,
     `DTSTART;TZID=Europe/Madrid:${compacta({ fecha, hora })}`,
     `DTEND;TZID=Europe/Madrid:${compacta(fin)}`,
-    `SUMMARY:${escaparTexto(`Reserva en ${bar.nombre}`)}`,
+    `SUMMARY:${escaparTexto(i.t('emails.calendario_titulo', { bar: bar.nombre }))}`,
     `LOCATION:${escaparTexto(direccionCompleta(bar))}`,
     `DESCRIPTION:${escaparTexto(descripcion)}`,
     'END:VEVENT',

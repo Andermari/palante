@@ -1,4 +1,4 @@
-// Portada, Galería y Sobre nosotros: cada bloque entra con suavidad al llegar a él. El aspecto está en css/styles.css ("movimiento").
+// Portada, Galería, Sobre nosotros, Grupos, Agenda y Bonos: cada bloque entra con suavidad al llegar a él. El aspecto está en css/styles.css ("movimiento").
 (() => {
   if (!('IntersectionObserver' in window)) return;
 

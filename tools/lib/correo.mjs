@@ -3,7 +3,11 @@
 // Un transporte es cualquier objeto con enviar({ para, asunto, texto, html, referencia }), que falla si no se ha podido enviar.
 // "referencia" es el id de la reserva o del contacto, para poder borrar lo guardado de un cliente. En internet será un servicio de correo; en la demo es la bandeja de salida de más abajo.
 import { contactoAvisos, enmascararEmail, PRIVADOS_INICIALES, validarPublicos } from './ajustes.mjs';
-import { avisoCancelacion, componer, emailActual, firmaActual, paraEspera, rotulosDe, valoresContacto, valoresReserva } from './emails.mjs';
+import {
+  avisoCancelacion, componer, emailActual, emailEnEuskera, firmaActual, firmaEnEuskera, paraEspera, rotulosDe, valoresContacto, valoresReserva,
+  valoresSolicitud,
+} from './emails.mjs';
+import { CASTELLANO, crearIdioma } from './idiomas.mjs';
 import { emailsPendientes } from './pendientes.mjs';
 
 // Bandeja de salida: guarda cada email en datos/correo/ y no envía nada.
@@ -20,8 +24,14 @@ export function crearCorreo({ almacen, transporte, base }) {
   const contexto = () => ({ ajustes: validarPublicos(almacen.leerAjustes()), cambios: almacen.leerEmails() });
   const emailDelBar = (ajustes) => contactoAvisos({ ...PRIVADOS_INICIALES, ...almacen.leerPrivados() }, ajustes).email;
 
-  async function enviar(plantilla, para, valores, ajustes, referencia) {
-    const { asunto, texto, html } = componer(plantilla, valores, { base, ajustes });
+  // En qué idioma se escribe a un cliente: el de la página en la que lo pidió. Con el euskera apagado, en castellano: sus enlaces
+  // llevarían a páginas que ya no existen.
+  const traducciones = () => almacen.leerEuskera().textos;
+  const idiomaDe = ({ idioma }, ajustes) =>
+    (idioma === 'eu' && ajustes.idiomas.euskera ? crearIdioma('eu', { correcciones: traducciones() }) : CASTELLANO);
+
+  async function enviar(plantilla, para, valores, ajustes, referencia, i) {
+    const { asunto, texto, html } = componer(plantilla, valores, { base, ajustes, i });
     await transporte.enviar({ para, asunto, texto, html, referencia });
   }
 
@@ -38,22 +48,34 @@ export function crearCorreo({ almacen, transporte, base }) {
 
   const estaActivo = (clave, { cambios, ajustes } = contexto()) => emailActual(cambios, clave, ajustes).activo;
 
-  const enviarPlantilla = (clave, elegirPara, valores, referencia, adaptar = (mensaje) => mensaje) => sinRomper(async () => {
+  // "valores(i)" rellena los datos en ese idioma. "cliente" es la reserva, la solicitud o el contacto de quien lo recibe; sin él es un
+  // aviso al bar, que va siempre en castellano. Apagar un email vale para los dos idiomas.
+  const enviarPlantilla = (clave, elegirPara, valores, referencia, { cliente, adaptar = (mensaje) => mensaje } = {}) => sinRomper(async () => {
     const { ajustes, cambios } = contexto();
-    const { activo, ...mensaje } = emailActual(cambios, clave, ajustes);
+    const { activo, ...enCastellano } = emailActual(cambios, clave, ajustes);
     const para = elegirPara(ajustes);
-    if (activo && para) {
-      await enviar({ ...adaptar(mensaje), rotulos: rotulosDe(clave), firma: firmaActual(cambios, ajustes) }, para, valores, ajustes, referencia);
-    }
+    if (!activo || !para) return;
+    const i = cliente ? idiomaDe(cliente, ajustes) : CASTELLANO;
+    const [mensaje, firma] = i === CASTELLANO ? [enCastellano, firmaActual(cambios, ajustes)]
+      : [emailEnEuskera(traducciones(), clave, ajustes), firmaEnEuskera(traducciones(), ajustes)];
+    await enviar({ ...adaptar(mensaje), rotulos: rotulosDe(clave), firma }, para, valores(i), ajustes, referencia, i);
   });
+  const alCliente = (clave, cliente, valores) => enviarPlantilla(clave, () => cliente.email, valores, cliente.id, { cliente });
+  const deReserva = (reserva) => (i) => valoresReserva(reserva, base, i);
 
   return {
     base,
     envia: transporte.envia !== false,
     estaActivo,
-    alCliente: (clave, reserva) => enviarPlantilla(clave, () => reserva.email, valoresReserva(reserva, base), reserva.id),
-    alBar: (clave, reserva) => enviarPlantilla(clave, emailDelBar, valoresReserva(reserva, base), reserva.id,
-      reserva.estado === 'en_espera' ? paraEspera : undefined),
+    alCliente: (clave, reserva) => alCliente(clave, reserva, deReserva(reserva)),
+    alBar: (clave, reserva) => enviarPlantilla(clave, emailDelBar, deReserva(reserva), reserva.id,
+      reserva.estado === 'en_espera' ? { adaptar: paraEspera } : undefined),
+    // Quien pide presupuesto para un grupo: el aviso al bar y el acuse al cliente.
+    solicitudDeGrupo(solicitud) {
+      const valores = (i) => valoresSolicitud(solicitud, base, i);
+      enviarPlantilla('solicitud_grupo', emailDelBar, valores, solicitud.id);
+      alCliente('grupo_recibida', solicitud, valores);
+    },
     cancelacionAlBar: (reserva) => sinRomper(async () => {
       const { ajustes, cambios } = contexto();
       await enviar(avisoCancelacion(cambios, ajustes, reserva), emailDelBar(ajustes), valoresReserva(reserva, base), ajustes, reserva.id);
@@ -70,8 +92,8 @@ export function crearCorreo({ almacen, transporte, base }) {
       let enviados = 0;
       for (const { clave, marca, reserva, contacto } of pendientes) {
         if (!estaActivo(clave) || !almacen.reservarEnvio(marca)) continue;
-        const valores = reserva ? valoresReserva(reserva, base) : valoresContacto(contacto, base);
-        if (await enviarPlantilla(clave, () => (reserva ?? contacto).email, valores, (reserva ?? contacto).id)) enviados += 1;
+        const enviado = reserva ? alCliente(clave, reserva, deReserva(reserva)) : alCliente(clave, contacto, (i) => valoresContacto(contacto, base, i));
+        if (await enviado) enviados += 1;
         else almacen.soltarEnvio(marca);
       }
       return enviados;

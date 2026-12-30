@@ -1,9 +1,10 @@
 // Reglas de los ajustes del bar. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
-// Los públicos (contacto, bar, horario) pasan por el borrador y salen en la web al publicar.
+// Los públicos (contacto, bar, horario, idiomas) pasan por el borrador y salen en la web al publicar.
 // Los privados (avisos, reservas, telegram) valen desde que se guardan y nunca salen en la web.
 import { TELEGRAM_INICIAL, validarTelegram } from './avisos.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
+import { CASTELLANO } from './idiomas.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
 export const PRIVADOS_INICIALES = {
@@ -109,7 +110,14 @@ function validarReservas(datos) {
   return { admitir, aforo };
 }
 
-const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario };
+// "euskera": si la web tiene su versión en euskera, en eu/. Apagada no existe: ni páginas, ni enlaces, ni selector.
+function validarIdiomas(datos) {
+  exigirCampos(datos, ['euskera']);
+  if (typeof datos.euskera !== 'boolean') throw new ErrorDatos('Versión en euskera: tiene que ser sí o no.', { campo: 'euskera' });
+  return { euskera: datos.euskera };
+}
+
+const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario, idiomas: validarIdiomas };
 const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas, telegram: validarTelegram };
 
 export const esPublico = (bloque) => Object.hasOwn(PUBLICOS, bloque);
@@ -119,14 +127,16 @@ export const cambiarPublicos = (ajustes, bloque, datos) => ({ ...ajustes, [bloqu
 export const cambiarPrivados = (ajustes, bloque, datos) => ({ ...ajustes, [bloque]: PRIVADOS[bloque](datos, ajustes[bloque]) });
 
 // Para comprobar ajustes.json, que también se puede editar a mano.
-export function validarPublicos({ contacto, bar, horario }) {
-  return { contacto: validarContacto(contacto), bar: validarBar(bar), horario: validarHorario(horario ?? {}) };
+export function validarPublicos({ contacto, bar, horario, idiomas = { euskera: false } }) {
+  return {
+    contacto: validarContacto(contacto), bar: validarBar(bar), horario: validarHorario(horario ?? {}), idiomas: validarIdiomas(idiomas),
+  };
 }
 
 // ---------- Lectura ----------
 // Campos distintos entre el borrador y lo publicado ("contacto.telefono"...). El horario cuenta como uno.
 export function ajustesCambiados(borrador, publicados) {
-  const campos = ['contacto', 'bar'].flatMap((bloque) => Object.keys(borrador[bloque])
+  const campos = ['contacto', 'bar', 'idiomas'].flatMap((bloque) => Object.keys(borrador[bloque])
     .filter((campo) => borrador[bloque][campo] !== publicados[bloque][campo])
     .map((campo) => `${bloque}.${campo}`));
   return JSON.stringify(borrador.horario) === JSON.stringify(publicados.horario) ? campos : [...campos, 'horario'];
@@ -135,6 +145,7 @@ export function ajustesCambiados(borrador, publicados) {
 const NOMBRES_CAMPOS = {
   'contacto.telefono': 'teléfono', 'contacto.email': 'email', 'bar.nombre': 'nombre del bar', 'bar.calle': 'calle',
   'bar.codigo_postal': 'código postal', 'bar.localidad': 'localidad', 'bar.provincia': 'provincia', horario: 'horario',
+  'idiomas.euskera': 'versión en euskera',
 };
 export const resumirAjustes = (borrador, publicados) =>
   [frase('Cambiaría', ajustesCambiados(borrador, publicados).map((c) => NOMBRES_CAMPOS[c] ?? c), { uno: 'un ajuste', varios: 'ajustes' })];
@@ -147,19 +158,14 @@ export const direccionCorta = ({ calle, codigo_postal: cp, localidad }) => `${ca
 export const direccionCompleta = (bar) => `${direccionCorta(bar)}, ${bar.provincia}`;
 
 // Días seguidos con las mismas horas, juntos: { dias, tramos, schema }. Un día sin horas sale como cerrado.
-export function agruparHorario(horario) {
+export function agruparHorario(horario, i = CASTELLANO) {
   if (!horario) return [];
   const grupos = [];
-  DIAS.forEach((dia, i) => {
+  DIAS.forEach((dia, n) => {
     const tramos = SERVICIOS.map((s) => horario[dia][s]).filter(Boolean);
     const ultimo = grupos.at(-1);
-    if (ultimo && JSON.stringify(ultimo.tramos) === JSON.stringify(tramos)) ultimo.hasta = i;
-    else grupos.push({ desde: i, hasta: i, tramos });
+    if (ultimo && JSON.stringify(ultimo.tramos) === JSON.stringify(tramos)) ultimo.hasta = n;
+    else grupos.push({ desde: n, hasta: n, tramos });
   });
-  return grupos.map(({ desde, hasta, tramos }) => {
-    const [primero, ultimo] = [NOMBRES_DIAS[desde], NOMBRES_DIAS[hasta]];
-    const juntos = hasta - desde === 1 ? `${primero} y ${ultimo}` : `${primero} a ${ultimo}`;
-    const dias = hasta - desde === 6 ? 'todos los días' : desde === hasta ? primero : juntos;
-    return { dias: dias[0].toUpperCase() + dias.slice(1), tramos, schema: DIAS_SCHEMA.slice(desde, hasta + 1) };
-  });
+  return grupos.map(({ desde, hasta, tramos }) => ({ dias: i.dias(desde, hasta), tramos, schema: DIAS_SCHEMA.slice(desde, hasta + 1) }));
 }

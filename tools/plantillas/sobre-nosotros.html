@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/barra.js" defer></script>
+  <script src="{{raiz}}js/portada.js" defer></script>
+</head>
+<body class="con-barra">
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <section class="nosotros-cabecera contenedor">
+      <h1>{{nosotros.titulo}}</h1>
+      <!-- presentacion:inicio -->
+      <!-- presentacion:fin -->
+    </section>
+
+    <!-- historias:inicio -->
+    <!-- historias:fin -->
+
+    <section class="mesa-hoy" aria-labelledby="titulo-mesa">
+      <div class="contenedor">
+        <h2 id="titulo-mesa" data-entrada>{{comun.mesa_hoy}}</h2>
+        <p data-entrada>{{comun.mesa_hoy_texto}}</p>
+        <div class="mesa-hoy-acciones" data-entrada>
+          <a class="boton boton-negro" href="reservar.html">{{comun.reservar_mesa}}</a>
+          <!-- llamar:inicio -->
+          <!-- llamar:fin -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+{{pie}}
+
+  <!-- barra:inicio -->
+  <!-- barra:fin -->
+</body>
+</html>

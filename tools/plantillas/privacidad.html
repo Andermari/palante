@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+</head>
+<body>
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <!-- BORRADOR. Este texto no es una política de privacidad definitiva: solo describe lo que hace la web. Antes de publicarla
+       tiene que revisarlo y completarlo quien lleve la protección de datos del bar (responsable, base legal, plazos, encargados...). -->
+  <main id="contenido" tabindex="-1">
+    <div class="gestion legal contenedor">
+        <h1>{{privacidad.titulo}}</h1>
+        <p class="aviso"><strong>{{privacidad.borrador}}</strong> {{privacidad.borrador_texto}}</p>
+        <!-- responsable:inicio -->
+        <!-- responsable:fin -->
+        <h2>{{privacidad.que_datos}}</h2>
+        <ul>
+          <li>{{privacidad.dato_nombre}}</li>
+          <li>{{privacidad.dato_email}}</li>
+          <li>{{privacidad.dato_cumple}}</li>
+          <li>{{privacidad.dato_comentario}}</li>
+        </ul>
+        <h2>{{privacidad.para_que}}</h2>
+        <ul>
+          <li>{{privacidad.uso_reserva}}</li>
+          <li>{{privacidad.uso_cumple}}</li>
+        </ul>
+        <h2>{{privacidad.borrar}}</h2>
+        <!-- pedir-borrado:inicio -->
+        <!-- pedir-borrado:fin -->
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

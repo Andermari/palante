@@ -1,27 +1,42 @@
 // Comprueba las reglas de los borradores desfasados, los alérgenos, el aforo, la lista de espera, los cierres, el calendario del
-// panel, los clientes, la galería y los avisos de Telegram. No lee ni escribe datos ni sale a internet: Telegram es un
+// panel, los clientes, las estadísticas, las sugerencias fuera de carta, la galería, las páginas que se apagan, las solicitudes de grupo, los idiomas y los avisos de Telegram. No lee ni escribe datos ni sale a internet: Telegram es un
 // servidor falso que levanta aquí mismo.
 //
 //   node tools/comprobar-reglas.mjs
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generarCarta } from './generar-carta.mjs';
+import { conEnlaces, generarPropias, ponerAgendaAlDia } from './generar-paginas.mjs';
 import { formasGaleria } from './generar-sitio.mjs';
+import { conSugerencias, ponerSugerenciasAlDia } from './generar-sugerencias.mjs';
 import {
-  avisoCancelacion, avisoHaySitio, avisoReservaNueva, conSitioNuevo, nombreDePila, quiereAviso, TELEGRAM_INICIAL, validarTelegram, vistaTelegram,
+  avisoCancelacion, avisoHaySitio, avisoReservaNueva, avisoSolicitudGrupo, conSitioNuevo, nombreDePila, quiereAviso, TELEGRAM_INICIAL, validarTelegram, vistaTelegram,
 } from './lib/avisos.mjs';
+import { huella } from './lib/bilingue.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
-import { cambiarAlergenos, contarCambios, resumirCarta, serializarCarta, textoAlergenos } from './lib/carta.mjs';
+import { cambiarAlergenos, contarCambios, modificarPlato, resumirCarta, serializarCarta, textoAlergenos } from './lib/carta.mjs';
 import { afectadasPor, cierreDe, contarAfectadas, nuevoCierre, reabrir, serviciosCerrados, verCierres } from './lib/cierres.mjs';
 import {
   anotarCliente, clientesEnCsv, conNotas, listarClientes, normalizarTelefono, prepararBorrado, quitarNota, seguirNota, verFicha,
 } from './lib/clientes.mjs';
 import { casiLleno, comprobarMes, loPendiente, resumenMes, verServicio } from './lib/hoy.mjs';
+import { calcularEstadisticas, contarDias, leerPeriodo, reservasEnCsv } from './lib/estadisticas.mjs';
+import { conZona } from './lib/fechas.mjs';
+import { CLAVES, crearIdioma, mensajeEn, textoFijo, variablesDe } from './lib/idiomas.mjs';
+import es from './lib/idiomas/es.mjs';
+import eu from './lib/idiomas/eu.mjs';
+import { cambiarPagina, entradasVigentes, loQueFalta, paginasCambiadas, paginasSinFotos, validarPaginas } from './lib/paginas.mjs';
 import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, decidirReserva, editarReserva, enEspera, haySitio,
-  marcarAsistencia, plazasQueFaltan, situacion,
+  marcarAsistencia, plazas, plazasQueFaltan, resumenServicio, situacion,
 } from './lib/reservas.mjs';
+import { cambiarSolicitud, contarNuevas, convertirSolicitud, nuevaSolicitud, verSolicitudes } from './lib/solicitudes.mjs';
+import {
+  activas, anadirSugerencia, cambiarSugerencia, MAXIMO_ACTIVAS, repetirSugerencia, retirarSugerencia, seOfrece, verSugerencias,
+} from './lib/sugerencias.mjs';
 import { enviarTelegram } from './lib/telegram.mjs';
+import { cambiarBloque } from './lib/textos.mjs';
+import { contarTraducciones, otroEuskera, traducir, verTraducciones } from './lib/traducciones.mjs';
 
 let total = 0;
 function caso(nombre, comprobar) {
@@ -341,9 +356,243 @@ caso('galería: destacan la 1, la 8, la 15... y las filas acaban completas con c
   }
 });
 
+// ---------- Páginas que se encienden y se apagan ----------
+const VACIAS = {
+  grupos: { visible: false, titulo: '', presentacion: '', imagen: null, imagen_alt: '', menus: [], condiciones: '', minimo: 10 },
+  agenda: { visible: false, titulo: '', presentacion: '', entradas: [] },
+  bonos: { visible: false, titulo: '', presentacion: '', imagen: null, imagen_alt: '', bonos: [], como: '', condiciones: '' },
+};
+const AJUSTES = {
+  contacto: { telefono: '+34 600 000 000', email: 'bar@ejemplo.com' }, horario: null,
+  bar: { nombre: 'El Bar', calle: 'Calle Uno, 1', codigo_postal: '20100', localidad: 'Errenteria', provincia: 'Gipuzkoa' },
+};
+let contador = 0;
+const AYUDA = { buscarFoto: (id) => ({ imagen: `img/galeria/${id}.webp` }), nuevoId: () => `n${contador += 1}`, instante: AHORA };
+const MENU = { nombre: 'Uno', precio: 32, incluye: 'Pan\nVino', minimo: null, nota: '' };
+const GRUPOS = { visible: true, titulo: 'Grupos', presentacion: 'Hola', foto: '8', imagen_alt: '', menus: [MENU], condiciones: '', minimo: 10 };
+const entrada = (datos) => ({ id: 'e', tipo: 'evento', titulo: 'x', texto: 'x', fecha: '', hora: '20:00', visible_hasta: '', creada: '2026-12-01T10:00:00.000Z', ...datos });
+const noticia = (titulo, datos) => entrada({ titulo, tipo: 'noticia', hora: '', ...datos });
+
+caso('páginas: apagada puede estar a medias; encendida necesita lo mínimo y dice qué falta', () => {
+  assert.deepEqual(validarPaginas(VACIAS), VACIAS);
+  assert.deepEqual(loQueFalta('grupos', VACIAS.grupos), ['el titular', 'la presentación', 'la foto', 'al menos un menú']);
+  assert.throws(() => cambiarPagina(VACIAS, 'grupos', { ...GRUPOS, foto: null, menus: [] }, AYUDA), (e) => /falta: la foto y al menos un menú/.test(e.message) && e.campo === 'foto');
+  assert.throws(() => cambiarPagina(VACIAS, 'bonos', { visible: true, titulo: 'a', presentacion: 'b', foto: '8', bonos: [{ nombre: 'B', precio: 10, incluye: 'x' }] }, AYUDA), { campo: 'como' });
+  const agenda = cambiarPagina(VACIAS, 'agenda', { visible: true, titulo: 'a', presentacion: 'b', entradas: [] }, AYUDA);
+  assert.equal(agenda.agenda.visible, true); // Sin entradas también: dice que no hay nada anunciado.
+});
+caso('páginas: los errores dicen en qué elemento están, y cada página cuenta como un cambio', () => {
+  assert.throws(() => cambiarPagina(VACIAS, 'grupos', { ...GRUPOS, menus: [MENU, { ...MENU, precio: 0 }] }, AYUDA), { campo: 'menus.1.precio' });
+  const nuevas = cambiarPagina(VACIAS, 'grupos', GRUPOS, AYUDA);
+  assert.deepEqual(paginasCambiadas(nuevas, VACIAS), ['grupos']);
+  const { id } = nuevas.grupos.menus[0];
+  assert.deepEqual(cambiarPagina(nuevas, 'grupos', { ...GRUPOS, menus: [{ id, ...MENU }] }, AYUDA), nuevas);
+});
+caso('páginas: si desaparece la foto que necesita, vuelve la publicada o se apaga', () => {
+  const nuevas = cambiarPagina(VACIAS, 'grupos', GRUPOS, AYUDA);
+  const sinFoto = paginasSinFotos(nuevas, VACIAS, ['img/galeria/8.webp']);
+  assert.deepEqual([sinFoto.grupos.imagen, sinFoto.grupos.visible], [null, false]);
+  validarPaginas(sinFoto);
+  const otra = cambiarPagina(nuevas, 'grupos', { ...GRUPOS, foto: '9', menus: [], visible: false }, AYUDA);
+  assert.equal(paginasSinFotos(otra, nuevas, ['img/galeria/9.webp']).grupos.imagen, 'img/galeria/8.webp');
+});
+
+caso('agenda: un evento se ve hasta su día y una noticia hasta su "visible hasta", ambos incluidos', () => {
+  const lista = [entrada({ fecha: '2026-12-31' }), noticia('n', { visible_hasta: '2027-01-01' }), noticia('siempre')];
+  const cuantas = (hoy) => entradasVigentes(lista, hoy).length;
+  assert.deepEqual(['2026-12-31', '2027-01-01', '2027-01-02'].map(cuantas), [3, 2, 1]);
+});
+caso('agenda: primero los eventos por fecha y hora, también entre dos años, y luego las noticias por recientes', () => {
+  const lista = [
+    noticia('vieja'), entrada({ titulo: 'enero', fecha: '2027-01-02' }), noticia('nueva', { creada: '2026-12-20T10:00:00.000Z' }),
+    entrada({ titulo: 'tarde', fecha: '2026-12-31', hora: '23:00' }), entrada({ titulo: 'pronto', fecha: '2026-12-31', hora: '12:00' }),
+  ];
+  assert.deepEqual(entradasVigentes(lista, '2026-12-30').map((e) => e.titulo), ['pronto', 'tarde', 'enero', 'nueva', 'vieja']);
+});
+caso('agenda: caduca con la medianoche de Madrid, en invierno, en verano y en fin de año, y repetir no escribe', () => {
+  for (const [fecha, antes, despues] of [
+    ['2026-12-31', '2026-12-31T22:59:00Z', '2026-12-31T23:00:00Z'], ['2027-07-10', '2027-07-10T21:59:00Z', '2027-07-10T22:00:00Z'],
+  ]) {
+    const paginas = { ...VACIAS, agenda: { visible: true, titulo: 'a', presentacion: 'b', entradas: [entrada({ titulo: 'Fiesta', fecha })] } };
+    let html = generarPropias(paginas, AJUSTES, '2026-12-01')['agenda.html'];
+    let escrituras = 0;
+    const almacen = {
+      leerPropias: () => paginas, leerAjustes: () => AJUSTES, leerPaginas: () => ({ 'agenda.html': html }),
+      guardarPagina: (_, nueva) => { html = nueva; escrituras += 1; },
+    };
+    assert.equal(ponerAgendaAlDia(almacen, new Date(antes)), false);
+    assert.ok(html.includes('Fiesta') && html.includes('"Event"'));
+    assert.equal(ponerAgendaAlDia(almacen, new Date(despues)), true);
+    assert.ok(!html.includes('Fiesta') && !html.includes('"Event"') && html.includes('Ahora mismo no hay nada anunciado.'));
+    assert.equal(ponerAgendaAlDia(almacen, new Date(despues)), false);
+    assert.equal(escrituras, 1);
+  }
+});
+caso('agenda: la fecha para los buscadores lleva la diferencia horaria de Madrid', () => {
+  assert.equal(conZona('2027-01-09', '21:00'), '2027-01-09T21:00:00+01:00');
+  assert.equal(conZona('2027-07-10', '21:00'), '2027-07-10T21:00:00+02:00');
+});
+caso('páginas: los enlaces se ponen al encender y al apagar no queda rastro', () => {
+  const html = '<ul>\n          <li><a class="reservar" href="reservar.html">R</a></li>\n</ul>\n        <a href="reservar.html">Reservar</a>\n';
+  const encendidas = { ...VACIAS, agenda: { ...VACIAS.agenda, visible: true } };
+  const con = conEnlaces(html, 'carta.html', encendidas);
+  assert.equal(con.split('href="agenda.html"').length, 3);
+  assert.equal(conEnlaces(con, 'carta.html', encendidas), con);
+  assert.equal(conEnlaces(con, 'carta.html', VACIAS), html);
+  assert.deepEqual(Object.values(generarPropias(VACIAS, AJUSTES, '2027-01-05')).slice(0, 3), [null, null, null]);
+});
+
+// ---------- Solicitudes de grupo ----------
+const PEDIDA = {
+  fecha: '2027-01-09', servicio: 'cena', comensales: 25, celebracion: 'empresa', menu: 'm1', nombre: 'Maite Etxeberria', telefono: '600 111 222',
+  email: 'maite@ejemplo.com', comentario: 'terraza', consentimiento: true,
+};
+const solicitar = (cambios, id = 's1') =>
+  nuevaSolicitud({ ...PEDIDA, ...cambios }, { id, instante: AHORA, grupos: { minimo: 10, menus: [{ ...MENU, id: 'm1' }] } });
+caso('grupos: la solicitud guarda el menú con su precio de hoy, y se comprueba entera', () => {
+  assert.deepEqual(solicitar().menu, { nombre: 'Uno', precio: 32 });
+  assert.equal(solicitar({ menu: '' }).menu, null);
+  for (const [campo, valor] of [['comensales', 9], ['comensales', 101], ['celebracion', 'boda'], ['menu', 'otro'], ['telefono', ''], ['fecha', '2027-01-04'], ['consentimiento', false]]) {
+    assert.throws(() => solicitar({ [campo]: valor }), { campo });
+  }
+});
+caso('grupos: una solicitud no ocupa aforo; la reserva en que se convierte, sí', () => {
+  const mesas = [reserva({ comensales: 40 }, 'a'), reserva({ comensales: 30, peso: 0.5 }, 'b')];
+  const { ocupadas, libres } = resumenServicio(mesas, { aforo: {}, normal: 60 }, '2027-01-09', 'cena');
+  assert.deepEqual([ocupadas, libres], [55, 5]);
+  assert.equal(plazas(solicitar()), 0);
+  const convertida = convertirSolicitud(solicitar(), 'r9');
+  assert.deepEqual([convertida.estado, convertida.reserva], ['convertida', 'r9']);
+  assert.throws(() => convertirSolicitud(convertida, 'r10'), { estado: 409 });
+  assert.throws(() => cambiarSolicitud(solicitar(), { estado: 'convertida' }), { campo: 'estado' });
+});
+caso('grupos: el panel separa las abiertas de las anteriores y dice si el día está cerrado', () => {
+  const lista = [solicitar(), { ...solicitar({}, 's2'), estado: 'descartada' }, { ...solicitar({}, 's3'), fecha: '2027-01-04' }, cambiarSolicitud(solicitar({}, 's4'), { estado: 'contestada' })];
+  const vista = verSolicitudes(lista, { cierres: [{ desde: '2027-01-09', hasta: '2027-01-09', que: 'cena', motivo: 'x' }], horario: null }, AHORA);
+  assert.deepEqual(vista.abiertas.map((s) => s.id), ['s1', 's4']);
+  assert.equal(vista.abiertas[0].cierre.tipo, 'puntual');
+  assert.equal(vista.anteriores.length, 2);
+  assert.equal(contarNuevas(lista, AHORA), 1);
+});
+caso('grupos: el aviso de Telegram no lleva contacto, apellidos ni comentario', () => {
+  assert.equal(avisoSolicitudGrupo(solicitar()), 'Solicitud de grupo, sin contestar\nSábado 9 de enero, cena\n25 personas, Maite\nÁbrela en el panel.');
+  const { solicitud_grupo: _, ...antiguos } = TELEGRAM_INICIAL.avisos; // Guardado antes de que existiera este aviso.
+  assert.equal(quiereAviso({ activo: true, token: 'x', chat: '1', avisos: antiguos }, 'solicitud_grupo'), true);
+});
+
+// ---------- Idiomas ----------
+const EU = crearIdioma('eu');
+caso('idiomas: los dos diccionarios tienen las mismas claves, y cada texto los mismos datos entre llaves', () => {
+  const claves = (d) => Object.entries(d).flatMap(([s, textos]) => Object.keys(textos).map((c) => `${s}.${c}`));
+  assert.deepEqual(claves(eu), claves(es));
+  for (const clave of CLAVES) {
+    assert.ok(textoFijo('eu', clave).trim(), clave);
+    assert.deepEqual(variablesDe(textoFijo('eu', clave)), variablesDe(textoFijo('es', clave)), clave);
+  }
+});
+caso('idiomas: fechas en euskera, sueltas y dentro de una frase', () => {
+  for (const [fecha, suelta, dentro] of [
+    ['2027-01-09', 'urtarrilaren 9a, larunbata', 'larunbatean, urtarrilaren 9an'],
+    ['2027-02-01', 'otsailaren 1a, astelehena', 'astelehenean, otsailaren 1ean'],
+    ['2027-03-05', 'martxoaren 5a, ostirala', 'ostiralean, martxoaren 5ean'],
+    ['2027-05-11', 'maiatzaren 11, asteartea', 'asteartean, maiatzaren 11n'],
+    ['2027-06-10', 'ekainaren 10a, osteguna', 'ostegunean, ekainaren 10ean'],
+    ['2027-08-31', 'abuztuaren 31, asteartea', 'asteartean, abuztuaren 31n'],
+    ['2027-09-15', 'irailaren 15a, asteazkena', 'asteazkenean, irailaren 15ean'],
+    ['2027-10-31', 'urriaren 31, igandea', 'igandean, urriaren 31n'],
+    ['2027-11-20', 'azaroaren 20a, larunbata', 'larunbatean, azaroaren 20an'],
+    ['2028-12-25', 'abenduaren 25a, astelehena', 'astelehenean, abenduaren 25ean'],
+  ]) assert.deepEqual([EU.fecha(fecha), EU.fecha(fecha, { en: true })], [suelta, dentro]);
+  assert.deepEqual(['2027-01-09', '2025-01-09', '2030-01-09', '2031-01-09'].map(EU.mesYAno), ['2027ko urtarrila', '2025eko urtarrila', '2030eko urtarrila', '2031ko urtarrila']);
+  assert.deepEqual([[0, 4], [5, 6], [1, 1], [0, 6], [1, 6]].map(([a, b]) => EU.dias(a, b)),
+    ['Astelehenetik ostiralera', 'Larunbata eta igandea', 'Asteartea', 'Egunero', 'Asteartetik igandera']);
+  assert.deepEqual([3, 20, 31, 50, 63, 99, 100].map(EU.enLetra), ['Hiru', 'Hogei', 'Hogeita hamaika', 'Berrogeita hamar', 'Hirurogeita hiru', 'Laurogeita hemeretzi', '100']);
+});
+caso('idiomas: las fechas que escribe el navegador son las del servidor', () => {
+  for (const i of [crearIdioma('es'), EU]) {
+    const { patron, semana, dia, mes } = i.fechasDelNavegador();
+    for (const fecha of ['2027-01-09', '2027-05-11', '2027-08-31', '2027-10-10']) {
+      const d = new Date(`${fecha}T00:00:00Z`);
+      const partes = { semana: semana[(d.getUTCDay() + 6) % 7], dia: dia[d.getUTCDate() - 1], mes: mes[d.getUTCMonth()] };
+      assert.equal(patron.replace(/\{(\w+)\}/g, (_, p) => partes[p]), i.fecha(fecha, { en: true }));
+    }
+  }
+});
+caso('idiomas: a quien pide desde eu/ los errores le llegan en euskera, también los que no tienen texto propio', () => {
+  const error = (cambios) => { try { solicitar(cambios); return null; } catch (e) { return mensajeEn(EU, e); } };
+  assert.equal(error({ fecha: '2027-01-04' }), 'Eguna ezin da gaur baino lehenagokoa izan.');
+  assert.equal(error({ comensales: 9 }), 'Taldeak 10 lagunetik gorakoak dira. Gutxiago bazarete, eskatu erreserba arrunta.');
+  assert.equal(error({ email: 'x' }), eu.formularios.email_mal);
+  assert.equal(error({ nombre: '' }), eu.formularios.revisa);
+});
+caso('idiomas: la solicitud guarda su idioma, y las reservas a mano van en castellano si no se dice otra cosa', () => {
+  assert.equal(nuevaSolicitud(PEDIDA, { id: 's', instante: AHORA, idioma: 'eu', grupos: { minimo: 10, menus: [{ ...MENU, id: 'm1' }] } }).idioma, 'eu');
+  assert.deepEqual([reserva().idioma, reserva({ idioma: 'eu' }).idioma], ['es', 'eu']);
+  assert.throws(() => reserva({ idioma: 'fr' }), { campo: 'idioma' });
+  assert.equal(editarReserva(reserva({ idioma: 'eu' }), DATOS, AHORA).reserva.idioma, 'eu');
+});
+
+// ---------- Traducciones ----------
+const bilingue = (castellano, euskera) => ({ es: castellano, eu: euskera, de: huella(castellano) });
+const FOTO = bilingue('Una foto', 'Argazki bat');
+const PARTES = {
+  carta: { ...CARTA, categorias: [{ ...CARTA.categorias[0], imagen: 'img/a.webp', imagen_alt: FOTO, platos: [{ ...CARTA.categorias[0].platos[0], nombre: bilingue('uno', 'bat') }] }] },
+  galeria: { fotos: [{ id: 'a', imagen: 'img/a.webp', descripcion: FOTO }], solo_secciones: [], subidas: [] },
+  textos: { presentacion: 'Hola', bloques: [{ imagen: 'img/a.webp', imagen_alt: FOTO, antetitulo: 'a', titulo: 'b', texto: 'c', visible: true }] },
+  paginas: VACIAS, euskera: { textos: {} },
+};
+const CONTEXTO = { emails: {}, ajustes: AJUSTES };
+const verTexto = (partes, id) => verTraducciones(partes, CONTEXTO).find((t) => t.id === id);
+const cambiarTexto = (partes, id, cambio) => ({ ...partes, ...traducir(partes, CONTEXTO, { [id]: { de: verTexto(partes, id).de, ...cambio } }) });
+const PLATO = 'plato:uno.nombre';
+caso('euskera: todo empieza pendiente; se revisa, y al cambiar el castellano vuelve a pendiente y lo dice', () => {
+  assert.equal(verTraducciones(PARTES, CONTEXTO).filter((t) => t.revisado).length, 0);
+  const revisado = cambiarTexto(PARTES, PLATO, { revisado: true });
+  assert.deepEqual([verTexto(revisado, PLATO).revisado, contarTraducciones(revisado, PARTES, CONTEXTO)], [true, 1]);
+  const cambiado = { ...revisado, carta: modificarPlato(revisado.carta, PARTES.carta, 'uno', { nombre: 'uno y medio' }) };
+  const { eu: texto, revisado: sigue, cambiado: aviso } = verTexto(cambiado, PLATO);
+  assert.deepEqual([texto, sigue, aviso], ['bat', false, true]);
+  const alDia = verTexto(cambiarTexto(cambiado, PLATO, { eu: 'bat eta erdi' }), PLATO);
+  assert.deepEqual([alDia.cambiado, alDia.revisado], [false, false]); // Corregirlo quita el aviso; darlo por bueno es aparte.
+});
+caso('euskera: deshacer un cambio deja los datos igual que lo publicado', () => {
+  const vuelta = cambiarTexto(cambiarTexto(PARTES, PLATO, { eu: 'x', revisado: true }), PLATO, { eu: 'bat', revisado: false });
+  assert.equal(JSON.stringify(vuelta.carta), JSON.stringify(PARTES.carta));
+  assert.equal(otroEuskera('carta', vuelta.carta, PARTES.carta), false);
+  const fijo = cambiarTexto(cambiarTexto(PARTES, 'fijo:comun.carta', { revisado: true }), 'fijo:comun.carta', { revisado: false });
+  assert.deepEqual(fijo.euskera, { textos: {} });
+});
+caso('euskera: una foto repetida se traduce una vez y cambia en todos sus sitios, y cuenta como un cambio', () => {
+  const nuevas = cambiarTexto(PARTES, `foto:${huella('Una foto')}`, { eu: 'Beste bat' });
+  assert.deepEqual([nuevas.carta.categorias[0].imagen_alt.eu, nuevas.galeria.fotos[0].descripcion.eu, nuevas.textos.bloques[0].imagen_alt.eu], Array(3).fill('Beste bat'));
+  assert.equal(contarTraducciones(nuevas, PARTES, CONTEXTO), 1);
+});
+caso('euskera: al elegir otra foto no se queda el euskera de la anterior', () => {
+  const otra = { imagen: 'img/b.webp', descripcion: bilingue('Otra', 'Beste bat') };
+  assert.deepEqual(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Otra' }, otra).bloques[0].imagen_alt, otra.descripcion);
+  assert.equal(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Escrita a mano' }, otra).bloques[0].imagen_alt, 'Escrita a mano');
+  assert.equal(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Una foto mejor' }).bloques[0].imagen_alt.eu, 'Argazki bat');
+});
+caso('euskera: no se pierden datos entre llaves, no se revisa lo vacío ni se da por bueno un castellano que ya es otro', () => {
+  const mal = (id, cambio) => () => cambiarTexto(PARTES, id, cambio);
+  assert.throws(mal('fijo:comun.o_llama', { eu: 'edo deitu' }), { campo: 'eu' });
+  assert.throws(mal('fijo:comun.carta', { eu: '{bar}' }), { campo: 'eu' });
+  assert.throws(mal('nosotros:presentacion', { revisado: true }), { campo: 'eu' });
+  assert.throws(mal(PLATO, { eu: 'x'.repeat(81) }), { campo: 'eu' });
+  assert.throws(mal(PLATO, { revisado: true, de: 'otro' }), { estado: 409 });
+  assert.deepEqual(cambiarTexto(PARTES, PLATO, { eu: '' }).carta.categorias[0].platos[0].nombre, { es: 'uno' });
+  assert.equal(verTexto(cambiarTexto(PARTES, 'fijo:comun.carta', { eu: '' }), 'fijo:comun.carta').eu, 'Karta'); // Vuelve al borrador.
+});
+caso('euskera: el precio y el formato no arrastran una traducción que ya no vale', () => {
+  const con = (formato) => ({ ...PARTES.carta, categorias: [{ ...PARTES.carta.categorias[0], platos: [{ ...PARTES.carta.categorias[0].platos[0], formato }] }] });
+  const carta = con(bilingue('copa', 'kopa'));
+  assert.deepEqual(modificarPlato(carta, carta, 'uno', { formato: 'jarra' }).categorias[0].platos[0].formato, { es: 'jarra' });
+  assert.deepEqual(modificarPlato(carta, carta, 'uno', { precio: 2 }).categorias[0].platos[0].formato, bilingue('copa', 'kopa'));
+});
+
 // ---------- Avisos de Telegram ----------
 const TOKEN = '123456789:AAFalso_falso-FALSOfalsoFALSOfalso12'; // Inventado.
-const AVISOS = { activo: true, token: TOKEN, chat: '-1001234567890', reserva_nueva: true, cancelacion: true, hay_sitio: false };
+const AVISOS = { activo: true, token: TOKEN, chat: '-1001234567890', reserva_nueva: true, cancelacion: true, hay_sitio: false, solicitud_grupo: false };
 caso('telegram: token y chat se comprueban, y el error no repite lo escrito', () => {
   const guardado = validarTelegram(AVISOS);
   assert.equal(guardado.token, TOKEN);
@@ -374,6 +623,201 @@ caso('telegram: el mensaje lleva lo justo, sin contacto, apellidos ni comentario
 });
 caso('telegram: hay sitio se avisa solo cuando cambia', () =>
   assert.deepEqual(conSitioNuevo({ a: false, b: true, c: false }, { a: true, b: true, c: false, nueva: true }), ['a']));
+
+// ---------- Estadísticas ----------
+// Ocho reservas en la semana del cambio de año, con las cuentas hechas a mano.
+const MESA = { servicio: 'cena', comensales: 2, nombre: 'Ane', telefono: '', email: '', comentario: '', origen: 'bar', estado: 'aceptada', peso: 1, creada: '2026-12-28T09:00:00.000Z' };
+const mesa = (id, fecha, hora, cambios = {}) => ({ ...MESA, id, fecha, hora, ...cambios });
+const SEMANA = [
+  mesa('a', '2026-12-28', '14:00', { servicio: 'comida', telefono: '600 111 222', origen: 'web', asistencia: 'vino', respondida: '2026-12-28T09:30:00.000Z' }),
+  mesa('b', '2026-12-28', '21:00', { comensales: 4, peso: 0.5, telefono: '611000000', asistencia: 'no_presentado' }),
+  mesa('c', '2026-12-31', '21:45', { comensales: 10, telefono: '+34600111222', origen: 'web', asistencia: 'vino', respondida: '2026-12-28T10:30:00.000Z' }),
+  mesa('d', '2026-12-31', '22:00', { estado: 'cancelada', peso: null, cancelada_por: 'cliente' }),
+  mesa('e', '2027-01-02', '21:00', { comensales: 3, estado: 'rechazada', peso: null, origen: 'web', respondida: '2026-12-28T13:00:00.000Z' }),
+  mesa('f', '2027-01-02', '13:45', { servicio: 'comida', comensales: 1 }),
+  mesa('g', '2027-01-03', '21:00', { estado: 'caducada', peso: null, origen: 'web' }),
+  mesa('h', '2027-01-03', '14:00', { servicio: 'comida', estado: 'cancelada', peso: null, cancelada_por: 'cliente', de_espera: true }),
+];
+const AFORO = { limites: { normal: 10, aforo: { '2026-12-31 cena': 20 } }, cierres: [{ id: 'k', desde: '2027-01-01', hasta: '2027-01-01', que: 'dia', motivo: '' }], horario: null };
+const calcular = (reservas, desde, hasta, mas = {}) => calcularEstadisticas({ reservas, contexto: AFORO, periodo: { desde, hasta }, instante: AHORA, ...mas });
+const sinNaN = (e) => assert.ok(!/NaN|Infinity/.test(JSON.stringify(e, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? 'NaN' : v))));
+
+caso('estadísticas: las cifras de una semana conocida, a caballo de dos años', () => {
+  const e = calcular(SEMANA, '2026-12-28', '2027-01-03', { solicitudes: [{ id: 's', reserva: 'c' }, { id: 't', reserva: null }] });
+  const { aceptadas, comensales, ocupacion, cancelaciones, ausencias, respuesta, clientes } = e.cifras;
+  assert.equal(e.total, 8);
+  assert.equal(e.pocas, true);
+  assert.equal(e.anterior, null);
+  assert.equal(aceptadas.valor, 4);
+  assert.equal(comensales.valor, 13); // 2 + 10 + 1: quien no se presentó no cuenta.
+  assert.deepEqual([ocupacion.valor, ocupacion.casos], [8.3, 12]); // (20 + 20 + 50 + 10) / 12: siete días menos el cerrado.
+  assert.deepEqual([cancelaciones.valor, cancelaciones.casos], [20, 5]); // Salir de la espera no es cancelar.
+  assert.deepEqual([ausencias.valor, ausencias.casos], [33.3, 3]);
+  assert.deepEqual([respuesta.valor, respuesta.mediana, respuesta.casos], [120, 90, 3]); // 30, 90 y 240 minutos.
+  assert.deepEqual([clientes.valor, clientes.casos, clientes.repiten, clientes.sin_identificar], [1, 1, 0, 1]);
+  assert.deepEqual(e.por_dia.tramos.map((t) => [t.desde.slice(5), t.comida, t.cena]),
+    [['12-28', 2, 0], ['12-29', 0, 0], ['12-30', 0, 0], ['12-31', 0, 10], ['01-01', 0, 0], ['01-02', 1, 0], ['01-03', 0, 0]]);
+  assert.deepEqual(e.horas.map((h) => [h.hora, h.total]), [['13:30', 1], ['14:00', 2], ['21:00', 3], ['21:30', 1], ['22:00', 1]]);
+  assert.deepEqual(e.origenes.map((o) => o.total), [1, 2, 0, 1]); // web, bar, espera, grupos
+  assert.deepEqual(e.tamanos.map((t) => t.total), [2, 1, 0, 1]);
+  assert.deepEqual(e.rejilla.find((c) => c.dia === 3 && c.servicio === 'cena'), { dia: 3, servicio: 'cena', casos: 1, ocupacion: 50 });
+  assert.equal(e.rejilla.find((c) => c.dia === 4 && c.servicio === 'cena').ocupacion, null); // El viernes estuvo cerrado.
+  assert.deepEqual(e.clientes, [{ nombre: 'Ane', visitas: 2, comensales: 12, ultima: '2026-12-31' }]);
+  assert.deepEqual(e.sin_atender.map((d) => [d.fecha, d.rechazadas, d.caducadas, d.comensales]), [['2027-01-02', 1, 0, 3], ['2027-01-03', 0, 1, 2]]);
+});
+caso('estadísticas: sin reservas y con una sola, sin dividir por cero', () => {
+  const nada = calcular([], '2026-12-28', '2027-01-03');
+  sinNaN(nada);
+  assert.equal(nada.total, 0);
+  assert.deepEqual(['ocupacion', 'cancelaciones', 'ausencias', 'respuesta'].map((c) => nada.cifras[c].valor), [null, null, null, null]);
+  const una = calcular([SEMANA[0]], '2026-12-28', '2026-12-28');
+  sinNaN(una);
+  assert.deepEqual([una.cifras.aceptadas.valor, una.cifras.ocupacion.valor, una.cifras.ausencias.valor], [1, 10, 0]); // 20 % en la comida y 0 % en la cena.
+});
+caso('estadísticas: hoy solo cuenta lo que ya ha pasado', () => {
+  const hoy = [mesa('x', '2027-01-05', '12:30', { servicio: 'comida' }), mesa('y', '2027-01-05', '21:00')]; // Son las 13:00.
+  const e = calcular(hoy, '2027-01-05', '2027-01-05');
+  assert.deepEqual([e.cifras.aceptadas.valor, e.cifras.comensales.valor, e.cifras.ocupacion.valor], [2, 2, null]);
+  const tarde = calcular(hoy, '2027-01-05', '2027-01-05', { instante: new Date('2027-01-05T16:00:00Z') });
+  assert.deepEqual([tarde.cifras.ocupacion.valor, tarde.cifras.ocupacion.casos], [20, 1]); // La comida ya ha acabado; la cena, no.
+});
+caso('estadísticas: el cambio de hora no quita ni añade días ni minutos', () => {
+  assert.equal(contarDias('2026-10-24', '2026-10-26'), 3);
+  assert.equal(contarDias('2027-03-27', '2027-03-29'), 3);
+  // De las 02:30 de verano a las 02:30 de invierno pasa una hora.
+  const r = mesa('x', '2026-10-25', '21:00', { origen: 'web', creada: '2026-10-25T00:30:00.000Z', respondida: '2026-10-25T01:30:00.000Z' });
+  const e = calcular([r], '2026-10-24', '2026-10-26');
+  assert.equal(e.cifras.respuesta.valor, 60);
+  assert.deepEqual(e.por_dia.tramos.map((t) => t.cena), [0, 2, 0]);
+  assert.deepEqual([e.cifras.ocupacion.casos, e.cifras.ocupacion.valor], [4, 5]); // Desde el 25, el primer día con reservas.
+});
+caso('estadísticas: compara con los mismos días de antes, y distingue quién repite', () => {
+  const antes = mesa('z', '2026-12-22', '21:00', { telefono: '600111222', comensales: 5, creada: '2026-12-20T09:00:00.000Z' });
+  const e = calcular([...SEMANA, antes], '2026-12-28', '2027-01-03');
+  assert.deepEqual(e.anterior, { desde: '2026-12-21', hasta: '2026-12-27', incompleto: false });
+  assert.deepEqual(e.cifras.comensales.antes, { valor: 5, casos: 1 });
+  assert.equal(e.cifras.ausencias.antes, null); // Nada marcado entonces.
+  assert.deepEqual([e.cifras.clientes.valor, e.cifras.clientes.repiten], [0, 1]);
+  assert.equal(calcular([...SEMANA, { ...antes, creada: '2026-12-22T09:00:00.000Z' }], '2026-12-28', '2027-01-03').anterior.incompleto, true);
+});
+caso('estadísticas: periodos y sus límites', () => {
+  assert.deepEqual(leerPeriodo({}, AHORA), { desde: '2026-12-07', hasta: '2027-01-05' });
+  assert.deepEqual(leerPeriodo({ periodo: '7' }, AHORA), { desde: '2026-12-30', hasta: '2027-01-05' });
+  assert.deepEqual(leerPeriodo({ periodo: 'ano' }, AHORA), { desde: '2027-01-01', hasta: '2027-01-05' });
+  assert.deepEqual(leerPeriodo({ periodo: 'meses' }, new Date('2027-05-31T12:00:00Z')), { desde: '2027-03-01', hasta: '2027-05-31' });
+  assert.equal(leerPeriodo({ periodo: '7' }, new Date('2027-01-05T23:30:00Z')).hasta, '2027-01-06'); // En Madrid ya es mañana.
+  assert.throws(() => leerPeriodo({ desde: '2027-01-01', hasta: '2027-01-06' }, AHORA), { campo: 'hasta' });
+  assert.throws(() => leerPeriodo({ desde: '2027-01-03', hasta: '2027-01-01' }, AHORA), { campo: 'hasta' });
+  assert.throws(() => leerPeriodo({ desde: '2020-01-01', hasta: '2027-01-01' }, AHORA), { campo: 'desde' });
+  assert.throws(() => leerPeriodo({ desde: '2027-02-30', hasta: '' }, AHORA), { campo: 'desde' });
+  assert.throws(() => leerPeriodo({ periodo: 'constructor' }, AHORA), { campo: 'periodo' });
+  const largo = calcular(SEMANA, '2026-09-01', '2027-01-03');
+  assert.equal(largo.por_dia.cada, 'semana');
+  assert.equal(largo.por_dia.tramos.reduce((n, t) => n + t.comida + t.cena, 0), 13);
+});
+caso('estadísticas: el CSV lleva solo el periodo, sin comentarios, y neutraliza las fórmulas', () => {
+  const csv = reservasEnCsv([mesa('x', '2027-01-02', '21:00', { nombre: '=1+1', telefono: '+34600', peso: 0.5, comensales: 3, comentario: 'alergia' }), ...SEMANA.slice(0, 3)],
+    { desde: '2027-01-01', hasta: '2027-01-03' });
+  assert.ok(csv.startsWith('\uFEFFFecha;Servicio;Hora;Comensales;Plazas;Nombre;'));
+  assert.equal(csv.trim().split('\r\n').length, 2);
+  assert.ok(csv.includes("02/01/2027;Cena;21:00;3;1,5;'=1+1;'+34600;"));
+  assert.ok(!csv.includes('alergia'));
+});
+caso('estadísticas: al responder se apunta cuándo, solo la primera vez, y si venía de la espera', () => {
+  const pedida = { ...reserva({ estado: 'pendiente' }), origen: 'web' };
+  const uno = decidirReserva(pedida, { estado: 'rechazada' }, AHORA);
+  assert.equal(uno.respondida, AHORA.toISOString());
+  const dos = decidirReserva(decidirReserva(uno, { estado: 'pendiente' }, new Date()), { estado: 'aceptada', peso: 1 }, new Date());
+  assert.equal(dos.respondida, AHORA.toISOString());
+  const deEspera = decidirReserva({ ...pedida, estado: 'en_espera' }, { estado: 'aceptada', peso: 1 }, AHORA);
+  assert.deepEqual([deEspera.tras_espera, deEspera.respondida], [true, undefined]); // Lo que se tarda en tener sitio no es tardar en responder.
+});
+
+// ---------- Fuera de carta ----------
+const SUGERENCIA = { nombre: 'Rodaballo', descripcion: 'A la brasa', precio: 24, cuando: 'hoy' };
+let cuenta = 0;
+const sugerir = (lista, cambios = {}, instante = AHORA) => anadirSugerencia(lista, { ...SUGERENCIA, ...cambios }, { id: `s${cuenta += 1}`, instante });
+const seVeEn = (lista, momento) => conSugerencias(CARTA_VACIA, 'carta.html', lista, diaEnMadrid(momento)) !== CARTA_VACIA;
+const diaEnMadrid = (momento) => new Date(momento).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const CARTA_VACIA = '<main>\n  <!-- Este bloque lo escribe tools/generar-carta.mjs -->\n</main>\n';
+caso('fuera de carta: solo hoy, hasta la medianoche de Madrid', () => {
+  const lista = sugerir([]); // Es martes 5.
+  assert.ok(seVeEn(lista, '2027-01-05T22:59:00Z')); // 23:59
+  assert.ok(!seVeEn(lista, '2027-01-05T23:00:00Z')); // 00:00
+  // En verano, la medianoche de Madrid son las 22:00 en UTC.
+  const verano = sugerir([], {}, new Date('2027-07-06T21:59:00Z'));
+  assert.equal(verano[0].hasta, '2027-07-06');
+  assert.ok(!seVeEn(verano, '2027-07-06T22:00:00Z'));
+});
+caso('fuera de carta: hasta un día, incluido, y algunos días de la semana', () => {
+  const [hasta] = sugerir([], { cuando: 'hasta', hasta: '2027-01-07' });
+  assert.deepEqual(['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08'].map((d) => seOfrece(hasta, d)), [false, true, true, false]);
+  const [jueves] = sugerir([], { cuando: 'dias', dias: [3] });
+  assert.deepEqual(['2027-01-05', '2027-01-07', '2027-01-08', '2028-06-01'].map((d) => seOfrece(jueves, d)), [false, true, false, true]);
+  const lista = sugerir([], { cuando: 'dias', dias: [3], hasta: '2027-01-13' });
+  assert.deepEqual([activas(lista, '2027-01-07').length, activas(lista, '2027-01-08').length], [1, 0]); // El jueves 14 ya no entra.
+  assert.throws(() => sugerir([], { cuando: 'dias', dias: [3], hasta: '2027-01-06' }), { campo: 'hasta' });
+  for (const dias of [[], [7], ['3'], undefined]) assert.throws(() => sugerir([], { cuando: 'dias', dias }), { campo: 'dias' });
+  assert.throws(() => sugerir([], { cuando: 'hasta', hasta: '2027-01-04' }), { campo: 'hasta' });
+  assert.throws(() => sugerir([], { cuando: 'hasta' }), { campo: 'hasta' });
+  assert.throws(() => sugerir([], { cuando: 'siempre' }), { campo: 'cuando' });
+});
+caso('fuera de carta: repetir, retirar y el máximo a la vez', () => {
+  const ayer = sugerir([], { alergenos: ['pescado'], revisado: true }, new Date('2027-01-04T12:00:00Z'));
+  assert.equal(verSugerencias(ayer, AHORA).anteriores.length, 1);
+  const otraVez = repetirSugerencia(ayer, ayer[0].id, AHORA);
+  assert.equal(otraVez.length, 1);
+  assert.deepEqual([otraVez[0].desde, otraVez[0].revisado, verSugerencias(otraVez, AHORA).hoy.length], ['2027-01-05', true, 1]);
+  assert.throws(() => repetirSugerencia(otraVez, otraVez[0].id, AHORA), { estado: 409 });
+  const retirada = retirarSugerencia(otraVez, otraVez[0].id, AHORA);
+  assert.deepEqual([verSugerencias(retirada, AHORA).hoy.length, verSugerencias(retirada, AHORA).anteriores.length], [0, 1]);
+  assert.equal(verSugerencias(repetirSugerencia(retirada, retirada[0].id, AHORA), AHORA).hoy.length, 1);
+  let llena = ayer;
+  for (let i = 0; i < MAXIMO_ACTIVAS; i += 1) llena = sugerir(llena);
+  assert.throws(() => sugerir(llena), { estado: 409 });
+  assert.throws(() => repetirSugerencia(llena, ayer[0].id, AHORA), { estado: 409 });
+  let vieja = [];
+  for (let i = 0; i < 60; i += 1) vieja = sugerir(vieja, {}, new Date(AHORA.getTime() + i * 864e5));
+  assert.equal(vieja.length, 41); // La de hoy y las 40 últimas.
+});
+caso('fuera de carta: sin revisar no dice nada de alérgenos, y todo va escapado', () => {
+  const pagina = (cambios) => conSugerencias(CARTA_VACIA, 'carta.html', sugerir([], cambios), '2027-01-05');
+  assert.ok(!/contiene|alérgenos/i.test(pagina({ alergenos: ['pescado'] })));
+  assert.ok(pagina({ alergenos: ['pescado'], revisado: true }).includes('Contiene: pescado'));
+  assert.ok(pagina({ revisado: true }).includes('Sin ninguno de los 14'));
+  const malo = pagina({ nombre: '<script>alert(1)</script>', descripcion: '<!-- fuera-de-carta:fin -->' });
+  assert.ok(!malo.includes('<script') && malo.includes('&lt;script&gt;'));
+  assert.equal(conSugerencias(malo, 'carta.html', [], '2027-01-05'), CARTA_VACIA); // Al quitarla no queda ni rastro.
+  assert.throws(() => pagina({ alergenos: ['nada'] }), { campo: 'alergenos' });
+  assert.throws(() => pagina({ precio: 0 }), { campo: 'precio' });
+});
+caso('fuera de carta: el euskera, con el mismo estado que los platos', () => {
+  const sugerencias = sugerir([]);
+  const id = `sugerencia:${sugerencias[0].id}.nombre`;
+  const { sugerencias: [traducida] } = traducir({ sugerencias, euskera: { textos: {} } }, CONTEXTO, { [id]: { eu: 'Erreboiloa', revisado: true, de: huella('Rodaballo') } });
+  assert.deepEqual(traducida.nombre, { es: 'Rodaballo', eu: 'Erreboiloa', de: huella('Rodaballo'), revisado: true });
+  const i = crearIdioma('eu');
+  const enEu = conSugerencias(CARTA_VACIA, 'carta.html', [traducida], '2027-01-05', i);
+  assert.ok(enEu.includes('<h3>Erreboiloa</h3>') && enEu.includes('<p lang="es">A la brasa</p>'));
+  const [cambiada] = cambiarSugerencia([traducida], traducida.id, { ...SUGERENCIA, nombre: 'Lubina' }, AHORA);
+  const [ficha] = verTraducciones({ sugerencias: [cambiada], euskera: { textos: {} } }, CONTEXTO).filter((t) => t.id === id);
+  assert.deepEqual([ficha.eu, ficha.revisado, ficha.cambiado], ['Erreboiloa', false, true]);
+});
+caso('fuera de carta: poner la web al día no escribe si no hay cambios', () => {
+  const paginas = { 'carta.html': CARTA_VACIA.replaceAll('\n', '\r\n'), 'index.html': '<main>\n    <section class="la-carta contenedor" x>\n</main>\n' };
+  let escrituras = 0;
+  const lista = sugerir([]);
+  const almacen = {
+    leerSugerencias: () => lista, leerAjustes: () => AJUSTES, leerPaginas: ([p]) => ({ [p]: paginas[p] ?? null }),
+    guardarPagina: (p, html) => { escrituras += 1; paginas[p] = html; },
+  };
+  const antes = { ...paginas };
+  assert.deepEqual([ponerSugerenciasAlDia(almacen, AHORA), ponerSugerenciasAlDia(almacen, AHORA), escrituras], [true, false, 2]);
+  assert.ok(paginas['carta.html'].includes('Rodaballo') && !/[^\r]\n/.test(paginas['carta.html']));
+  assert.ok(paginas['index.html'].includes('Rodaballo'));
+  assert.equal(ponerSugerenciasAlDia(almacen, new Date('2027-01-05T23:00:00Z')), true);
+  assert.deepEqual(paginas, antes);
+});
 
 let responder;
 const recibidas = [];

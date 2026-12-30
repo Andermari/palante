@@ -1,9 +1,9 @@
 // Fechas y horas del bar. Siempre en hora de Madrid, esté donde esté el ordenador o el servidor.
+// Las fechas de la web en euskera las escribe idiomas.mjs.
+import { CASTELLANO } from './idiomas.mjs';
+
 const ZONA = 'Europe/Madrid';
-const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-export const MESES = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-];
+export const MESES = Array.from({ length: 12 }, (_, i) => CASTELLANO.t(`fechas.mes_${i + 1}`));
 
 // Un instante, visto en el reloj del bar: { fecha: '2027-01-09', hora: '21:00' }.
 export function ahoraEnElBar(instante = new Date()) {
@@ -23,6 +23,13 @@ export function instanteEnElBar(fecha, hora) {
   return new Date(comoUtc - desfase(aproximado));
 }
 
+// "2027-01-09T21:00:00+01:00": la fecha y la hora del bar con su diferencia horaria, como las piden los buscadores.
+export function conZona(fecha, hora) {
+  const minutos = (Date.parse(`${fecha}T${hora}:00Z`) - instanteEnElBar(fecha, hora)) / 60_000;
+  const dos = (n) => String(n).padStart(2, '0');
+  return `${fecha}T${hora}:00${minutos < 0 ? '-' : '+'}${dos(Math.floor(Math.abs(minutos) / 60))}:${dos(Math.abs(minutos) % 60)}`;
+}
+
 export function sumarDias(fecha, dias) {
   const d = new Date(`${fecha}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + dias);
@@ -34,7 +41,4 @@ export const diaDeLaSemana = (fecha) => (new Date(`${fecha}T00:00:00Z`).getUTCDa
 export const lunesDe = (fecha) => sumarDias(fecha, -diaDeLaSemana(fecha));
 
 // "sábado 9 de enero"
-export function fechaLarga(fecha) {
-  const d = new Date(`${fecha}T00:00:00Z`);
-  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`;
-}
+export const fechaLarga = (fecha) => CASTELLANO.fecha(fecha);

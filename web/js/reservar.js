@@ -5,6 +5,7 @@
 (() => {
   const form = document.getElementById('form-reserva');
   if (!form) return;
+  const { api, decir, decirFecha } = window; // De js/comun.js.
 
   const campos = form.elements;
   const aviso = document.getElementById('aviso-reserva');
@@ -41,56 +42,55 @@
   form.noValidate = true; // Los mensajes los ponemos nosotros, junto a cada campo.
   campos.fecha.min = hoy();
 
-  const enCastellano = (fecha) =>
-    new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
-  // El mismo texto que en tools/lib/cierres.mjs.
+  // Los mismos textos que en tools/lib/cierres.mjs.
   const cierreDelDia = () => (cerrados.get(campos.fecha.value)?.length === 2
-    ? `El ${enCastellano(campos.fecha.value)} cerramos. Elige otro día o llámanos al ${telefono}.` : '');
+    ? decir('formularios.dia_cerrado', { dia: decirFecha(campos.fecha.value), telefono }) : '');
   const cierreDelServicio = () => {
     const suyos = cerrados.get(campos.fecha.value) ?? [];
     if (suyos.length !== 1 || suyos[0] !== campos.servicio.value) return '';
-    return `El ${enCastellano(campos.fecha.value)} no abrimos para ${suyos[0] === 'cena' ? 'cenar' : 'comer'}. `
-      + `Elige otro servicio u otro día, o llámanos al ${telefono}.`;
+    return decir('formularios.servicio_cerrado', {
+      dia: decirFecha(campos.fecha.value), servicio: decir(`formularios.para_${suyos[0]}`), telefono,
+    });
   };
 
   // Cada regla devuelve el mensaje de error, o '' si el campo está bien.
   const reglas = {
     fecha: () => {
-      if (!campos.fecha.value) return 'Elige una fecha.';
-      return campos.fecha.value < hoy() ? 'La fecha no puede ser anterior a hoy.' : cierreDelDia();
+      if (!campos.fecha.value) return decir('formularios.elige_fecha');
+      return campos.fecha.value < hoy() ? decir('formularios.fecha_pasada') : cierreDelDia();
     },
-    servicio: () => (campos.servicio.value ? cierreDelServicio() : 'Elige comida o cena.'),
+    servicio: () => (campos.servicio.value ? cierreDelServicio() : decir('formularios.elige_servicio')),
     comensales: () => {
       const n = Number(campos.comensales.value);
-      if (n > 100) return 'Para más de 100 personas, llámanos.';
-      return Number.isInteger(n) && n >= 1 ? '' : 'Indica cuántos sois, como mínimo 1.';
+      if (n > 100) return decir('formularios.demasiados', { maximo: 100 });
+      return Number.isInteger(n) && n >= 1 ? '' : decir('formularios.cuantos_sois');
     },
     hora: () => {
-      if (!campos.hora.value) return 'Indica una hora aproximada.';
-      return campos.fecha.value === hoy() && campos.hora.value < ahora() ? 'Esa hora ya ha pasado.' : '';
+      if (!campos.hora.value) return decir('formularios.falta_hora');
+      return campos.fecha.value === hoy() && campos.hora.value < ahora() ? decir('formularios.hora_pasada') : '';
     },
-    nombre: () => (campos.nombre.value.trim() ? '' : 'Escribe tu nombre.'),
+    nombre: () => (campos.nombre.value.trim() ? '' : decir('formularios.falta_nombre')),
     telefono: () => {
       const valor = campos.telefono.value.trim();
-      if (!valor) return 'Escribe tu teléfono.';
+      if (!valor) return decir('formularios.falta_telefono');
       const cifras = valor.replace(/\D/g, '').length;
       return /^\+?[\d\s().-]+$/.test(valor) && cifras >= 9 && cifras <= 15
         ? ''
-        : 'Revisa el teléfono: debe tener al menos 9 cifras.';
+        : decir('formularios.telefono_mal');
     },
     email: () => {
       const valor = campos.email.value.trim();
-      if (!valor) return campos.cumple_aviso.checked ? 'Para escribirte por tu cumpleaños necesitamos tu email.' : '';
-      return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(valor) ? '' : 'Escribe una dirección completa, como nombre@ejemplo.com.';
+      if (!valor) return campos.cumple_aviso.checked ? decir('formularios.email_para_cumple') : '';
+      return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(valor) ? '' : decir('formularios.email_mal');
     },
     // La fecha solo cuenta si se marca la casilla.
     cumpleanos: () => {
       const [dia, mes] = [Number(campos.cumple_dia.value), Number(campos.cumple_mes.value)];
       if (!campos.cumple_aviso.checked) return '';
-      if (!dia || !mes) return 'Elige el día y el mes de tu cumpleaños.';
-      return dia <= new Date(2024, mes, 0).getDate() ? '' : 'Ese día no existe en ese mes.'; // 2024, bisiesto: vale el 29 de febrero.
+      if (!dia || !mes) return decir('formularios.elige_cumple');
+      return dia <= new Date(2024, mes, 0).getDate() ? '' : decir('formularios.cumple_mal'); // 2024, bisiesto: vale el 29 de febrero.
     },
-    consentimiento: () => (campos.consentimiento.checked ? '' : 'Marca la casilla para poder gestionar la reserva.'),
+    consentimiento: () => (campos.consentimiento.checked ? '' : decir('formularios.falta_casilla')),
   };
 
   // Un campo puede ser un control suelto, un grupo de opciones (servicio) o dos listas (cumpleaños).
@@ -141,7 +141,7 @@
   });
 
   const pedir = async (esperar) => {
-    const respuesta = await fetch('/api/reservas', {
+    const respuesta = await fetch(api('reservas'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -179,7 +179,7 @@
 
     const rotulo = boton.textContent;
     enviar.disabled = true;
-    boton.textContent = 'Enviando…';
+    boton.textContent = decir('formularios.enviando');
     let resultado = {};
     try {
       resultado = await pedir(esperar);

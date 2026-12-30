@@ -1,8 +1,12 @@
 // Reglas de los emails: textos originales, validación de lo que cambia el gerente y composición en texto y en HTML.
 // Solo reciben y devuelven datos: no leen ficheros, no envían nada ni saben de HTTP.
+// Los emails al cliente tienen también su versión en euskera (idiomas/emails-eu.mjs), que se cambia en la pestaña Euskera.
+import { huella } from './bilingue.mjs';
 import { ErrorDatos } from './errores.mjs';
-import { fechaLarga } from './fechas.mjs';
-import { escapar } from './html.mjs';
+import { enEuros, escapar } from './html.mjs';
+import { CASTELLANO } from './idiomas.mjs';
+import { EMAILS_EU, FIRMA_EU } from './idiomas/emails-eu.mjs';
+import { celebracionesEn } from './solicitudes.mjs';
 import { exigirCampos, textoLargo } from './validar.mjs';
 
 const ASUNTO_MAXIMO = 120;
@@ -15,6 +19,9 @@ const VARIABLES = {
   fecha: 'Fecha',
   hora: 'Hora',
   comensales: 'Comensales',
+  servicio: 'Comida o cena',
+  celebracion: 'Qué celebran',
+  menu: 'Menú que interesa',
   telefono: 'Teléfono',
   email: 'Email',
   notas: 'Notas',
@@ -23,16 +30,18 @@ const VARIABLES = {
   enlace_baja: 'Enlace para darse de baja',
   enlace_panel: 'Enlace al panel',
 };
-// En la versión HTML, cada enlace es un botón con este rótulo.
-const BOTONES = { enlace_cancelar: 'Cancelar la reserva', enlace_baja: 'Darme de baja', enlace_panel: 'Abrir el panel' };
+// En la versión HTML, cada enlace es un botón con este rótulo: la clave de su texto. "enlace_panel" solo va al bar.
+const BOTONES = { enlace_cancelar: 'emails.cancelar', enlace_baja: 'emails.baja', enlace_panel: null };
+const ABRIR_PANEL = 'Abrir el panel';
 // Los secundarios, un enlace de texto.
-const DISCRETOS = { enlace_calendario: 'Añadir al calendario' };
+const DISCRETOS = { enlace_calendario: 'emails.al_calendario' };
 const esEnlace = (variable) => variable in BOTONES || variable in DISCRETOS;
 
 const DE_LA_RESERVA = ['nombre', 'fecha', 'hora', 'comensales'];
+const DEL_GRUPO = ['nombre', 'fecha', 'servicio', 'comensales', 'celebracion', 'menu'];
 
 // ---------- Emails ----------
-// "rotulos": el texto de un botón, si en ese email tiene que decir otra cosa.
+// "rotulos": la clave del texto de un botón, si en ese email tiene que decir otra cosa.
 // "obligatoria": variable que el texto no puede perder. Sin ella, quien recibe el cumpleaños no podría darse de baja.
 const PLANTILLAS = {
   reserva_nueva: {
@@ -78,7 +87,7 @@ Gracias por contar con nosotros.`,
     destino: 'cliente',
     activo: true,
     variables: [...DE_LA_RESERVA, 'enlace_cancelar'],
-    rotulos: { enlace_cancelar: 'Salir de la lista de espera' },
+    rotulos: { enlace_cancelar: 'emails.salir_espera' },
     asunto: (bar) => `Estás en la lista de espera de ${bar}`,
     texto: (bar) => `Hola, {nombre}:
 
@@ -137,6 +146,44 @@ Gracias por contar con nosotros.`,
 Sentimos decirte que hemos tenido que cancelar tu reserva en ${bar} para el {fecha} a las {hora}, mesa para {comensales}.
 
 Si te viene bien otro día u otra hora, haz otra petición en la web o llámanos.
+
+Gracias por contar con nosotros.`,
+  },
+  solicitud_grupo: {
+    nombre: 'Solicitud de grupo',
+    cuando: 'Al bar · al pedir presupuesto para un grupo',
+    descripcion: 'Al email de avisos de Ajustes, cuando alguien pide presupuesto en la página Grupos y celebraciones.',
+    destino: 'bar',
+    activo: true,
+    variables: [...DEL_GRUPO, 'telefono', 'email', 'notas', 'enlace_panel'],
+    asunto: () => 'Solicitud de grupo: {nombre}, {comensales} personas, {fecha}',
+    texto: () => `Han pedido presupuesto para un grupo. No es una reserva: no ocupa plazas hasta que la conviertas.
+
+Nombre: {nombre}
+Fecha: {fecha}
+Servicio: {servicio}
+Personas: {comensales}
+Celebración: {celebracion}
+Menú: {menu}
+Teléfono: {telefono}
+Email: {email}
+Notas: {notas}
+
+Ábrela en el panel, en Reservas: {enlace_panel}`,
+  },
+  grupo_recibida: {
+    nombre: 'Solicitud de grupo recibida',
+    cuando: 'Al cliente · al pedir presupuesto para un grupo',
+    descripcion: 'Al cliente, cuando pide presupuesto para un grupo. Solo a quien dejó su email.',
+    destino: 'cliente',
+    activo: true,
+    variables: DEL_GRUPO,
+    asunto: () => 'Hemos recibido tu solicitud para un grupo',
+    texto: (bar) => `Hola, {nombre}:
+
+Hemos recibido tu solicitud para {comensales} personas en ${bar}, el {fecha} ({servicio}).
+
+Todavía no es una reserva: te contestaremos para darte presupuesto y acordar los detalles.
 
 Gracias por contar con nosotros.`,
   },
@@ -238,6 +285,13 @@ function validarAsunto(valor, admitidas) {
   return asunto;
 }
 
+// Lo mismo para el euskera, campo a campo: "campo" es asunto, texto o firma.
+export function validarTraduccion(clave, campo, valor) {
+  if (clave === 'firma') return validarFirma(valor);
+  const { asunto, texto } = original(clave, { bar: { nombre: '' } });
+  return validarMensaje(clave, { asunto, texto, [campo]: valor })[campo];
+}
+
 export function validarMensaje(clave, { asunto, texto }) {
   const { variables, obligatoria } = plantillaDe(clave);
   const datos = { campo: 'texto', etiqueta: 'Texto' };
@@ -261,6 +315,33 @@ export const validarFirma = (valor) =>
 export const emailActual = (cambios, clave, ajustes) => ({ ...original(clave, ajustes), ...cambios.emails?.[clave] });
 export const rotulosDe = (clave) => plantillaDe(clave).rotulos;
 export const firmaActual = (cambios, ajustes) => cambios.firma ?? firmaOriginal(ajustes);
+
+// ---------- En euskera ----------
+// "traducciones" es lo que ha corregido el bar: { 'email:recordatorio.asunto': { eu, de, revisado } }. Se envía aunque esté
+// pendiente de revisar: encender el euskera lo decide el bar.
+export const idEmail = (clave, campo) => `email:${clave}.${campo}`;
+const originalEu = (clave, ajustes) =>
+  ({ asunto: EMAILS_EU[clave].asunto(ajustes.bar.nombre), texto: EMAILS_EU[clave].texto(ajustes.bar.nombre) });
+const corregido = (traducciones, clave, campo) => traducciones[idEmail(clave, campo)]?.eu;
+export function emailEnEuskera(traducciones, clave, ajustes) {
+  const { asunto, texto } = originalEu(clave, ajustes);
+  return { asunto: corregido(traducciones, clave, 'asunto') ?? asunto, texto: corregido(traducciones, clave, 'texto') ?? texto };
+}
+export const firmaEnEuskera = (traducciones, ajustes) => corregido(traducciones, 'firma', 'texto') ?? FIRMA_EU(ajustes);
+
+// Los textos de los emails al cliente, para la pestaña Euskera. "de": la huella del castellano del que salió el borrador.
+export function textosParaTraducir(cambios, ajustes) {
+  const deEmails = Object.keys(PLANTILLAS).filter((clave) => PLANTILLAS[clave].destino === 'cliente').flatMap((clave) => {
+    const [base, actual, eu] = [original(clave, ajustes), emailActual(cambios, clave, ajustes), originalEu(clave, ajustes)];
+    return [['asunto', 'Asunto', ASUNTO_MAXIMO], ['texto', 'Texto', TEXTO_MAXIMO]].map(([campo, rotulo, maximo]) => ({
+      clave, campo, seccion: PLANTILLAS[clave].nombre, rotulo, maximo, es: actual[campo], eu: eu[campo], de: huella(base[campo]),
+    }));
+  });
+  return [...deEmails, {
+    clave: 'firma', campo: 'texto', seccion: 'Firma', rotulo: 'Texto', maximo: FIRMA_MAXIMA,
+    es: firmaActual(cambios, ajustes), eu: FIRMA_EU(ajustes), de: huella(firmaOriginal(ajustes)),
+  }];
+}
 
 const conEmail = (cambios, clave, valor) => {
   const { [clave]: _, ...resto } = cambios.emails ?? {};
@@ -309,40 +390,65 @@ export function vistaEmails(cambios, ajustes) {
 }
 
 // ---------- Valores ----------
-export const valoresReserva = (reserva, base) => ({
+// "i" es el idioma del email: con él van las fechas y los enlaces a las páginas.
+export const valoresReserva = (reserva, base, i = CASTELLANO) => ({
   nombre: reserva.nombre,
-  fecha: fechaLarga(reserva.fecha),
+  fecha: i.fecha(reserva.fecha),
   hora: reserva.hora,
   comensales: String(reserva.comensales),
   telefono: reserva.telefono || 'No lo ha dejado',
   email: reserva.email || 'No lo ha dejado',
   notas: reserva.comentario || 'Sin notas',
-  enlace_cancelar: `${base}/cancelar.html?r=${reserva.codigo}`,
+  enlace_cancelar: `${base}/${i.carpeta}cancelar.html?r=${reserva.codigo}`,
   enlace_calendario: `${base}/calendario.ics?r=${reserva.codigo}`,
   enlace_panel: `${base}/panel/#reservas`,
 });
-export const valoresContacto = (contacto, base) => ({ nombre: contacto.nombre, enlace_baja: `${base}/baja.html?c=${contacto.codigo}` });
+// "Menú Uno (32 € por persona)", con el precio que tenía al pedirlo.
+export function nombreDelMenu(menu, i = CASTELLANO) {
+  if (!menu) return i.t('emails.sin_menu');
+  const nombre = (i.codigo === 'eu' && menu.nombre_eu) || menu.nombre;
+  return i.t('emails.menu', { nombre, precio: enEuros(menu.precio, { corto: true }) });
+}
+export const valoresSolicitud = (solicitud, base, i = CASTELLANO) => ({
+  nombre: solicitud.nombre,
+  fecha: i.fecha(solicitud.fecha),
+  servicio: i.t(`emails.${solicitud.servicio}`),
+  comensales: String(solicitud.comensales),
+  celebracion: celebracionesEn(i)[solicitud.celebracion],
+  menu: nombreDelMenu(solicitud.menu, i),
+  telefono: solicitud.telefono,
+  email: solicitud.email || 'No lo ha dejado',
+  notas: solicitud.comentario || 'Sin notas',
+  enlace_panel: `${base}/panel/#reservas`,
+});
+export const valoresContacto = (contacto, base, i = CASTELLANO) =>
+  ({ nombre: contacto.nombre, enlace_baja: `${base}/${i.carpeta}baja.html?c=${contacto.codigo}` });
 
 export const EMAIL_EJEMPLO = 'maite@ejemplo.com';
-export const valoresEjemplo = (base) => ({
-  ...valoresReserva({
-    nombre: 'Maite', fecha: '2027-01-09', hora: '21:00', comensales: 4, telefono: '600 000 000', email: EMAIL_EJEMPLO,
-    comentario: 'Necesitamos una trona', codigo: 'ejemplo',
-  }, base),
-  ...valoresContacto({ nombre: 'Maite', codigo: 'ejemplo' }, base),
-});
+const RESERVA_EJEMPLO = {
+  nombre: 'Maite', fecha: '2027-01-09', hora: '21:00', comensales: 4, telefono: '600 000 000', email: EMAIL_EJEMPLO,
+  comentario: 'Necesitamos una trona', codigo: 'ejemplo',
+};
+const SOLICITUD_EJEMPLO = { ...RESERVA_EJEMPLO, servicio: 'cena', comensales: 20, celebracion: 'cumpleanos', menu: null };
+export const valoresEjemplo = (base, clave) => (['solicitud_grupo', 'grupo_recibida'].includes(clave)
+  ? valoresSolicitud(SOLICITUD_EJEMPLO, base)
+  : { ...valoresReserva(RESERVA_EJEMPLO, base), ...valoresContacto(RESERVA_EJEMPLO, base) });
 
 // ---------- Composición ----------
 // De una sola pasada: si un cliente escribe "{enlace_cancelar}" como nombre, sale tal cual.
 const rellenar = (texto, valores) => texto.replace(/\{([a-z_]+)\}/g, (entera, v) => (Object.hasOwn(valores, v) ? valores[v] : entera));
 
 // El texto, en párrafos, botones y enlaces: { lineas: [...] }, { boton, url } o { enlace, url }. Un enlace parte su párrafo en dos.
-function enBloques(texto, valores, rotulos) {
+function enBloques(texto, valores, rotulos, i) {
+  const rotuloDe = (enlace) => {
+    const clave = rotulos?.[enlace] ?? BOTONES[enlace];
+    return clave ? i.t(clave) : ABRIR_PANEL;
+  };
   return texto.split(/\n{2,}/).flatMap((parrafo) => {
     const trozos = parrafo.split(/\{(enlace_[a-z]+)\}/); // En las posiciones impares, los enlaces.
-    return trozos.flatMap((trozo, i) => {
-      if (i % 2) {
-        const rotulo = trozo in DISCRETOS ? { enlace: DISCRETOS[trozo] } : { boton: rotulos?.[trozo] ?? BOTONES[trozo] };
+    return trozos.flatMap((trozo, k) => {
+      if (k % 2) {
+        const rotulo = trozo in DISCRETOS ? { enlace: i.t(DISCRETOS[trozo]) } : { boton: rotuloDe(trozo) };
         return [{ ...rotulo, url: valores[trozo] }];
       }
       const limpio = trozo.trim();
@@ -369,8 +475,8 @@ function htmlBloque({ lineas, boton, enlace, url }) {
 }
 
 // Tablas y estilos en línea, sin JavaScript ni fuentes externas: es lo que entienden los programas de correo.
-const enHtml = ({ asunto, bloques, firma }, { base, bar }) => `<!doctype html>
-<html lang="es">
+const enHtml = ({ asunto, bloques, firma }, { base, bar, i }) => `<!doctype html>
+<html lang="${i.codigo}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -390,13 +496,13 @@ ${bloques.map(htmlBloque).join('\n')}
 `;
 
 // Devuelve el email en sus dos versiones y, para la vista previa del panel, los bloques de los que salen.
-export function componer({ asunto, texto, firma, rotulos }, valores, { base, ajustes }) {
+export function componer({ asunto, texto, firma, rotulos }, valores, { base, ajustes, i = CASTELLANO }) {
   const partes = {
     asunto: rellenar(asunto, valores).replace(/[\p{Cc}\u2028\u2029]+/gu, ' '),
-    bloques: enBloques(texto, valores, rotulos),
+    bloques: enBloques(texto, valores, rotulos, i),
     firma: firma.split('\n'),
   };
-  return { ...partes, texto: `${rellenar(texto, valores)}\n\n-- \n${firma}\n`, html: enHtml(partes, { base, bar: ajustes.bar }) };
+  return { ...partes, texto: `${rellenar(texto, valores)}\n\n-- \n${firma}\n`, html: enHtml(partes, { base, bar: ajustes.bar, i }) };
 }
 
 export const avisoCancelacion = (cambios, ajustes, { de_espera: deEspera }) =>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/reservar.js" defer></script>
+</head>
+<body>
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <div class="reserva contenedor">
+      <div>
+        <div class="titulo-pagina">
+          <h1>{{reservar.titulo}}</h1>
+          <p class="entradilla" id="entradilla-reserva">{{reservar.entradilla}}</p>
+        </div>
+        <!-- sin-javascript:inicio -->
+        <!-- sin-javascript:fin -->
+        <!-- cerradas:inicio -->
+        <!-- cerradas:fin -->
+        <!-- method="dialog" evita que, sin JavaScript, el navegador ponga los datos en la dirección. -->
+        <form class="formulario" id="form-reserva" method="dialog">
+          <div class="fila">
+          <div class="campo">
+            <label for="fecha">{{reservar.fecha}}</label>
+            <input type="date" id="fecha" name="fecha" required aria-describedby="error-fecha">
+            <p class="error" id="error-fecha" hidden></p>
+          </div>
+          <fieldset class="campo" aria-describedby="error-servicio">
+            <legend>{{reservar.servicio}}</legend>
+            <div class="opciones">
+              <label><input type="radio" name="servicio" value="comida" required><span>{{reservar.comida}}</span></label>
+              <label><input type="radio" name="servicio" value="cena" required><span>{{reservar.cena}}</span></label>
+            </div>
+            <p class="error" id="error-servicio" hidden></p>
+          </fieldset>
+          </div>
+          <div class="fila">
+          <div class="campo">
+            <label for="comensales">{{reservar.comensales}}</label>
+            <div class="contador">
+              <button type="button" data-paso="-1" aria-label="{{reservar.quitar_uno}}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button>
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" value="2" id="comensales" name="comensales" required aria-describedby="error-comensales">
+              <button type="button" data-paso="1" aria-label="{{reservar.anadir_uno}}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            </div>
+            <p class="error" id="error-comensales" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="hora">{{reservar.hora}}</label>
+            <input type="time" id="hora" name="hora" required aria-describedby="error-hora">
+            <p class="error" id="error-hora" hidden></p>
+          </div>
+          </div>
+          <div class="fila">
+          <div class="campo">
+            <label for="nombre">{{reservar.nombre}}</label>
+            <input type="text" autocomplete="name" maxlength="80" placeholder="{{reservar.tu_nombre}}" id="nombre" name="nombre" required aria-describedby="error-nombre">
+            <p class="error" id="error-nombre" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="telefono">{{reservar.telefono}}</label>
+            <input type="tel" autocomplete="tel" maxlength="25" placeholder="{{reservar.para_confirmarte}}" id="telefono" name="telefono" required aria-describedby="error-telefono">
+            <p class="error" id="error-telefono" hidden></p>
+          </div>
+          </div>
+          <div class="campo">
+            <label for="comentario">{{reservar.comentario}}</label>
+            <textarea id="comentario" name="comentario" rows="3" maxlength="500" placeholder="{{reservar.comentario_ejemplo}}"></textarea>
+          </div>
+          <div class="para-avisarte" role="group" aria-labelledby="titulo-avisarte">
+            <h2 id="titulo-avisarte">{{reservar.para_avisarte}}</h2>
+            <div class="fila">
+            <div class="campo">
+              <label for="email">{{reservar.email}}</label>
+              <input type="email" autocomplete="email" maxlength="120" placeholder="{{reservar.email_ejemplo}}" id="email" name="email" aria-describedby="nota-email error-email">
+              <p class="error" id="error-email" hidden></p>
+              <p class="nota" id="nota-email">{{reservar.email_nota}}</p>
+            </div>
+            <fieldset class="campo" aria-describedby="nota-cumpleanos error-cumpleanos">
+              <legend>{{reservar.cumple}}</legend>
+              <div class="dia-mes">
+                <select id="cumple_dia" name="cumple_dia" autocomplete="bday-day" aria-label="{{reservar.dia}}"><option value="">{{reservar.dia}}</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option></select>
+                <select id="cumple_mes" name="cumple_mes" autocomplete="bday-month" aria-label="{{reservar.mes}}"><option value="">{{reservar.mes}}</option>{{opciones_mes}}</select>
+              </div>
+              <p class="error" id="error-cumpleanos" hidden></p>
+              <p class="nota" id="nota-cumpleanos">{{reservar.cumple_nota}}</p>
+            </fieldset>
+            </div>
+            <div>
+              <!-- aviso-cumple:inicio -->
+              <!-- aviso-cumple:fin -->
+            </div>
+          </div>
+          <div>
+            <!-- consentimiento:inicio -->
+            <!-- consentimiento:fin -->
+            <p class="error" id="error-consentimiento" hidden></p>
+          </div>
+          <button class="boton boton-principal" type="submit">{{reservar.pedir}}</button>
+          <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>{{reservar.recibida}}</p>
+          <p class="aviso" id="aviso-espera" role="status" tabindex="-1" hidden>{{reservar.en_espera}}</p>
+          <div class="aviso aviso-completo" id="aviso-completo" role="group" aria-labelledby="texto-completo" tabindex="-1" hidden>
+            <p id="texto-completo"></p>
+            <p class="nota">{{reservar.espera_nota}}</p>
+            <button class="boton boton-negro" type="button" id="apuntarme">{{reservar.apuntarme}}</button>
+            <button class="boton" type="button" id="otro-dia">{{reservar.otro_dia}}</button>
+          </div>
+          <!-- sin-servicio:inicio -->
+          <!-- sin-servicio:fin -->
+          <p class="nota">{{reservar.datos}} <a href="privacidad.html">{{reservar.politica}}</a></p>
+        </form>
+      </div>
+
+      <div class="reserva-lateral">
+        <section id="pasos-reserva" aria-labelledby="titulo-pasos">
+          <h2 id="titulo-pasos">{{reservar.como_funciona}}</h2>
+          <ol class="pasos" role="list">
+            <li><span class="numero" aria-hidden="true">1</span><div><h3>{{reservar.paso_1}}</h3><p>{{reservar.paso_1_texto}}</p></div></li>
+            <li><span class="numero" aria-hidden="true">2</span><div><h3>{{reservar.paso_2}}</h3><p>{{reservar.paso_2_texto}}</p></div></li>
+            <li><span class="numero" aria-hidden="true">3</span><div><h3>{{reservar.paso_3}}</h3><p>{{reservar.paso_3_texto}}</p></div></li>
+          </ol>
+        </section>
+        <section aria-labelledby="titulo-donde">
+          <h2 id="titulo-donde">{{comun.donde}}</h2>
+        <!-- donde:inicio -->
+        <!-- donde:fin -->
+        </section>
+      </div>
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

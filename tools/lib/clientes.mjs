@@ -1,5 +1,6 @@
 // La lista de clientes, sacada de las reservas: no se guarda aparte. Solo recibe y devuelve datos.
 import { createHash } from 'node:crypto';
+import { enCifras, enCsv } from './csv.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { ahoraEnElBar, fechaLarga, instanteEnElBar, MESES } from './fechas.mjs';
 import { exigirCampos, textoLargo } from './validar.mjs';
@@ -16,11 +17,13 @@ export function normalizarTelefono(telefono) {
 const minusculas = (email) => (email ?? '').toLowerCase();
 
 // Quién es: por teléfono; sin él, por email; sin ninguno, cada reserva es un cliente aparte.
-function claveDe({ id, telefono, email }) {
+export function claveDe({ id, telefono, email }) {
   const cifras = normalizarTelefono(telefono);
   if (cifras) return `telefono ${cifras}`;
   return email ? `email ${minusculas(email)}` : `reserva ${id}`;
 }
+
+export const esAnonima = (r) => claveDe(r) === `reserva ${r.id}`;
 
 // El identificador va en las direcciones de la API: no puede llevar el teléfono ni el email a la vista.
 const identificador = (clave) => createHash('sha256').update(clave).digest('hex').slice(0, 24);
@@ -149,6 +152,10 @@ export function prepararBorrado(reservas, contactos, id, ahora) {
   };
 }
 
+// Si algo con teléfono y email, como una solicitud de grupo, es de quien se borra.
+export const esDe = ({ telefono, email }, { telefonos, emails }) =>
+  telefonos.has(normalizarTelefono(telefono)) || emails.has(minusculas(email));
+
 // Si un email guardado en la bandeja lleva datos de quien se borra. Los nuevos dicen de qué reserva o contacto son; en los
 // que se guardaron antes de anotarlo se busca su teléfono o su email.
 export function esCorreoDe({ para, texto, referencia }, { reservas, contactos, telefonos, emails }) {
@@ -173,17 +180,4 @@ const COLUMNAS = [
   ['Aviso de cumpleaños', (c) => (c.cumple ? `${c.cumple.dia} de ${MESES[c.cumple.mes - 1]}` : 'No')],
   ['Nota', (c) => c.nota],
 ];
-const enCifras = (fecha) => (fecha ? fecha.split('-').reverse().join('/') : '');
-
-// Una hoja de cálculo ejecuta lo que empieza por = + - @ (o un tabulador): el apóstrofo hace que lo trate como texto.
-function celda(valor) {
-  const texto = String(valor);
-  const seguro = /^[=+\-@\t\r]/.test(texto) ? `'${texto}` : texto;
-  return /[";\r\n]/.test(seguro) ? `"${seguro.replaceAll('"', '""')}"` : seguro;
-}
-
-// Con marca BOM y punto y coma: es lo que Excel en castellano abre bien con doble clic.
-export function clientesEnCsv(clientes) {
-  const filas = [COLUMNAS.map(([titulo]) => titulo), ...clientes.map((c) => COLUMNAS.map(([, leer]) => leer(c)))];
-  return `\uFEFF${filas.map((fila) => fila.map(celda).join(';')).join('\r\n')}\r\n`;
-}
+export const clientesEnCsv = (clientes) => enCsv(COLUMNAS, clientes);

@@ -20,6 +20,7 @@
 .barra-secciones a:hover { color: var(--texto); }
 .barra-secciones a[aria-current] { color: var(--texto); border-bottom-color: var(--texto); }
 .barra-secciones a:focus-visible { outline-offset: -2px; }
+.barra .idiomas { margin-left: 0; margin-right: 0; }
 @media (scripting: none) { .barra .boton { display: none; } }
 
 /* ---------- Hoja ---------- */

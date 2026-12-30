@@ -3,8 +3,8 @@
   const barra = document.querySelector('.barra-movil');
   if (!barra) return;
 
-  // Mientras se ve el bloque "¿Mesa para hoy?", que ofrece lo mismo, la barra se aparta.
-  const bloque = document.querySelector('.mesa-hoy');
+  // Mientras se ve el bloque "¿Mesa para hoy?", que ofrece lo mismo, o el formulario de grupos, la barra se aparta.
+  const bloque = document.querySelector('.mesa-hoy, #form-grupo');
   if (bloque && 'IntersectionObserver' in window) {
     new IntersectionObserver((entradas) => barra.classList.toggle('escondida', entradas.at(-1).isIntersecting)).observe(bloque);
   }

@@ -1,4 +1,4 @@
-// Panel del gerente: hoy y calendario, carta, reservas, clientes, galería, textos, emails y ajustes. Habla con la API del servidor (/api/...).
+// Panel del gerente: hoy y calendario, carta, reservas, clientes, estadísticas, galería, páginas, textos, emails, euskera y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -105,9 +105,11 @@
     });
   }
 
-  function ponerError(id, mensaje, control) {
-    $(id).textContent = mensaje;
-    $(id).hidden = !mensaje;
+  // "caja" es donde va el mensaje, o su id.
+  function ponerError(caja, mensaje, control) {
+    const nodo = typeof caja === 'string' ? $(caja) : caja;
+    nodo.textContent = mensaje;
+    nodo.hidden = !mensaje;
     if (mensaje) control?.setAttribute('aria-invalid', 'true');
     else control?.removeAttribute('aria-invalid');
   }
@@ -159,7 +161,7 @@
   $('cerrar-sesion').addEventListener('click', async () => {
     guardarTabla();
     if (haySubidas() || !(await puedeDejarFormulario()) || !(await puedeDejarTarjetas()) || !(await puedeDejarEmails())
-      || !(await puedeDejarMesa()) || !(await puedeDejarNota())) return;
+      || !(await puedeDejarMesa()) || !(await puedeDejarSugerencia()) || !(await puedeDejarNota())) return;
     try {
       await enCola(() => api('DELETE', 'sesion'));
       window.location.replace(window.location.pathname); // Recargar borra de la página los datos que se veían.
@@ -169,7 +171,7 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'galeria', 'textos', 'emails', 'ajustes'];
+  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'estadisticas', 'galeria', 'paginas', 'textos', 'emails', 'euskera', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
@@ -189,8 +191,8 @@
       fila.scrollTo({ left: enlace.offsetLeft - fila.offsetLeft - 20 });
     }
     // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
-    // Hoy, las reservas, los clientes y los emails no se publican.
-    if (!['hoy', 'reservas', 'clientes', 'emails'].includes(vista)) {
+    // Hoy, las reservas, los clientes, las estadísticas y los emails no se publican.
+    if (!['hoy', 'reservas', 'clientes', 'estadisticas', 'emails'].includes(vista)) {
       $(`vista-${vista}`).querySelector('.p-cabecera').after($('desfasados'), $('barra-publicar'));
     }
     $('barra-publicar').hidden = !pendiente;
@@ -203,12 +205,12 @@
     return cambiarVista();
   }
   const cargarVista = () => ({
-    hoy: () => cargarHoy(), carta: cargarCarta, reservas: cargarReservas, clientes: cargarClientes, galeria: cargarGaleria, emails: cargarEmails,
-    textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
+    hoy: () => cargarHoy(), carta: () => Promise.all([cargarCarta(), enFuera && cargarFuera()]), estadisticas: () => cargarEstadisticas(), reservas: () => Promise.all([cargarReservas(), cargarSolicitudes()]), clientes: cargarClientes,
+    galeria: cargarGaleria, paginas: cargarPaginas, emails: cargarEmails, euskera: cargarEuskera, textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
   })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
-  // ---------- Cambios sin publicar: carta, galería, textos y ajustes juntos ----------
+  // ---------- Cambios sin publicar: carta, galería, páginas, textos, ajustes y euskera juntos ----------
   let pendiente = null; // { cambios, detalle, desfasados } de la última respuesta del servidor.
 
   function pintarBarra({ cambios, detalle, desfasados }) {
@@ -225,8 +227,10 @@
       detalle.fotos_borradas && plural(detalle.fotos_borradas, 'foto borrada', 'fotos borradas'),
       detalle.descripciones && plural(detalle.descripciones, 'descripción de foto', 'descripciones de fotos'),
       detalle.orden_fotos && 'orden de las fotos',
+      detalle.paginas && plural(detalle.paginas, 'página', 'páginas'),
       detalle.textos && plural(detalle.textos, 'texto', 'textos'),
       detalle.ajustes && plural(detalle.ajustes, 'ajuste', 'ajustes'),
+      detalle.euskera && plural(detalle.euskera, 'texto en euskera', 'textos en euskera'),
     ].filter(Boolean);
     $('barra-publicar').hidden = false;
     titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : desfasados.length ? 'Sin cambios nuevos.' : 'Todo publicado.';
@@ -313,6 +317,7 @@
       $('p-alergenos').append(...carta.alergenos.map((a) => crear('label', { class: 'p-casilla' },
         crear('input', { type: 'checkbox', name: 'alergenos', value: a.id }), crear('span', {}, a.nombre))));
     }
+    caja.hidden = enFuera;
     caja.firstElementChild.hidden = !enTabla; // "Todos" es solo para la tabla de alérgenos.
     const elegida = enTabla && todas ? '' : categoria;
     for (const boton of caja.children) boton.setAttribute('aria-pressed', String(boton.dataset.id === elegida));
@@ -409,8 +414,8 @@
     // Solo se tocan los nodos si cambia la lista: recolocarlos quitaría el foco.
     const lista = $('platos');
     if (nodos.length !== lista.children.length || nodos.some((n, i) => n !== lista.children[i])) lista.replaceChildren(...nodos);
-    $('tabla-platos').hidden = !platos.length || enTabla;
-    ponerEstado('estado-carta', platos.length || (enTabla && todas) ? '' : 'No hay platos en esta categoría. Añade el primero.');
+    $('tabla-platos').hidden = !platos.length || enTabla || enFuera;
+    ponerEstado('estado-carta', platos.length || enFuera || (enTabla && todas) ? '' : 'No hay platos en esta categoría. Añade el primero.');
   }
 
   const guardarCampo = (id, datos) => enCola(async () => aplicarCarta(await api('PUT', `platos/${id}`, datos)));
@@ -500,11 +505,11 @@
   }
 
   function pintarTabla() {
-    for (const boton of $('ver-carta').children) boton.setAttribute('aria-pressed', String((boton.dataset.ver === 'alergenos') === enTabla));
+    for (const boton of $('ver-carta').children) boton.setAttribute('aria-pressed', String(boton.dataset.ver === (enTabla ? 'alergenos' : enFuera ? 'fuera' : 'platos')));
     $('revision').hidden = !enTabla;
-    $('imprimir-carta').hidden = enTabla;
-    $('anadir').hidden = enTabla;
-    $('edicion').hidden = enTabla;
+    $('fuera').hidden = !enFuera;
+    $('vista-carta').classList.toggle('p-en-fuera', enFuera); // Sin la barra de Publicar: aquí no hace falta.
+    for (const id of ['imprimir-carta', 'anadir', 'edicion']) $(id).hidden = enTabla || enFuera;
     if (!enTabla) return;
     if (!tabla.tHead) {
       const rotulo = (texto) => crear('th', { scope: 'col', role: 'columnheader' }, crear('span', {}, texto));
@@ -582,10 +587,13 @@
 
   for (const boton of $('ver-carta').children) {
     boton.addEventListener('click', async () => {
-      const aTabla = boton.dataset.ver === 'alergenos';
-      if (!carta || aTabla === enTabla || (aTabla && !(await puedeDejarFormulario()))) return;
-      if (aTabla) cerrarFormulario();
-      enTabla = aTabla;
+      const { ver } = boton.dataset;
+      if (!carta || boton.getAttribute('aria-pressed') === 'true' || !(await puedeDejarFormulario()) || !(await puedeDejarSugerencia())) return;
+      cerrarFormulario();
+      cerrarSugerencia();
+      enTabla = ver === 'alergenos';
+      enFuera = ver === 'fuera';
+      if (enFuera) cargarFuera();
       ponerEstado('estado-alergenos', '');
       elegirCategoria(categoria);
     });
@@ -631,6 +639,196 @@
     lineas[destino[0]]?.[destino[1]]?.focus();
   });
 
+  // ---------- Fuera de carta ----------
+  // Sugerencias que caducan solas. Valen al guardar: aquí no se toca la barra de Publicar.
+  const formSugerencia = $('form-sugerencia');
+  const sug = formSugerencia.elements;
+  const CAMPOS_SUGERENCIA = ['nombre', 'precio', 'descripcion', 'hasta', 'dias'];
+  const ANTERIORES_VISTAS = 5;
+  let enFuera = false; // Si se ven las sugerencias en lugar de los platos.
+  let sugerencias = null; // Lo último que ha devuelto el servidor.
+  let sugiriendo = null; // { id, inicial } del formulario abierto; id null si es nueva.
+  let verAnteriores = false;
+
+  const marcadas = (caja) => [...$(caja).querySelectorAll('input:checked')].map((c) => c.value);
+  const leerSugerencia = () => ({
+    nombre: sug.nombre.value.trim(), descripcion: sug.descripcion.value.trim(), precio: sug.precio.value.trim(), cuando: sug.cuando.value,
+    hasta: sug.hasta.value, dias: marcadas('s-dias').map(Number), alergenos: marcadas('s-alergenos'), revisado: sug.revisado.checked,
+  });
+  const sugerenciaTocada = () => Boolean(sugiriendo) && JSON.stringify(leerSugerencia()) !== sugiriendo.inicial;
+  const puedeDejarSugerencia = async () => !sugerenciaTocada() || confirmar({
+    titulo: 'Hay una sugerencia sin guardar', texto: 'Lo que has escrito se perderá.', accion: 'Seguir sin guardar',
+  });
+
+  async function cargarFuera() {
+    if (!sugerencias) ponerEstado('estado-fuera', 'Cargando las sugerencias…');
+    try {
+      aplicarSugerencias(await enCola(() => api('GET', 'sugerencias')));
+    } catch (error) {
+      if (sugerencias) avisarError(error);
+      else ponerEstado('estado-fuera', error.message, cargarFuera);
+    }
+  }
+
+  function aplicarSugerencias(nuevas) {
+    sugerencias = nuevas;
+    ponerEstado('estado-fuera', '');
+    $('listas-fuera').hidden = false;
+    if (!$('s-dias').querySelector('input')) {
+      $('s-dias').querySelector('.p-dias-semana').append(...DIAS_SEMANA.map((dia, i) => crear('label', {},
+        crear('input', { type: 'checkbox', name: 'dias', value: i }), crear('span', { 'aria-hidden': 'true' }, dia.slice(0, 2)), crear('span', { class: 'oculto' }, dia))));
+      $('s-alergenos').append(...sugerencias.alergenos.map((a) => crear('label', { class: 'p-casilla' },
+        crear('input', { type: 'checkbox', name: 'alergenos', value: a.id }), crear('span', {}, a.nombre))));
+    }
+    const { hoy, proximas, anteriores } = sugerencias;
+    $('sin-sugerencias').hidden = hoy.length > 0;
+    $('sugerencias-hoy').replaceChildren(...hoy.map(filaSugerencia));
+    $('otros-dias').hidden = !proximas.length;
+    $('sugerencias-proximas').replaceChildren(...proximas.map(filaSugerencia));
+    $('las-anteriores').hidden = !anteriores.length;
+    $('sugerencias-anteriores').replaceChildren(...anteriores.slice(0, verAnteriores ? undefined : ANTERIORES_VISTAS).map(filaAnterior));
+    $('mas-anteriores').hidden = verAnteriores || anteriores.length <= ANTERIORES_VISTAS;
+    $('mas-anteriores').textContent = `Ver las ${anteriores.length} anteriores`;
+  }
+
+  const fechaBreve = (fecha) => enFecha(fecha, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  function cuandoSeOfrece({ cuando, hasta, dias, proxima, hoy }) {
+    if (cuando === 'hoy') return 'Solo hoy';
+    if (cuando === 'hasta') return `Hasta el ${fechaBreve(hasta)}`;
+    const nombres = dias.map((d) => DIAS_SEMANA[d].toLowerCase());
+    const cuales = dias.length === 7 ? 'Todos los días'
+      : dias.length === 1 ? `Todos los ${nombres[0].replace(/o$/, 'os')}` : mayuscula(`${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`);
+    return [cuales, hasta && `hasta el ${fechaBreve(hasta)}`, !hoy && `la próxima vez, el ${fechaBreve(proxima)}`].filter(Boolean).join(', ');
+  }
+  const alergenosEnTexto = ({ alergenos, revisado }) => (!revisado ? 'Alérgenos sin revisar: la web no dice nada'
+    : alergenos.length ? `Contiene: ${sugerencias.alergenos.filter((a) => alergenos.includes(a.id)).map((a) => a.nombre).join(', ')}` : 'Sin ninguno de los 14 alérgenos');
+  const datosSugerencia = (s, cuando) => crear('div', {},
+    crear('strong', {}, s.nombre), ` ${escribirPrecio(s.precio)} €`,
+    s.descripcion ? crear('small', {}, s.descripcion) : null, crear('small', {}, cuando), crear('small', {}, alergenosEnTexto(s)));
+
+  const filaSugerencia = (s) => crear('li', { 'data-id': s.id }, datosSugerencia(s, cuandoSeOfrece(s)), crear('div', {},
+    crear('button', { type: 'button', class: 'boton p-borde', 'aria-label': `Editar ${s.nombre}`, onclick: () => abrirSugerencia(s) }, 'Editar'),
+    crear('button', { type: 'button', class: 'boton p-borde', 'aria-label': `Retirar ${s.nombre}`, onclick: () => retirarSugerencia(s) }, 'Retirar')));
+  const filaAnterior = (s) => crear('li', { 'data-id': s.id }, datosSugerencia(s, `Hasta el ${fechaBreve(s.terminada)}`), crear('div', {},
+    crear('button', { type: 'button', class: 'boton p-borde', 'aria-label': `Volver a ofrecer hoy: ${s.nombre}`, onclick: () => repetirSugerencia(s) }, 'Volver a ofrecer hoy'),
+    crear('button', { type: 'button', class: 'p-boton-icono p-peligro', 'aria-label': `Borrar ${s.nombre}`, onclick: () => borrarSugerencia(s) }, icono('eliminar'))));
+
+  // Guarda y vuelve a pintar; el botón pulsado puede haber desaparecido, así que el foco va al título.
+  async function cambiarSugerencias(metodo, ruta, texto, conEnlace) {
+    try {
+      aplicarSugerencias(await enCola(() => api(metodo, ruta)));
+      avisar(texto, conEnlace && enlaceFuera());
+      $('titulo-fuera').focus({ preventScroll: true });
+    } catch (error) {
+      avisarError(error);
+      if (error.estado === 404) cargarFuera();
+    }
+  }
+  const enlaceFuera = () => crear('a', { href: '../carta.html#fuera-de-carta', target: '_blank', rel: 'noopener' }, 'Ver la carta');
+  const repetirSugerencia = (s) => cambiarSugerencias('POST', `sugerencias/${s.id}/repetir`, `${s.nombre}: ya se ve en la web, solo por hoy.`, true);
+  const retirarSugerencia = (s) => cambiarSugerencias('POST', `sugerencias/${s.id}/retirar`, `${s.nombre}: retirada. La tienes en Anteriores.`);
+  async function borrarSugerencia(s) {
+    const seguro = await confirmar({ titulo: `Borrar ${s.nombre}`, texto: 'Ya no podrás volver a ofrecerla con un clic. La web no cambia.', accion: 'Borrar', peligro: true });
+    if (seguro) cambiarSugerencias('DELETE', `sugerencias/${s.id}`, `${s.nombre}: borrada.`);
+  }
+
+  function ajustarSugerencia() {
+    const cuando = sug.cuando.value;
+    $('s-dias').hidden = cuando !== 'dias';
+    $('s-hasta-campo').hidden = cuando === 'hoy';
+    $('s-hasta-rotulo').textContent = cuando === 'dias' ? 'Hasta (opcional)' : 'Hasta';
+    sug.hasta.min = enElBar().slice(0, 10);
+    const cuantos = marcadas('s-alergenos').length;
+    $('s-resumen-alergenos').textContent = `Alérgenos: ${sug.revisado.checked ? cuantos || 'ninguno' : cuantos ? `${cuantos} sin revisar` : 'sin revisar'}`;
+  }
+  function limpiarSugerencia() {
+    for (const campo of CAMPOS_SUGERENCIA) ponerError(`error-s-${campo}`, '', campo === 'dias' ? null : sug[campo]);
+    ponerError('error-sugerencia', '');
+  }
+
+  async function abrirSugerencia(s) {
+    if (!(await puedeDejarSugerencia())) return;
+    formSugerencia.reset();
+    limpiarSugerencia();
+    formSugerencia.querySelector('details').open = false;
+    if (s) {
+      sug.nombre.value = s.nombre;
+      sug.descripcion.value = s.descripcion;
+      sug.precio.value = escribirPrecio(s.precio);
+      sug.cuando.value = s.cuando;
+      sug.hasta.value = s.cuando === 'hoy' ? '' : s.hasta ?? '';
+      sug.revisado.checked = s.revisado;
+      for (const c of $('s-dias').querySelectorAll('input')) c.checked = Boolean(s.dias?.includes(Number(c.value)));
+      for (const c of $('s-alergenos').querySelectorAll('input')) c.checked = s.alergenos.includes(c.value);
+    }
+    ajustarSugerencia();
+    sugiriendo = { id: s?.id ?? null, inicial: JSON.stringify(leerSugerencia()) };
+    $('titulo-sugerencia').textContent = s ? 'Editar sugerencia' : 'Sugerencia nueva';
+    formSugerencia.hidden = false;
+    formSugerencia.scrollIntoView({ block: 'start' });
+    sug.nombre.focus({ preventScroll: true });
+  }
+  function cerrarSugerencia() {
+    sugiriendo = null;
+    formSugerencia.hidden = true;
+  }
+
+  $('anadir-sugerencia').addEventListener('click', () => { if (sugerencias) abrirSugerencia(null); });
+  $('cerrar-sugerencia').addEventListener('click', async () => {
+    if (!(await puedeDejarSugerencia())) return;
+    cerrarSugerencia();
+    $('anadir-sugerencia').focus();
+  });
+  $('mas-anteriores').addEventListener('click', () => {
+    verAnteriores = true;
+    aplicarSugerencias(sugerencias);
+    $('sugerencias-anteriores').children[ANTERIORES_VISTAS]?.querySelector('button').focus();
+  });
+  formSugerencia.addEventListener('change', ajustarSugerencia);
+  formSugerencia.addEventListener('input', ({ target }) => { // Al corregir un campo, su error se va.
+    if (target.name === 'cuando') limpiarSugerencia();
+    else if (CAMPOS_SUGERENCIA.includes(target.name)) ponerError(`error-s-${target.name}`, '', target);
+  });
+
+  formSugerencia.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = formSugerencia.querySelector('[type="submit"]');
+    if (boton.disabled) return;
+    limpiarSugerencia();
+    const datos = leerSugerencia();
+    const precio = leerPrecio(datos.precio);
+    if (!datos.nombre) ponerError('error-s-nombre', 'Escribe el nombre.', sug.nombre);
+    if (precio === null) ponerError('error-s-precio', PRECIO_MAL, sug.precio);
+    if (datos.cuando === 'hasta' && !datos.hasta) ponerError('error-s-hasta', 'Elige el último día.', sug.hasta);
+    const primero = formSugerencia.querySelector('[aria-invalid]');
+    if (primero) return primero.focus();
+    if (datos.cuando === 'dias' && !datos.dias.length) {
+      ponerError('error-s-dias', 'Marca al menos un día.');
+      $('s-dias').querySelector('input').focus();
+      return;
+    }
+
+    const { id } = sugiriendo;
+    boton.disabled = true;
+    try {
+      const nuevas = await enCola(() => api(id ? 'PUT' : 'POST', id ? `sugerencias/${id}` : 'sugerencias', { ...datos, precio }));
+      cerrarSugerencia();
+      aplicarSugerencias(nuevas);
+      const despues = nuevas.proximas.find((s) => s.id === nuevas.id);
+      avisar(despues ? `${datos.nombre}: guardada. Saldrá en la web el ${fechaBreve(despues.proxima)}.` : `${datos.nombre}: ya se ve en la web.`, despues ? null : enlaceFuera());
+      $('titulo-fuera').focus({ preventScroll: true });
+      $('fuera').querySelector(`[data-id="${nuevas.id}"]`)?.scrollIntoView({ block: 'center' });
+    } catch (error) {
+      if (error.estado === 401) return;
+      const conSitio = CAMPOS_SUGERENCIA.includes(error.campo);
+      const control = conSitio && error.campo !== 'dias' ? sug[error.campo] : null;
+      ponerError(conSitio ? `error-s-${error.campo}` : 'error-sugerencia', error.message, control);
+      control?.focus();
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
   $('publicar').addEventListener('click', async () => {
@@ -642,14 +840,20 @@
     if (sinGuardar.size) return avisar('Hay alérgenos sin guardar. Vuelve a intentarlo cuando haya conexión.');
     if (descripcionesSinGuardar()) return avisar('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
     if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
+    if (euskeraSinGuardar()) return avisar('Hay un texto en euskera sin guardar. Corrígelo antes de publicar.');
     if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
     try {
       await enCola(async () => {
         const { publicados, ...nueva } = await api('POST', 'carta/publicar');
         aplicarCarta(nueva);
         if (galeria) aplicarGaleria(await api('GET', 'galeria'));
+        if (paginas) aplicarPaginas(await api('GET', 'paginas'));
+        if (euskera) aplicarEuskera(await api('GET', 'euskera'));
+        const { fichero, en_web: enWeb } = paginas?.paginas[paginaVista] ?? {};
         const [pagina, rotulo] = {
           carta: ['carta', 'Ver la carta'], galeria: ['galeria', 'Ver la galería'], textos: ['sobre-nosotros', 'Ver la página'],
+          ...(euskera?.encendido && { euskera: ['eu/index', 'Ver la web en euskera'] }),
+          ...(enWeb && { paginas: [fichero.replace('.html', ''), 'Ver la página'] }),
         }[vista] ?? ['index', 'Ver la web'];
         avisar(
           `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
@@ -668,7 +872,7 @@
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de los textos y de los ajustes, y volverás a lo que se ve en la web.`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de las páginas, de los textos, de los ajustes y del euskera, y volverás a lo que se ve en la web.`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -685,6 +889,8 @@
         $('subidas').replaceChildren();
         $('subidas').hidden = true;
         if (galeria) aplicarGaleria(await api('GET', 'galeria'));
+        if (paginas) aplicarPaginas(await api('GET', 'paginas'), { todas: true });
+        if (euskera) aplicarEuskera(await api('GET', 'euskera'), { todas: true });
         for (const grupo of Object.keys(GRUPOS)) {
           if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
         }
@@ -833,8 +1039,8 @@
 
   window.addEventListener('beforeunload', (e) => {
     if ($('panel').hidden) return;
-    if ((editando && camposTocados().length) || tarjetasTocadas().length || emailTocado() || firmaTocada()
-      || mesaTocada() || notaTocada() || subiendo || descripcionesSinGuardar() || sinGuardar.size) e.preventDefault();
+    if ((editando && camposTocados().length) || tarjetasTocadas().length || paginasTocadas().length || emailTocado() || firmaTocada()
+      || mesaTocada() || sugerenciaTocada() || notaTocada() || subiendo || descripcionesSinGuardar() || sinGuardar.size) e.preventDefault();
   });
 
   // ---------- Reservas ----------
@@ -935,6 +1141,92 @@
     });
   }
 
+  // ---- Solicitudes de presupuesto para grupos: van aparte, no ocupan plazas
+  const ESTADOS_SOLICITUD = { nueva: 'Nueva', contestada: 'Contestada', convertida: 'Convertida en reserva', descartada: 'Descartada' };
+  let solicitudes = null; // Lo último que ha devuelto el servidor.
+
+  async function cargarSolicitudes({ callado = false } = {}) {
+    try {
+      aplicarSolicitudes(await api('GET', 'solicitudes'));
+    } catch (error) {
+      if (!callado) avisarError(error);
+    }
+  }
+
+  function aplicarSolicitudes(nuevas) {
+    if (JSON.stringify(nuevas) === JSON.stringify(solicitudes)) return;
+    solicitudes = nuevas;
+    const { abiertas, anteriores } = solicitudes;
+    $('solicitudes').hidden = !abiertas.length && !anteriores.length;
+    conservandoFoco($('solicitudes'), () => {
+      $('solicitudes-abiertas').replaceChildren(...(abiertas.length ? abiertas.map(nodoSolicitud) : [crear('li', { class: 'p-estado' }, 'No hay ninguna esperando.')]));
+      $('solicitudes-anteriores').replaceChildren(...anteriores.map(nodoSolicitud));
+    });
+    $('solicitudes-otras').hidden = !anteriores.length;
+    $('solicitudes-otras').querySelector('summary').textContent = `Anteriores (${numero(anteriores.length)})`;
+  }
+
+  const precioCorto = (n) => `${Number.isInteger(n) ? n : escribirPrecio(n)}\u00a0€`;
+  const menuDe = ({ menu }) => (menu ? `${menu.nombre}, ${precioCorto(menu.precio)} por persona` : 'Menú sin decidir');
+
+  function nodoSolicitud(s) {
+    const pasada = s.fecha < enElBar().slice(0, 10);
+    const boton = (clave, rotulo, clase, alPulsar) => crear('button', {
+      type: 'button', class: clase, 'data-foco': `${clave}-${s.id}`, 'aria-label': `${rotulo}: solicitud de ${s.nombre}`, onclick: alPulsar,
+    }, rotulo);
+    const pasarA = (estado) => () => cambiarSolicitud(s, estado);
+    return crear('li', { class: `p-reserva p-solicitud p-${s.estado}` },
+      crear('div', { class: 'p-reserva-datos' },
+        crear('span', { class: 'p-quien' }, s.nombre),
+        crear('span', { class: 'p-situacion' }, ESTADOS_SOLICITUD[s.estado]),
+        crear('span', { class: 'p-detalle p-nota-bar' }, `${mayuscula(enBreve(s.fecha))}, ${s.servicio}. ${plural(s.comensales, 'persona', 'personas')}.`),
+        crear('span', { class: 'p-detalle' }, `${s.celebracion}. ${menuDe(s)}`),
+        s.cierre && !pasada ? crear('span', { class: 'p-detalle p-cierre' }, `Servicio cerrado${s.cierre.tipo === 'semanal' ? ' por el cierre semanal' : s.cierre.motivo ? ` (${s.cierre.motivo})` : ''}.`) : null,
+        s.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, 'La pidió en euskera') : null,
+        s.comentario ? crear('span', { class: 'p-detalle' }, s.comentario) : null,
+        crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${s.telefono.replace(/[^\d+]/g, '')}` }, s.telefono)),
+        s.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${s.email}` }, s.email)) : null),
+      crear('div', { class: 'p-decision' }, crear('div', { class: 'p-acciones' },
+        !['nueva', 'contestada'].includes(s.estado) || pasada ? null : boton('convertir', 'Convertir en reserva', 'boton p-negro', () => convertirSolicitud(s)),
+        s.estado === 'nueva' ? boton('contestada', 'Marcar como contestada', 'boton p-borde', pasarA('contestada')) : null,
+        ['contestada', 'descartada'].includes(s.estado) ? boton('nueva', 'Volver a nueva', 'boton p-borde', pasarA('nueva')) : null,
+        ['nueva', 'contestada'].includes(s.estado) ? boton('descartar', 'Descartar', 'boton p-borde', pasarA('descartada')) : null,
+        boton('borrar', 'Borrar', 'boton p-borde p-peligro', () => borrarSolicitud(s)))));
+  }
+
+  async function cambiarSolicitud(s, estado) {
+    try {
+      aplicarSolicitudes(await enCola(() => api('PUT', `solicitudes/${s.id}`, { estado })));
+      $('titulo-solicitudes').focus({ preventScroll: true });
+      avisar(`Solicitud de ${s.nombre}: ${ESTADOS_SOLICITUD[estado].toLowerCase()}. Al cliente no se le envía nada.`);
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  async function borrarSolicitud(s) {
+    const seguro = await confirmar({
+      titulo: `Borrar la solicitud de ${s.nombre}`,
+      texto: `Se borran sus datos y sus emails guardados. No se puede deshacer.${s.estado === 'convertida' ? ' La reserva se queda.' : ''}`,
+      accion: 'Borrar',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      aplicarSolicitudes(await enCola(() => api('DELETE', `solicitudes/${s.id}`)));
+      avisar(`Solicitud de ${s.nombre} borrada.`);
+      ($('solicitudes').hidden ? $('titulo-vista-reservas') : $('titulo-solicitudes')).focus({ preventScroll: true });
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  // Abre el formulario de reserva ya relleno: solo falta la hora. Al guardarla, la solicitud queda como convertida.
+  const convertirSolicitud = (s) => abrirMesa({
+    solicitud: s.id, fecha: s.fecha, servicio: s.servicio, hora: '', comensales: s.comensales, nombre: s.nombre, telefono: s.telefono, email: s.email,
+    comentario: [`Grupo: ${s.celebracion.toLowerCase()}`, menuDe(s), s.comentario].filter(Boolean).join('. ').slice(0, 500), estado: 'aceptada', idioma: s.idioma,
+  });
+
   const filaDe = (id) => $('servicio').querySelector(`[data-foco="${id}"]`);
 
   function irAServicio({ fecha, servicio }) {
@@ -958,6 +1250,7 @@
         crear('span', { class: 'p-detalle' },
           plural(r.comensales, 'comensal', 'comensales') +
           (peso ? `, ${peso.toLowerCase()}: ocupa ${plural(r.plazas, 'plaza', 'plazas')}` : '')),
+        r.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, r.origen === 'bar' ? 'Se le escribe en euskera' : 'La pidió en euskera') : null,
         r.origen === 'bar' ? crear('span', { class: 'p-detalle' }, 'Apuntada por el bar') : null,
         r.habitual || r.nota ? crear('span', { class: 'p-detalle p-nota-bar' },
           [r.habitual && 'Habitual', r.nota && `Nota: ${abreviar(r.nota, 80)}`].filter(Boolean).join(' · ')) : null,
@@ -1112,6 +1405,7 @@
     ...Object.fromEntries(TEXTOS_MESA.map((c) => [c, mesa[c].value.trim()])),
     servicio: mesa.servicio.value,
     comensales: Number(mesa.comensales.value),
+    idioma: mesa.idioma.value,
     estado: mesa.estado.value,
     peso: Number(mesa.peso.value),
   });
@@ -1129,6 +1423,7 @@
     const aceptada = estado === 'aceptada';
     const espera = estado === 'en_espera';
     $('m-peso').hidden = !aceptada;
+    $('m-idioma').hidden = !servicioVisto?.euskera || !email; // Con el euskera apagado, a todos se les escribe en castellano.
     $('m-nota-pendiente').hidden = aceptada;
     $('m-nota-pendiente').textContent = espera
       ? 'En la lista de espera no ocupa plazas. Cuando haya sitio, el panel te avisa y la aceptas tú.'
@@ -1149,13 +1444,15 @@
 
   async function abrirMesa(r) {
     if (!(await puedeDejarMesa())) return;
-    editandoMesa = { id: r.id ?? null, estado: r.estado, fecha: r.fecha, hora: r.hora };
+    editandoMesa = { id: r.id ?? null, estado: r.estado, fecha: r.fecha, hora: r.hora, solicitud: r.solicitud };
     limpiarErroresMesa();
     for (const campo of [...TEXTOS_MESA, 'servicio', 'comensales', 'estado']) mesa[campo].value = r[campo];
     mesa.peso.value = String(r.peso ?? 1);
+    mesa.idioma.value = r.idioma ?? 'es';
     mesa.avisar.checked = true;
     mesa.fecha.min = r.id && r.fecha < enElBar().slice(0, 10) ? '' : enElBar().slice(0, 10);
-    $('titulo-mesa').textContent = r.id ? `Editar la reserva de ${r.nombre}` : 'Añadir reserva';
+    $('titulo-mesa').textContent = r.id ? `Editar la reserva de ${r.nombre}`
+      : r.solicitud ? `Convertir en reserva la solicitud de ${r.nombre}` : 'Añadir reserva';
     $('m-estado').hidden = Boolean(r.id); // Al editar, el estado se cambia con sus botones.
     formMesa.hidden = false;
     editandoMesa.inicial = JSON.stringify(leerMesa());
@@ -1213,8 +1510,9 @@
     const primero = formMesa.querySelector('[aria-invalid]');
     if (primero) return primero.focus();
 
-    const { id } = editandoMesa;
+    const { id, solicitud } = editandoMesa;
     if (!id) datos.estado = estado;
+    if (solicitud) datos.solicitud = solicitud;
     if (estado === 'aceptada') datos.peso = peso;
     datos.avisar = !$('m-aviso').hidden && !mesa.avisar.disabled && mesa.avisar.checked;
     const guardar = (extra) => enCola(() => {
@@ -1244,6 +1542,7 @@
       servicios.find((s) => s.value === nuevos.servicio).checked = true;
       const { id: guardada, ...servicio } = nuevos;
       aplicarServicio(servicio, { repintar: true });
+      if (solicitud) await cargarSolicitudes();
       const fila = filaDe(guardada);
       fila?.focus({ preventScroll: true });
       fila?.scrollIntoView({ block: 'center' });
@@ -1260,7 +1559,10 @@
 
   $('r-fecha').addEventListener('change', () => cargarReservas());
   servicios.forEach((s) => s.addEventListener('change', () => cargarReservas()));
-  $('actualizar').addEventListener('click', () => cargarReservas());
+  $('actualizar').addEventListener('click', () => {
+    cargarReservas();
+    cargarSolicitudes();
+  });
 
   $('form-limite').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1280,6 +1582,7 @@
   // Las peticiones nuevas aparecen solas mientras se mira la pestaña de reservas.
   setInterval(() => {
     const mirando = !$('panel').hidden && vista === 'reservas' && !document.hidden && !$('dialogo').open;
+    if (mirando) cargarSolicitudes({ callado: true });
     if (mirando && !$('servicio').hidden) cargarReservas({ callado: true });
   }, 15000);
 
@@ -1359,6 +1662,7 @@
     const lineas = [
       espera.peticiones && ['peticiones', 'Peticiones sin responder', espera.peticiones.total, abrirEn(espera.peticiones)],
       espera.espera && ['espera', 'En lista de espera, ahora con sitio', espera.espera.total, abrirEn(espera.espera)],
+      espera.solicitudes && ['solicitudes', 'Solicitudes de grupo sin contestar', espera.solicitudes, irASolicitudes],
       espera.sin_marcar && ['sin-marcar', 'Reservas de ayer sin marcar si vinieron', espera.sin_marcar.total, abrirEn(espera.sin_marcar)],
       espera.cambios && ['cambios', 'Cambios sin publicar', espera.cambios, () => irA(espera.parte ?? 'carta')],
       espera.desfasados && ['desfasados', 'Cambios antiguos por descartar', espera.desfasados, () => irA(espera.parte_desfasada)],
@@ -1408,6 +1712,12 @@
     const fila = id && filaDe(id);
     (fila || $('titulo-vista-reservas')).focus({ preventScroll: true });
     fila?.scrollIntoView({ block: 'center' });
+  }
+
+  async function irASolicitudes() {
+    await irA('reservas');
+    $('titulo-solicitudes').focus({ preventScroll: true });
+    $('solicitudes').scrollIntoView({ block: 'start' });
   }
 
   $('anadir-hoy').addEventListener('click', async () => {
@@ -1816,7 +2126,7 @@
     const sinResponder = historial.filter((r) => r.estado === 'pendiente').length;
     const seguro = await confirmar({
       titulo: `Borrar a ${nombre}`,
-      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, su nota, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
+      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, sus solicitudes de grupo, su nota, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
       accion: 'Borrar cliente',
       peligro: true,
     });
@@ -1833,15 +2143,326 @@
     }
   });
 
+  function descargar(fichero, nombre) {
+    const url = URL.createObjectURL(fichero);
+    crear('a', { href: url, download: nombre }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
   $('descargar-clientes').addEventListener('click', async () => {
     try {
-      const url = URL.createObjectURL(await enCola(() => api('GET', 'clientes.csv')));
-      crear('a', { href: url, download: `clientes-${enElBar().slice(0, 10)}.csv` }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      descargar(await enCola(() => api('GET', 'clientes.csv')), `clientes-${enElBar().slice(0, 10)}.csv`);
     } catch (error) {
       avisarError(error);
     }
   });
+
+  // ---------- Estadísticas ----------
+  // Todo llega en una petición. Cada gráfico lleva encima su conclusión, que es también su texto alternativo, y debajo su tabla.
+  let estadisticas = null; // Lo último que ha devuelto el servidor.
+  let periodoVisto = '30'; // Un atajo, o { desde, hasta }.
+  let consultaEstadisticas = 0; // Para no pintar una respuesta que llega tarde.
+  const formPeriodo = $('form-periodo');
+  const porCiento = (n) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 1 })}\u00a0%`;
+  const juntarY = (nombres) => (nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0]);
+  const diaLargo = (fecha) => enFecha(fecha, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  const diaCorto = (fecha) => enFecha(fecha, { day: 'numeric', month: 'short' });
+  const direccionDe = (periodo) => new URLSearchParams(typeof periodo === 'string' ? { periodo } : periodo).toString();
+
+  function enTiempo(minutos) {
+    if (minutos < 1) return 'menos de 1 min';
+    if (minutos < 60) return `${minutos} min`;
+    if (minutos >= 48 * 60) return plural(Math.round(minutos / 144) / 10, 'día', 'días');
+    return `${Math.floor(minutos / 60)} h${minutos % 60 ? ` ${minutos % 60} min` : ''}`;
+  }
+
+  async function cargarEstadisticas({ periodo = periodoVisto } = {}) {
+    consultaEstadisticas += 1;
+    const mia = consultaEstadisticas;
+    if (!estadisticas) ponerEstado('estado-estadisticas', 'Calculando…');
+    try {
+      const datos = await enCola(() => api('GET', `estadisticas?${direccionDe(periodo)}`));
+      if (mia !== consultaEstadisticas) return true;
+      periodoVisto = periodo;
+      estadisticas = datos;
+      ponerEstado('estado-estadisticas', '');
+      pintarEstadisticas();
+      return true;
+    } catch (error) {
+      if (mia !== consultaEstadisticas || error.estado === 401) return false;
+      const control = formPeriodo.elements[error.campo];
+      if (control?.type === 'date') {
+        ponerError(`error-e-${error.campo}`, error.message, control);
+        control.focus();
+      } else if (estadisticas) avisarError(error);
+      else ponerEstado('estado-estadisticas', error.message, () => cargarEstadisticas());
+      return false;
+    }
+  }
+
+  function pintarPeriodo() {
+    const { desde, hasta, dias } = estadisticas.periodo;
+    const atajo = typeof periodoVisto === 'string' ? periodoVisto : 'fechas';
+    for (const boton of $('periodos').children) boton.setAttribute('aria-pressed', String(boton.dataset.periodo === atajo));
+    const conAno = { day: 'numeric', month: 'long', year: 'numeric' };
+    $('periodo-visto').textContent = dias === 1 ? mayuscula(enFecha(desde, conAno)) : `Del ${enFecha(desde, conAno)} al ${enFecha(hasta, conAno)}`;
+  }
+
+  // ---- Cifras
+  // "+12 % respecto a los 30 días anteriores". De un porcentaje se dicen los puntos; con pocos casos, solo cuánto era antes.
+  function comparar({ valor, casos, antes }, { escribir = numero, puntos = false } = {}) {
+    if (!antes || valor === null || antes.valor === null || estadisticas.anterior.incompleto) return '';
+    const { dias } = estadisticas.periodo;
+    const anteriores = dias === 1 ? 'el día anterior' : `los ${numero(dias)} días anteriores`;
+    if (casos < 10 || antes.casos < 10 || !antes.valor) return `Antes, ${escribir(antes.valor)}, en ${anteriores}`;
+    const respecto = `respecto ${dias === 1 ? 'al día anterior' : `a ${anteriores}`}`;
+    const cambio = puntos ? Math.round((valor - antes.valor) * 10) / 10 : Math.round(((valor - antes.valor) * 100) / antes.valor);
+    if (!cambio) return `Igual que en ${anteriores}`;
+    const signo = cambio > 0 ? '+' : '-';
+    return `${signo}${puntos ? plural(Math.abs(cambio), 'punto', 'puntos') : `${numero(Math.abs(cambio))}\u00a0%`} ${respecto}`;
+  }
+  const cifra = (rotulo, valor, explicacion, comparacion) => crear('div', { class: 'p-dato-clave' },
+    crear('dt', {}, rotulo), crear('dd', {}, crear('strong', {}, valor), crear('span', {}, explicacion), comparacion ? crear('em', {}, comparacion) : null));
+
+  function cifrasClave() {
+    const { aceptadas, comensales, ocupacion, cancelaciones: c, ausencias, respuesta, clientes: gente } = estadisticas.cifras;
+    const sinDato = 'Sin datos';
+    const pocos = (casos) => (casos && casos < 10 ? ' Son pocos casos para fiarse.' : '');
+    const quien = c.canceladas ? ` ${c.por_bar ? `${numero(c.por_bar)} por el bar y ${numero(c.canceladas - c.por_bar)} por el cliente.` : 'Todas por el cliente.'}` : '';
+    return crear('dl', { class: 'p-cifras' },
+      cifra('Reservas aceptadas', numero(aceptadas.valor), 'Con mesa confirmada para estos días.', comparar(aceptadas)),
+      cifra('Comensales servidos', numero(comensales.valor), 'Personas de las reservas aceptadas cuya hora ya ha pasado, sin las que no se presentaron.', comparar(comensales)),
+      cifra('Ocupación media', ocupacion.valor === null ? sinDato : porCiento(ocupacion.valor),
+        ocupacion.casos ? `Plazas aceptadas entre el aforo, de media en ${plural(ocupacion.casos, 'servicio terminado', 'servicios terminados')}.${pocos(ocupacion.casos)}` : 'Aún no ha terminado ningún servicio abierto.',
+        comparar(ocupacion, { escribir: porCiento, puntos: true })),
+      cifra('Cancelaciones', c.valor === null ? sinDato : porCiento(c.valor),
+        c.casos ? `${numero(c.canceladas)} de ${numero(c.casos)}, entre aceptadas y canceladas.${quien}${pocos(c.casos)}` : 'No hay reservas aceptadas ni canceladas.',
+        comparar(c, { escribir: porCiento, puntos: true })),
+      cifra('No se presentó', ausencias.valor === null ? sinDato : porCiento(ausencias.valor),
+        ausencias.casos ? `${numero(ausencias.ausentes)} de ${plural(ausencias.casos, 'reserva', 'reservas')} con la asistencia marcada.${pocos(ausencias.casos)}` : 'Marca "Vino" o "No se presentó" en Reservas para saberlo.',
+        comparar(ausencias, { escribir: porCiento, puntos: true })),
+      cifra('Tiempo de respuesta', respuesta.valor === null ? sinDato : enTiempo(respuesta.valor),
+        respuesta.casos ? `De media, desde que piden mesa en la web hasta tu respuesta, en ${plural(respuesta.casos, 'petición', 'peticiones')}. La mitad, en ${enTiempo(respuesta.mediana)} o menos.`
+          : 'Desde que piden mesa en la web hasta tu respuesta. Solo se sabe de las que respondas desde ahora.',
+        comparar(respuesta, { escribir: enTiempo })),
+      cifra('Clientes nuevos', gente.casos ? `${numero(gente.valor)} de ${numero(gente.casos)}` : sinDato,
+        gente.casos ? `Vinieron por primera vez. ${!gente.repiten ? 'Ninguno repite de antes de estas fechas.' : gente.repiten === 1 ? 'El otro ya había venido antes.' : `Los otros ${numero(gente.repiten)} ya habían venido antes.`}${
+          gente.sin_identificar ? ` No ${gente.sin_identificar === 1 ? 'cuenta 1 reserva' : `cuentan ${numero(gente.sin_identificar)} reservas`} sin teléfono ni email.` : ''}`
+          : 'Se reconocen por el teléfono o el email.', comparar({ valor: gente.valor, casos: gente.valor, antes: gente.antes && { ...gente.antes, casos: gente.antes.valor } })));
+  }
+
+  // ---- Gráficos
+  const observadorAncho = new ResizeObserver((entradas) => {
+    for (const { target, contentRect } of entradas) if (contentRect.width) target.dibujar?.(Math.floor(contentRect.width));
+  });
+
+  const tablaDatos = (titulos, filasDeTabla) => crear('details', { class: 'p-ver-datos' }, crear('summary', {}, 'Ver los datos'),
+    crear('div', { tabindex: 0, role: 'region', 'aria-label': 'Tabla de datos' }, crear('table', {},
+      crear('thead', {}, crear('tr', {}, ...titulos.map((t) => crear('th', { scope: 'col' }, t)))),
+      crear('tbody', {}, ...filasDeTabla.map(([rotulo, ...valores]) => crear('tr', {}, crear('th', { scope: 'row' }, rotulo), ...valores.map((v) => crear('td', {}, String(v)))))))));
+
+  // "dibujar" recibe el ancho y devuelve el <svg>. Sin "dibujar" (pocos datos) solo se ven la frase y la tabla.
+  function tarjetaGrafico({ clave, titulo, nota, resumen, leyenda, dibujar, tabla: datosTabla, ancha }) {
+    const caja = dibujar && crear('div', { class: 'p-grafico' });
+    if (caja) {
+      let previo = 0;
+      caja.dibujar = (ancho) => {
+        if (ancho === previo) return;
+        previo = ancho;
+        caja.replaceChildren(dibujar(ancho));
+      };
+      observadorAncho.observe(caja);
+    }
+    return crear('section', { class: `p-tarjeta${ancha ? ' p-ancha' : ''}`, 'aria-labelledby': `titulo-${clave}` },
+      crear('div', {}, crear('h2', { id: `titulo-${clave}` }, titulo),
+        crear('p', { class: 'p-resumen', 'aria-hidden': dibujar ? 'true' : null }, resumen), nota ? crear('p', { class: 'p-secundario' }, nota) : null),
+      caja && leyenda, caja, datosTabla && tablaDatos(...datosTabla));
+  }
+  const muestra = (color, texto) => {
+    const cuadro = crear('i');
+    cuadro.style.background = color;
+    return crear('span', {}, cuadro, texto);
+  };
+
+  function graficos() {
+    const { pocas, inicio, periodo: { desde: primerDia }, por_dia: { cada, tramos }, rejilla, horas, origenes, tamanos } = estadisticas;
+    const { COLOR, TONOS } = window.Graficos;
+    const dibujo = (tipo, datos) => (pocas ? null : (ancho) => window.Graficos[tipo](ancho, datos));
+    const semanal = cada === 'semana';
+
+    const nombreTramo = (t) => (!semanal || t.desde === t.hasta ? diaLargo(t.desde) : `semana del ${diaCorto(t.desde)} al ${diaCorto(t.hasta)}`);
+    const personas = (n) => plural(n, 'comensal', 'comensales');
+    const totalDe = (t) => t.comida + t.cena;
+    const maximo = Math.max(...tramos.map(totalDe));
+    const conDatos = tramos.filter((t) => t.hasta >= inicio); // La media no cuenta los días de antes de empezar a apuntar aquí.
+    const picos = tramos.filter((t) => totalDe(t) === maximo);
+    const deDias = maximo && {
+      clave: 'por-dia', ancha: true, titulo: semanal ? 'Comensales por semana' : 'Comensales por día',
+      nota: semanal && 'Con más de 100 días se agrupan por semanas.',
+      resumen: `${picos.length === 1 ? `Lo más alto, ${semanal ? 'la' : 'el'} ${nombreTramo(picos[0])}: ${personas(maximo)}.` : `Lo más alto, ${personas(maximo)}, ${semanal ? `en ${picos.length} semanas` : `en ${picos.length} días`}.`
+      } De media, ${numero(Math.round((conDatos.reduce((n, t) => n + totalDe(t), 0) / conDatos.length) * 10) / 10)} ${semanal ? 'por semana' : 'al día'}${
+        inicio > primerDia ? `, desde el ${enFecha(inicio, { day: 'numeric', month: 'long' })}` : ''}.`,
+      leyenda: crear('p', { class: 'p-leyenda' }, muestra(COLOR.comida, 'Comida'), muestra(COLOR.cena, 'Cena')),
+      tabla: [[semanal ? 'Semana' : 'Día', 'Comida', 'Cena', 'Total'], tramos.map((t) => [mayuscula(nombreTramo(t)), t.comida, t.cena, totalDe(t)])],
+    };
+    if (deDias) {
+      deDias.dibujar = dibujo('columnas', {
+        resumen: deDias.resumen,
+        tramos: tramos.map((t) => ({ ...t, rotulo: diaCorto(t.desde), nota: `${mayuscula(nombreTramo(t))}: ${personas(totalDe(t))}. Comida, ${t.comida}; cena, ${t.cena}.` })),
+      });
+    }
+
+    const conDato = rejilla.filter((c) => c.casos);
+    const nombreCelda = (c) => `${c.servicio === 'cena' ? 'la cena' : 'la comida'} del ${DIAS_SEMANA[c.dia].toLowerCase()}`;
+    const orden = [...conDato].sort((a, b) => b.ocupacion - a.ocupacion);
+    const deRejilla = conDato.length > 0 && {
+      clave: 'rejilla', titulo: 'Ocupación por día de la semana', nota: 'En %, la media de plazas aceptadas entre el aforo. Con raya, sin servicios que contar.',
+      resumen: orden[0].ocupacion === orden.at(-1).ocupacion ? `Todos los servicios, igual de llenos: ${porCiento(orden[0].ocupacion)}.`
+        : `Lo más lleno, ${nombreCelda(orden[0])}: ${porCiento(orden[0].ocupacion)}. Lo más vacío, ${nombreCelda(orden.at(-1))}: ${porCiento(orden.at(-1).ocupacion)}.`,
+      leyenda: crear('p', { class: 'p-leyenda' }, ...TONOS.map(([color, desde], i) => muestra(color, i === TONOS.length - 1 ? `${desde}\u00a0% o más` : `${desde}-${TONOS[i + 1][1]}`))),
+      tabla: [['Día', 'Comida', 'Cena'], DIAS_SEMANA.map((dia, i) => [dia, ...rejilla.filter((c) => c.dia === i)
+        .map((c) => (c.casos ? `${porCiento(c.ocupacion)} (${plural(c.casos, 'servicio', 'servicios')})` : 'Sin datos'))])],
+    };
+    if (deRejilla) {
+      deRejilla.dibujar = dibujo('rejilla', {
+        resumen: deRejilla.resumen, columnas: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
+        filas: ['comida', 'cena'].map((servicio) => ({ rotulo: SERVICIOS[servicio], celdas: rejilla.filter((c) => c.servicio === servicio).map((c) => ({
+          valor: c.casos ? c.ocupacion : null, texto: c.casos ? `${Math.round(c.ocupacion)}%` : '-',
+          nota: `${mayuscula(nombreCelda(c))}: ${c.casos ? `${porCiento(c.ocupacion)}, en ${plural(c.casos, 'servicio', 'servicios')}` : 'sin servicios que contar'}.`,
+        })) })),
+      });
+    }
+
+    // Las tres de barras. "frase" recibe los nombres que van en cabeza y cuántas reservas tienen.
+    const deBarras = ({ clave, titulo, nota, columna, lista, frase }) => {
+      const total = lista.reduce((n, f) => n + f.total, 0);
+      if (!total) return null;
+      const alto = Math.max(...lista.map((f) => f.total));
+      const parte = (n) => (total >= 10 ? porCiento((n * 100) / total) : null);
+      const conParte = (n) => [numero(n), parte(n) && `(${parte(n)})`].filter(Boolean).join(' ');
+      const resumen = frase(lista.filter((f) => f.total === alto).map((f) => f.enFrase ?? f.rotulo), `${numero(alto)} de ${numero(total)}`);
+      return {
+        clave, titulo, nota, resumen,
+        tabla: [[columna, 'Reservas', ...(total >= 10 ? [`Parte de ${numero(total)}`] : [])], lista.map((f) => [f.rotulo, numero(f.total), ...(total >= 10 ? [parte(f.total)] : [])])],
+        dibujar: dibujo('barras', { resumen, filas: lista.map((f) => ({ rotulo: f.rotulo, valor: f.total, texto: conParte(f.total), nota: `${f.rotulo}: ${plural(f.total, 'reserva', 'reservas')} de ${numero(total)}.` })) }),
+      };
+    };
+    const CADA_ORIGEN = {
+      web: ['Web', 'la web'], bar: ['Apuntadas por el bar', 'lo que apunta el bar'], espera: ['Lista de espera', 'la lista de espera'], grupos: ['Grupos', 'las solicitudes de grupo'],
+    };
+    return [
+      deDias, deRejilla,
+      deBarras({
+        clave: 'horas', titulo: 'Horas más pedidas', nota: 'Todas las reservas, también las rechazadas y las canceladas, de media en media hora.', columna: 'Hora',
+        lista: horas.map((h) => ({ rotulo: h.hora, total: h.total })),
+        frase: (cuales, cuantas) => `Lo más pedido, ${cuales.length > 1 ? `${juntarY(cuales)}, con ${cuantas} cada una` : `las ${cuales[0]}: ${cuantas}`}.`,
+      }),
+      deBarras({
+        clave: 'origen', titulo: 'De dónde vienen', nota: 'Reservas aceptadas. Las de la lista de espera se distinguen desde esta versión del panel.', columna: 'Origen',
+        lista: origenes.map((o) => ({ rotulo: CADA_ORIGEN[o.clave][0], enFrase: CADA_ORIGEN[o.clave][1], total: o.total })),
+        frase: (cuales, cuantas) => `Lo que más trae, ${juntarY(cuales)}: ${cuantas}${cuales.length > 1 ? ' cada una' : ''}.`,
+      }),
+      deBarras({
+        clave: 'tamano', titulo: 'Tamaño de las mesas', nota: 'Reservas aceptadas, según cuántos son.', columna: 'Comensales',
+        lista: tamanos.map((t) => ({ rotulo: t.clave, total: t.total })),
+        frase: (cuales, cuantas) => `Lo más habitual, mesas de ${juntarY(cuales)}: ${cuantas}${cuales.length > 1 ? ' cada una' : ''}.`,
+      }),
+    ].filter(Boolean).map(tarjetaGrafico);
+  }
+
+  // ---- Listas
+  function listasCortas() {
+    const { clientes: mejores, sin_atender: dias } = estadisticas;
+    const lista = (clave, titulo, nota, elementos, vacia) => crear('section', { class: 'p-tarjeta', 'aria-labelledby': `titulo-${clave}` },
+      crear('div', {}, crear('h2', { id: `titulo-${clave}` }, titulo), crear('p', { class: 'p-secundario' }, nota)),
+      elementos.length ? crear('ol', { class: 'p-lista-corta', role: 'list' }, ...elementos.map(([nombre, detalle, valor]) =>
+        crear('li', {}, crear('div', {}, nombre, crear('small', {}, detalle)), crear('strong', {}, valor)))) : crear('p', { class: 'p-secundario' }, vacia));
+    return [
+      lista('mejores', 'Clientes con más visitas', 'En estos días, los diez primeros.', mejores.map((c) =>
+        [c.nombre, `${plural(c.comensales, 'comensal', 'comensales')}, la última el ${diaCorto(c.ultima)}`, plural(c.visitas, 'visita', 'visitas')]),
+      'Nadie con teléfono o email ha venido todavía en estos días.'),
+      lista('sin-atender', 'Días con demanda sin atender', 'Peticiones rechazadas o que se quedaron en la lista de espera.', dias.map((d) =>
+        [mayuscula(diaLargo(d.fecha)), [d.rechazadas && plural(d.rechazadas, 'rechazada', 'rechazadas'), d.caducadas && `${numero(d.caducadas)} en espera`].filter(Boolean).join(' y '),
+          plural(d.comensales, 'persona', 'personas')]),
+      'Ninguna en estos días.'),
+    ];
+  }
+
+  function pintarEstadisticas() {
+    const { total, pocas, anterior, inicio } = estadisticas;
+    pintarPeriodo();
+    observadorAncho.disconnect();
+    const caja = $('estadisticas');
+    caja.hidden = false;
+    $('descargar-reservas').setAttribute('aria-disabled', String(!total));
+    if (!total) {
+      caja.replaceChildren(crear('section', { class: 'p-tarjeta p-sin-datos' },
+        crear('h2', {}, inicio ? 'No hay reservas en estas fechas' : 'Todavía no hay reservas'),
+        crear('p', { class: 'p-secundario' }, inicio
+          ? `Las primeras se apuntaron el ${enFecha(inicio, { day: 'numeric', month: 'long', year: 'numeric' })}. Prueba con un periodo más largo.`
+          : 'Aquí verás cuánta gente viene, qué días se llena el bar y a qué horas piden mesa. Empieza a contar con la primera reserva.')));
+      return;
+    }
+    const avisos = [
+      pocas && `Solo hay ${plural(total, 'reserva', 'reservas')} en este periodo: los porcentajes son poco fiables. Por eso no se dibujan gráficos, pero tienes los datos en las tablas.`,
+      anterior?.incompleto && `No se compara con los ${numero(estadisticas.periodo.dias)} días anteriores: las reservas se empezaron a apuntar aquí el ${enFecha(inicio, { day: 'numeric', month: 'long', year: 'numeric' })} y no los cubren enteros.`,
+    ].filter(Boolean);
+    caja.replaceChildren(...avisos.map((a) => crear('p', { class: 'p-aviso-demo' }, a)), cifrasClave(), crear('div', { class: 'p-graficos' }, ...graficos(), ...listasCortas()));
+  }
+
+  $('periodos').addEventListener('click', (e) => {
+    const periodo = e.target.closest('button')?.dataset.periodo;
+    if (!periodo) return;
+    const otras = periodo === 'fechas';
+    formPeriodo.hidden = !otras;
+    $('periodos').lastElementChild.setAttribute('aria-expanded', String(otras));
+    if (!otras) {
+      cargarEstadisticas({ periodo });
+      return;
+    }
+    const { desde, hasta } = formPeriodo.elements;
+    desde.max = enElBar().slice(0, 10);
+    hasta.max = desde.max;
+    desde.value ||= estadisticas?.periodo.desde ?? '';
+    hasta.value ||= estadisticas?.periodo.hasta ?? '';
+    desde.focus();
+  });
+  formPeriodo.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fechas = ['desde', 'hasta'].map((campo) => {
+      const control = formPeriodo.elements[campo];
+      ponerError(`error-e-${campo}`, control.value ? '' : 'Elige un día.', control);
+      return control.value;
+    });
+    if (fechas.every(Boolean)) cargarEstadisticas({ periodo: { desde: fechas[0], hasta: fechas[1] } });
+    else formPeriodo.querySelector('[aria-invalid]').focus();
+  });
+
+  $('descargar-reservas').addEventListener('click', async () => {
+    if (!estadisticas?.total) return avisar('No hay reservas que descargar en estas fechas.');
+    try {
+      const { desde, hasta } = estadisticas.periodo;
+      descargar(await enCola(() => api('GET', `estadisticas.csv?${direccionDe({ desde, hasta })}`)), `reservas-${desde}-a-${hasta}.csv`);
+    } catch (error) {
+      avisarError(error);
+    }
+  });
+
+  // La nota de lo que hay debajo del ratón o del dedo. Lo mismo está en la tabla.
+  const notaGrafico = crear('p', { class: 'p-nota-grafico', 'aria-hidden': 'true', hidden: true });
+  document.body.append(notaGrafico);
+  const moverNota = (e) => {
+    const marca = e.target.closest?.('.p-grafico [data-nota]');
+    notaGrafico.hidden = !marca;
+    if (!marca) return;
+    notaGrafico.textContent = marca.dataset.nota;
+    const { offsetWidth: ancho, offsetHeight: alto } = notaGrafico;
+    notaGrafico.style.left = `${Math.max(8, Math.min(e.clientX - ancho / 2, document.documentElement.clientWidth - ancho - 8))}px`;
+    notaGrafico.style.top = `${e.clientY - alto - 16 < 8 ? e.clientY + 24 : e.clientY - alto - 16}px`;
+  };
+  $('vista-estadisticas').addEventListener('pointermove', moverNota);
+  $('vista-estadisticas').addEventListener('pointerdown', moverNota);
+  $('vista-estadisticas').addEventListener('pointerleave', () => { notaGrafico.hidden = true; });
+  window.addEventListener('scroll', () => { notaGrafico.hidden = true; }, { passive: true });
 
   // ---------- Galería ----------
   const FOTOS_A_LA_VISTA = 6;
@@ -2015,7 +2636,8 @@
       titulo: 'Borrar foto',
       texto: `${descripcion ? `"${descripcion}"` : `La foto ${i + 1}`} dejará de verse en la galería cuando publiques.` +
         (secciones.length ? ` Seguirá siendo la foto de ${secciones.join(' y ')} en la carta.` : '') +
-        (enBloques.length ? ` Seguirá en Sobre nosotros, en ${enBloques.join(' y ')}.` : ''),
+        (enBloques.length ? ` Seguirá en Sobre nosotros, en ${enBloques.join(' y ')}.` : '') +
+        (galeria.paginas[id].length ? ` Seguirá en ${galeria.paginas[id].join(' y ')}.` : ''),
       accion: 'Borrar foto',
       peligro: true,
     });
@@ -2148,7 +2770,7 @@
     }
   }
 
-  // Lo usan las secciones de la carta y los bloques de "Sobre nosotros". Llama a "alElegir" con la foto, o con null.
+  // Lo usan las secciones de la carta, los bloques de "Sobre nosotros" y las páginas. Llama a "alElegir" con la foto, o con null.
   function abrirSelector({ titulo, elegida, vacio, sinFoto = false }, { fotos, solo_secciones: otras }, alElegir) {
     const opcion = (atributos, marcada, foto, ...hijos) => crear('li', {}, crear('button', {
       type: 'button',
@@ -2187,7 +2809,7 @@
 
   // ---------- Tarjetas: textos y ajustes ----------
   // Cada tarjeta es un formulario que guarda su bloque. Lo público pasa por el borrador; lo privado vale al guardar.
-  const PUBLICOS = ['contacto', 'bar', 'horario', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
+  const PUBLICOS = ['contacto', 'bar', 'horario', 'idiomas', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
   const DIAS = [
     ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'],
     ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo'],
@@ -2225,7 +2847,7 @@
   }
   $('tarjetas-textos').append(...[1, 2, 3].map(crearTarjetaBloque));
   // Las tarjetas públicas se pueden parar enteras: ver pintarDesfasados.
-  for (const [parte, bloques] of [['textos', ['presentacion', 'bloque1', 'bloque2', 'bloque3']], ['ajustes', ['contacto', 'bar', 'horario']]]) {
+  for (const [parte, bloques] of [['textos', ['presentacion', 'bloque1', 'bloque2', 'bloque3']], ['ajustes', ['contacto', 'bar', 'horario', 'idiomas']]]) {
     for (const bloque of bloques) {
       const tarjeta = $(`form-${bloque}`);
       const conjunto = crear('fieldset', { class: 'p-conjunto', 'data-parte': parte, 'aria-labelledby': `titulo-${bloque}` }, ...tarjeta.childNodes);
@@ -2337,9 +2959,10 @@
     }
     const { elements } = $(`form-${bloque}`);
     if (bloque === 'telegram') {
-      const casillasDe = Object.fromEntries(['activo', 'reserva_nueva', 'cancelacion', 'hay_sitio'].map((c) => [c, elements[c].checked]));
+      const casillasDe = Object.fromEntries(['activo', 'reserva_nueva', 'cancelacion', 'hay_sitio', 'solicitud_grupo'].map((c) => [c, elements[c].checked]));
       return { ...casillasDe, token: elements.token.value.trim(), chat: elements.chat.value.trim() }; // Token vacío: vale el guardado.
     }
+    if (bloque === 'idiomas') return { euskera: elements.euskera.checked };
     if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
     const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
     if (!textos.foto) delete textos.foto; // Una foto puesta a mano en textos.json, que no está en la galería.
@@ -2417,9 +3040,10 @@
   const tarjetasTocadas = () => [...inicial].filter(([bloque, antes]) => JSON.stringify(leerTarjeta(bloque)) !== antes).map(([bloque]) => bloque);
 
   async function puedeDejarTarjetas(motivo) {
-    const tocadas = tarjetasTocadas();
-    if (!tocadas.length) return true;
-    const titulos = tocadas.map((bloque) => $(`titulo-${bloque}`).textContent).join(', ');
+    const titulos = [
+      ...tarjetasTocadas().map((bloque) => $(`titulo-${bloque}`).textContent), ...paginasTocadas().map((clave) => PAGINAS[clave].nombre),
+    ].join(', ');
+    if (!titulos) return true;
     return confirmar({
       titulo: 'Hay tarjetas sin guardar',
       texto: motivo === 'publicar'
@@ -2446,10 +3070,25 @@
     for (const { dataset: { bloque } } of tarjetasDe(grupo)) {
       if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, datos[bloque]);
     }
+    if (grupo === 'ajustes') pintarPorRevisar(datos.euskera_pendientes);
     pintarBarra(datos);
     ponerEstado(`estado-${grupo}`, '');
     $(`tarjetas-${grupo}`).hidden = false;
   }
+
+  // ---- Idiomas. Encender el euskera con textos sin revisar se puede: lo decide el bar, pero se pregunta.
+  let porRevisarEnEuskera = 0;
+  function pintarPorRevisar(cuantos) {
+    porRevisarEnEuskera = cuantos;
+    $('pendientes-idiomas').textContent = cuantos
+      ? `${plural(cuantos, 'texto sigue', 'textos siguen')} "Pendiente de revisar" en la pestaña Euskera.` : 'Todos los textos en euskera están revisados.';
+  }
+  const puedeEncenderEuskera = async ({ euskera: encender }) =>
+    !encender || !porRevisarEnEuskera || JSON.parse(inicial.get('idiomas')).euskera || confirmar({
+      titulo: 'Encender el euskera',
+      texto: `${plural(porRevisarEnEuskera, 'texto sigue', 'textos siguen')} "Pendiente de revisar". Si lo enciendes y publicas, se verán en la web tal como están ahora.`,
+      accion: 'Encender igualmente',
+    });
 
   // ---- Errores: { campo: mensaje }. En el horario el campo es "lunes.cena" y el mensaje va bajo el día.
   const controlesDe = (bloque, campo) => {
@@ -2534,6 +3173,7 @@
     const datos = leerTarjeta(bloque);
     const errores = comprobarTarjeta(bloque, datos);
     if (Object.keys(errores).length) return ponerErrores(bloque, errores);
+    if (bloque === 'idiomas' && !(await puedeEncenderEuskera(datos))) return;
 
     boton.disabled = true;
     boton.textContent = 'Guardando…';
@@ -2557,6 +3197,406 @@
   }
   for (const grupo of Object.keys(GRUPOS)) {
     tarjetasDe(grupo).forEach((t) => t.addEventListener('submit', (e) => guardarTarjeta(grupo, e)));
+  }
+
+  // ---------- Páginas ----------
+  // Un editor por página. Aquí se dice qué campos lleva cada una; cómo se pintan, se leen y se guardan es común.
+  // Los errores los pone el servidor, que dice en qué campo: "titulo", "menus.0.precio"...
+  const TITULAR = { nombre: 'titulo', rotulo: 'Titular', maximo: 60 };
+  const PRESENTACION = { nombre: 'presentacion', rotulo: 'Presentación', maximo: 400, filas: 4 };
+  const FOTO = { nombre: 'foto', tipo: 'foto' };
+  const PAGINAS = {
+    grupos: {
+      nombre: 'Grupos y celebraciones',
+      explica: 'Los menús para grupos y un formulario para pedir presupuesto. Las solicitudes llegan a Reservas.',
+      antes: [TITULAR, PRESENTACION, FOTO],
+      lista: {
+        clave: 'menus', titulo: 'Menús de grupo', vacia: 'Todavía no hay ningún menú.', uno: 'menú', anadir: 'Añadir menú',
+        campos: [
+          { nombre: 'nombre', rotulo: 'Nombre', maximo: 60 },
+          { nombre: 'precio', rotulo: 'Precio por persona (€)', tipo: 'precio', corto: true },
+          { nombre: 'minimo', rotulo: 'Mínimo de personas (opcional)', tipo: 'numero', corto: true },
+          { nombre: 'incluye', rotulo: 'Qué incluye', maximo: 800, filas: 6, ayuda: 'Una cosa por línea.' },
+          { nombre: 'nota', rotulo: 'Nota (opcional)', maximo: 140 },
+        ],
+      },
+      despues: [
+        { nombre: 'condiciones', rotulo: 'Condiciones (opcional)', maximo: 1500, filas: 5, ayuda: 'Señal, cambios, cancelaciones...' },
+        { nombre: 'minimo', rotulo: 'Desde cuántas personas es un grupo', tipo: 'numero', corto: true },
+      ],
+    },
+    agenda: {
+      nombre: 'Agenda y noticias',
+      explica: 'Eventos con fecha y noticias del bar. Lo que ya ha pasado se quita solo de la web.',
+      antes: [TITULAR, PRESENTACION],
+      lista: {
+        clave: 'entradas', titulo: 'Entradas', vacia: 'Todavía no hay ninguna. La página diría que no hay nada anunciado.', uno: 'entrada',
+        anadir: 'Añadir entrada', sinOrden: true, ayuda: 'En la web salen primero los eventos, por fecha, y después las noticias, la más reciente antes.',
+        campos: [
+          { nombre: 'tipo', rotulo: 'Qué es', tipo: 'tipo' },
+          { nombre: 'titulo', rotulo: 'Título', maximo: 80 },
+          { nombre: 'fecha', rotulo: 'Fecha', tipo: 'date', corto: true, solo: 'evento' },
+          { nombre: 'hora', rotulo: 'Hora', tipo: 'time', corto: true, solo: 'evento' },
+          { nombre: 'visible_hasta', rotulo: 'Visible hasta (opcional)', tipo: 'date', corto: true, solo: 'noticia', ayuda: 'Ese día, incluido.' },
+          { nombre: 'texto', rotulo: 'Texto', maximo: 1000, filas: 5 },
+          { ...FOTO, opcional: true },
+        ],
+      },
+      despues: [],
+    },
+    bonos: {
+      nombre: 'Bonos regalo',
+      explica: 'Qué bonos hay y cómo conseguirlos. Solo informa: por la web no se pagan ni se compran.',
+      antes: [TITULAR, PRESENTACION, FOTO],
+      lista: {
+        clave: 'bonos', titulo: 'Bonos', vacia: 'Todavía no hay ningún bono.', uno: 'bono', anadir: 'Añadir bono',
+        campos: [
+          { nombre: 'nombre', rotulo: 'Nombre', maximo: 60 },
+          { nombre: 'precio', rotulo: 'Importe (€)', tipo: 'precio', corto: true },
+          { nombre: 'incluye', rotulo: 'Qué incluye', maximo: 400, filas: 4, ayuda: 'Una cosa por línea.' },
+        ],
+      },
+      despues: [
+        { nombre: 'como', rotulo: 'Cómo conseguirlo', maximo: 800, filas: 4 },
+        { nombre: 'condiciones', rotulo: 'Condiciones (opcional)', maximo: 1500, filas: 5, ayuda: 'Por ejemplo, hasta cuándo vale.' },
+      ],
+    },
+  };
+  const NUEVO = { nombre: '', precio: null, incluye: '', minimo: null, nota: '', tipo: 'evento', titulo: '', texto: '', fecha: '', hora: '', visible_hasta: '', foto: null, miniatura: null, imagen_alt: '' };
+
+  let paginas = null; // Lo último que ha devuelto el servidor.
+  let paginaVista = 'grupos';
+  let numeroCampo = 0; // Para que no se repita ningún id.
+  const editores = new Map(); // clave -> editor
+  const guardada = new Map(); // clave -> lo que había al pintar el editor, para saber si se ha tocado
+
+  // ---- Un campo: { nodo, leer(), poner(datos), error(mensaje, campo) }. "leer" devuelve { nombre: valor }.
+  function crearCampo(campo) {
+    if (campo.tipo === 'foto') return crearCampoFoto(campo);
+    if (campo.tipo === 'tipo') return crearCampoTipo(campo);
+    const { nombre, rotulo, maximo, filas, tipo = 'text', corto, ayuda } = campo;
+    numeroCampo += 1;
+    const id = `g-${nombre}-${numeroCampo}`;
+    const control = filas
+      ? crear('textarea', { id, rows: filas, maxlength: maximo, 'aria-describedby': `nota-${id} error-${id}` })
+      : crear('input', {
+        id, autocomplete: 'off', maxlength: maximo, 'aria-describedby': `nota-${id} error-${id}`,
+        ...{ precio: { type: 'text', inputmode: 'decimal', placeholder: '0,00' }, numero: { type: 'number', inputmode: 'numeric', min: 2, max: 100, step: 1 } }[tipo] ?? { type: tipo },
+      });
+    const nota = crear('p', { class: 'p-secundario', id: `nota-${id}`, hidden: !maximo && !ayuda });
+    const contar = () => {
+      nota.textContent = [ayuda, maximo && `${numero(control.value.length)} de ${numero(maximo)} caracteres.`].filter(Boolean).join(' ');
+    };
+    const cajaError = crear('p', { class: 'error', id: `error-${id}`, hidden: true });
+    const error = (mensaje) => ponerError(cajaError, mensaje, control);
+    control.addEventListener('input', () => {
+      contar();
+      error('');
+    });
+    return {
+      campo,
+      control,
+      nodo: crear('div', { class: `campo${corto ? ' p-corto' : ''}` },
+        crear('label', { for: id }, rotulo), control, nota, cajaError),
+      leer() {
+        const valor = control.value.trim();
+        if (tipo === 'precio') return { [nombre]: leerPrecio(valor) };
+        return { [nombre]: tipo === 'numero' ? (valor ? Number(valor) : null) : valor };
+      },
+      poner(datos) {
+        const valor = datos[nombre] ?? '';
+        control.value = tipo === 'precio' && valor !== '' ? escribirPrecio(valor) : valor;
+        contar();
+        error('');
+      },
+      error,
+    };
+  }
+
+  function crearCampoTipo(campo) {
+    numeroCampo += 1;
+    const grupo = `g-tipo-${numeroCampo}`;
+    const opciones = [['evento', 'Evento'], ['noticia', 'Noticia']].map(([valor, rotulo]) => ({
+      valor, control: crear('input', { type: 'radio', name: grupo, value: valor }), rotulo,
+    }));
+    return {
+      campo,
+      control: opciones[0].control,
+      nodo: crear('fieldset', { class: 'campo' }, crear('legend', {}, campo.rotulo),
+        crear('div', { class: 'opciones' }, ...opciones.map((o) => crear('label', {}, o.control, crear('span', {}, o.rotulo))))),
+      leer: () => ({ tipo: opciones.find((o) => o.control.checked).valor }),
+      poner: ({ tipo }) => { for (const o of opciones) o.control.checked = o.valor === tipo; },
+      error: () => {},
+    };
+  }
+
+  // La foto se elige con el mismo selector que en Textos, y su descripción va con ella.
+  function crearCampoFoto(campo) {
+    numeroCampo += 1;
+    const id = `g-foto-${numeroCampo}`;
+    const cajaError = crear('p', { class: 'error', id: `error-${id}`, hidden: true });
+    let elegida; // El id en la galería, null si no lleva, o nada si es una puesta a mano que no está en la galería.
+    const hueco = crear('span', { class: 'p-sin-foto' }, icono('imagen'));
+    const foto = crear('img', { alt: '', width: 96, height: 96 });
+    const boton = crear('button', { class: 'boton p-borde', type: 'button', id, 'aria-describedby': `error-${id}` });
+    const quitar = crear('button', { class: 'p-ver-mas', type: 'button', 'aria-label': 'Quitar la foto' }, 'Quitar');
+    const alt = crearCampo({ nombre: 'imagen_alt', rotulo: 'Descripción de la foto', maximo: 140, ayuda: 'Qué se ve en ella.' });
+    const pintar = (miniatura) => {
+      hueco.hidden = Boolean(miniatura);
+      foto.hidden = !miniatura;
+      if (miniatura) foto.src = `../${miniatura}`;
+      boton.textContent = miniatura ? 'Cambiar foto' : 'Elegir foto';
+      quitar.hidden = !miniatura;
+      alt.nodo.hidden = !miniatura;
+    };
+    const cambiado = () => boton.dispatchEvent(new Event('input', { bubbles: true }));
+    boton.addEventListener('click', async () => {
+      try {
+        const fotos = await enCola(() => api('GET', 'galeria'));
+        abrirSelector({ titulo: 'Elegir foto', elegida }, fotos, (nueva) => {
+          if (nueva.id === elegida) return;
+          elegida = nueva.id;
+          pintar(nueva.miniatura);
+          alt.poner({ imagen_alt: nueva.descripcion });
+          ponerError(cajaError, '', boton);
+          cambiado();
+          alt.control.focus();
+          avisar('Foto elegida. Revisa su descripción y pulsa Guardar.');
+        });
+      } catch (error) {
+        avisarError(error);
+      }
+    });
+    quitar.addEventListener('click', () => {
+      elegida = null;
+      pintar(null);
+      alt.poner({});
+      cambiado();
+      boton.focus();
+    });
+    return {
+      campo,
+      control: boton,
+      nodo: crear('div', { class: 'p-foto-pagina', role: 'group', 'aria-label': 'Foto' },
+        crear('p', {}, campo.opcional ? 'Foto (opcional)' : 'Foto'), crear('div', {}, hueco, foto, crear('div', {}, boton, quitar)), alt.nodo, cajaError),
+      leer: () => ({ ...(elegida !== undefined && { foto: elegida }), ...alt.leer() }),
+      poner(datos) {
+        elegida = datos.foto ?? (datos.miniatura ? undefined : null);
+        pintar(datos.miniatura);
+        alt.poner(datos);
+        ponerError(cajaError, '', boton);
+      },
+      error: (mensaje, nombre) => (nombre === 'imagen_alt' ? alt.error(mensaje) : ponerError(cajaError, mensaje, boton)),
+    };
+  }
+
+  const leerCampos = (campos) => Object.assign({}, ...campos.map((c) => c.leer()));
+  // Devuelve el campo del error, para llevar allí el foco. El de la descripción de una foto lo lleva la foto.
+  const buscarCampo = (campos, nombre) => campos.find((c) => c.campo.nombre === (nombre === 'imagen_alt' ? 'foto' : nombre));
+
+  // ---- Un elemento de la lista (un menú, una entrada o un bono), plegado con su resumen
+  function crearElemento({ lista }, datos, { abierto, mover, quitar }) {
+    const campos = lista.campos.map(crearCampo);
+    const [titulo, resumen] = [crear('span'), crear('small')];
+    const boton = (dibujo, alPulsar, clase = '') => crear('button', { type: 'button', class: `p-boton-icono${clase}`, onclick: alPulsar }, icono(dibujo));
+    const [subir, bajar] = [boton('subir', () => mover(elemento, -1)), boton('bajar', () => mover(elemento, 1))];
+    const borrar = boton('eliminar', () => quitar(elemento), ' p-peligro');
+    const plegado = crear('details', { open: abierto },
+      crear('summary', {}, titulo, resumen), crear('div', { class: 'p-campos-pagina' }, ...campos.map((c) => c.nodo)));
+    const resumir = () => {
+      const v = leerCampos(campos);
+      const nombre = v.nombre || v.titulo || `${mayuscula(lista.uno)} sin nombre`;
+      titulo.textContent = nombre;
+      resumen.textContent = v.tipo
+        ? [v.tipo === 'evento' ? 'Evento' : 'Noticia', v.tipo === 'evento' ? v.fecha && enBreve(v.fecha) : v.visible_hasta && `hasta el ${enBreve(v.visible_hasta)}`, datos.se_ve === false && 'ya no se ve en la web'].filter(Boolean).join(' · ')
+        : v.precio ? precioCorto(v.precio) : 'Sin precio';
+      for (const c of campos) if (c.campo.solo) c.nodo.hidden = c.campo.solo !== v.tipo;
+      for (const [b, rotulo] of [[subir, 'Subir un puesto'], [bajar, 'Bajar un puesto'], [borrar, 'Quitar']]) b.setAttribute('aria-label', `${rotulo}: ${nombre}`);
+    };
+    for (const c of campos) c.poner(datos);
+    resumir();
+    const elemento = {
+      campos, plegado, subir, bajar, borrar,
+      nodo: crear('li', {}, plegado, crear('div', { class: 'p-mover' }, ...(lista.sinOrden ? [] : [subir, bajar]), borrar)),
+      leer: () => ({ ...(datos.id && { id: datos.id }), ...leerCampos(campos) }),
+      vacio: () => JSON.stringify(leerCampos(campos)) === vacio,
+      colocar(i, total) {
+        subir.setAttribute('aria-disabled', String(i === 0));
+        bajar.setAttribute('aria-disabled', String(i === total - 1));
+      },
+    };
+    const vacio = JSON.stringify(leerCampos(campos));
+    elemento.nuevo = !datos.id;
+    elemento.nodo.addEventListener('input', resumir);
+    return elemento;
+  }
+
+  // ---- El editor de una página
+  function crearEditor(clave) {
+    const pagina = PAGINAS[clave];
+    const { lista } = pagina;
+    const [antes, despues] = [pagina.antes, pagina.despues].map((campos) => campos.map(crearCampo));
+    let elementos = [];
+    const visible = crear('input', { type: 'checkbox', role: 'switch', 'aria-describedby': `situacion-${clave}` });
+    const situacion = crear('p', { id: `situacion-${clave}` });
+    const falta = crear('p', { class: 'p-secundario' });
+    const filas = crear('ol', { class: 'p-filas p-elementos', role: 'list', 'aria-label': lista.titulo });
+    const vacia = crear('p', { class: 'p-secundario' }, lista.vacia);
+    const errorGeneral = crear('p', { class: 'error', role: 'alert', hidden: true });
+    const errorLista = crear('p', { class: 'error', role: 'alert', hidden: true });
+    const anadir = crear('button', { type: 'button', class: 'boton p-borde p-con-icono' }, icono('mas'), lista.anadir);
+
+    const pintarLista = () => {
+      if (elementos.length !== filas.children.length || elementos.some((e, i) => e.nodo !== filas.children[i])) filas.replaceChildren(...elementos.map((e) => e.nodo));
+      elementos.forEach((e, i) => e.colocar(i, elementos.length));
+      vacia.hidden = elementos.length > 0;
+    };
+    const mover = (elemento, pasos) => {
+      const i = elementos.indexOf(elemento);
+      if (!elementos[i + pasos]) return;
+      elementos.splice(i + pasos, 0, ...elementos.splice(i, 1));
+      pintarLista();
+      (pasos < 0 ? elemento.subir : elemento.bajar).focus();
+      $('aviso-paginas').textContent = `Puesto ${i + pasos + 1} de ${elementos.length}. Pulsa Guardar para conservar el orden.`;
+    };
+    const quitar = async (elemento) => {
+      if (!elemento.vacio() || !elemento.nuevo) {
+        const seguro = await confirmar({
+          titulo: `Quitar ${elemento.plegado.querySelector('summary span').textContent}`, texto: 'Se quita de esta lista. No cambia nada hasta que pulses Guardar.', accion: 'Quitar', peligro: true,
+        });
+        if (!seguro) return;
+      }
+      elementos = elementos.filter((e) => e !== elemento);
+      pintarLista();
+      anadir.focus();
+    };
+    const nuevoElemento = (datos, abierto) => crearElemento(pagina, datos, { abierto, mover, quitar });
+    anadir.addEventListener('click', () => {
+      const maximo = paginas.maximos[lista.clave];
+      if (elementos.length >= maximo) return avisar(`No caben más: el máximo son ${maximo}.`);
+      const elemento = nuevoElemento(NUEVO, true);
+      if (lista.sinOrden) elementos.unshift(elemento);
+      else elementos.push(elemento);
+      pintarLista();
+      ponerError(errorLista, '');
+      elemento.campos[0].control.focus();
+    });
+
+    const guardar = crear('button', { class: 'boton p-negro', type: 'submit' }, 'Guardar');
+    const formulario = crear('form', { class: 'p-tarjeta p-editor-pagina', 'aria-labelledby': `titulo-pagina-${clave}`, novalidate: true, hidden: true },
+      crear('fieldset', { class: 'p-conjunto', 'data-parte': 'paginas', 'aria-labelledby': `titulo-pagina-${clave}` },
+        crear('div', {}, crear('h2', { id: `titulo-pagina-${clave}` }, pagina.nombre), crear('p', { class: 'p-secundario' }, pagina.explica)),
+        crear('div', { class: 'p-situacion-pagina' }, crear('label', { class: 'p-interruptor' }, 'Mostrar esta página en la web', visible), situacion, falta),
+        crear('div', { class: 'p-campos-pagina' }, ...antes.map((c) => c.nodo)),
+        crear('section', { class: 'p-lista-pagina', 'aria-labelledby': `titulo-lista-${clave}` },
+          crear('h3', { id: `titulo-lista-${clave}` }, lista.titulo), lista.ayuda ? crear('p', { class: 'p-secundario' }, lista.ayuda) : null,
+          vacia, filas, errorLista, anadir),
+        despues.length ? crear('div', { class: 'p-campos-pagina' }, ...despues.map((c) => c.nodo)) : null,
+        errorGeneral, guardar));
+
+    const leer = () => ({ visible: visible.checked, ...leerCampos(antes), [lista.clave]: elementos.map((e) => e.leer()), ...leerCampos(despues) });
+    const limpiar = () => { for (const e of formulario.querySelectorAll('.error')) e.hidden = true; for (const c of formulario.querySelectorAll('[aria-invalid]')) c.removeAttribute('aria-invalid'); };
+
+    formulario.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (guardar.disabled) return;
+      limpiar();
+      const datos = leer();
+      guardar.disabled = true;
+      guardar.textContent = 'Guardando…';
+      try {
+        await enCola(async () => {
+          const nuevas = await api('PUT', `paginas/${clave}`, datos);
+          // Si mientras tanto se ha seguido escribiendo, se respeta lo nuevo.
+          const igual = JSON.stringify(leer()) === JSON.stringify(datos);
+          aplicarPaginas(nuevas, { repintar: igual ? clave : null });
+          const { visible: encendida, en_web: enWeb } = nuevas.paginas[clave];
+          if (!nuevas.cambiadas.includes(clave)) avisar('Guardado. Es lo mismo que ya está publicado.');
+          else if (encendida) avisar('Guardado. Se verá en la web al publicar.');
+          else avisar(enWeb ? 'Guardado. La página dejará de verse al publicar.' : 'Guardado. La página sigue apagada.');
+        });
+      } catch (error) {
+        if (error.estado === 401) return;
+        const [nombre, i, dentro] = (error.campo ?? '').split('.');
+        const elemento = elementos[i];
+        const campo = elemento ? buscarCampo(elemento.campos, dentro) : buscarCampo([...antes, ...despues], nombre);
+        if (elemento) elemento.plegado.open = true;
+        if (campo) {
+          campo.error(error.message, dentro ?? nombre);
+          (formulario.querySelector('[aria-invalid]') ?? campo.control).focus();
+        } else if (nombre === lista.clave) {
+          ponerError(errorLista, error.message);
+          anadir.focus();
+        } else ponerError(errorGeneral, error.message);
+      } finally {
+        guardar.disabled = false;
+        guardar.textContent = 'Guardar';
+      }
+    });
+
+    return {
+      formulario, leer,
+      pintar(datos) {
+        const abiertos = elementos.map((e) => e.plegado.open);
+        const iguales = abiertos.length === datos[lista.clave].length;
+        visible.checked = datos.visible;
+        for (const c of [...antes, ...despues]) c.poner(datos);
+        elementos = datos[lista.clave].map((d, i) => nuevoElemento(d, iguales && abiertos[i]));
+        pintarLista();
+        limpiar();
+      },
+      pintarSituacion({ visible: encendida, en_web: enWeb, fichero, falta: pendientes }) {
+        situacion.replaceChildren(...(enWeb
+          ? [`En la web: /${fichero} `, crear('a', { class: 'enlace', href: `../${fichero}`, target: '_blank', rel: 'noopener' }, 'Ver página')]
+          : ['Apagada: no está en la web']));
+        if (encendida !== enWeb) situacion.append(encendida ? '. Se encenderá al publicar.' : ' Se apagará al publicar.');
+        falta.hidden = encendida || !pendientes.length;
+        falta.textContent = `Para poder mostrarla falta: ${pendientes.length > 1 ? `${pendientes.slice(0, -1).join(', ')} y ${pendientes.at(-1)}` : pendientes[0]}.`;
+      },
+    };
+  }
+
+  for (const clave of Object.keys(PAGINAS)) {
+    editores.set(clave, crearEditor(clave));
+    $('editores-paginas').append(editores.get(clave).formulario);
+    $('elegir-pagina').append(crear('button', { type: 'button', class: 'boton p-borde', 'data-pagina': clave, onclick: () => verPagina(clave) }, PAGINAS[clave].nombre));
+  }
+
+  // Cambiar de página no pierde lo escrito: cada editor sigue ahí.
+  function verPagina(clave) {
+    paginaVista = clave;
+    for (const boton of $('elegir-pagina').children) boton.setAttribute('aria-pressed', String(boton.dataset.pagina === clave));
+    for (const [otra, { formulario }] of editores) formulario.hidden = otra !== clave;
+  }
+  verPagina(paginaVista);
+
+  const paginasTocadas = () => [...guardada].filter(([clave, antes]) => JSON.stringify(editores.get(clave).leer()) !== antes).map(([clave]) => clave);
+
+  async function cargarPaginas() {
+    if (!paginas) ponerEstado('estado-paginas', 'Cargando las páginas…');
+    try {
+      aplicarPaginas(await enCola(() => api('GET', 'paginas')));
+    } catch (error) {
+      if (paginas) avisarError(error);
+      else ponerEstado('estado-paginas', error.message, cargarPaginas);
+    }
+  }
+
+  // Los editores en los que se está escribiendo se respetan, salvo el de "repintar" o, con "todas", ninguno.
+  function aplicarPaginas(nuevas, { repintar = null, todas: enteras = false } = {}) {
+    const tocadas = paginasTocadas();
+    paginas = nuevas;
+    for (const [clave, editor] of editores) {
+      const datos = paginas.paginas[clave];
+      if (enteras || clave === repintar || !tocadas.includes(clave)) {
+        editor.pintar(datos);
+        guardada.set(clave, JSON.stringify(editor.leer()));
+      }
+      editor.pintarSituacion(datos);
+    }
+    pintarBarra(paginas);
+    ponerEstado('estado-paginas', '');
+    $('editores-paginas').hidden = false;
   }
 
   // ---------- Emails ----------
@@ -2801,6 +3841,213 @@
       avisarError(error);
     }
   }
+
+  // ---------- Euskera ----------
+  // Una tarjeta por texto: el castellano, solo para leer, y el euskera. Cada uno se guarda al salir del campo. Las tarjetas no se
+  // rehacen al guardar, para no perder el foco ni el sitio.
+  let euskera = null; // Lo último que ha devuelto el servidor.
+  let grupoEuskera = 'fijos';
+  const GRUPOS_EUSKERA = [['fijos', 'Textos fijos'], ['carta', 'Carta'], ['fuera', 'Fuera de carta'], ['nosotros', 'Sobre nosotros'], ['paginas', 'Páginas'], ['fotos', 'Fotos'], ['emails', 'Emails']];
+  const tarjetasEuskera = new Map(); // id -> tarjeta
+  const textoEuskera = (id) => euskera.textos.find((t) => t.id === id);
+  const euskeraSinGuardar = () => [...tarjetasEuskera.values()].some((t) => t.escribiendo);
+
+  async function cargarEuskera() {
+    if (!euskera) ponerEstado('estado-euskera', 'Cargando los textos…');
+    try {
+      aplicarEuskera(await enCola(() => api('GET', 'euskera')));
+      for (const [id, tarjeta] of tarjetasEuskera) if (tarjeta.escribiendo) guardarEuskera(id); // Por si la sesión caducó a medias.
+    } catch (error) {
+      if (euskera) avisarError(error);
+      else ponerEstado('estado-euskera', error.message, cargarEuskera);
+    }
+  }
+
+  // Con "todas" se pierde también lo que se está escribiendo.
+  function aplicarEuskera(nuevo, { todas: enteras = false } = {}) {
+    euskera = nuevo;
+    if (enteras) tarjetasEuskera.clear();
+    pintarBarra(euskera);
+    ponerEstado('estado-euskera', '');
+    $('traducciones').hidden = false;
+    pintarEuskera();
+  }
+
+  function crearTarjetaEuskera(id) {
+    const [rotulo, castellano, cambiado, duda] = [crear('small'), crear('p', { lang: 'es' }), crear('p', { class: 'p-ha-cambiado' }, 'El castellano ha cambiado.'), crear('p', { class: 'p-duda' })];
+    const nombre = `t-${id.replace(/[^\w-]/g, '-')}`;
+    const error = crear('p', { class: 'error', id: `error-${nombre}`, hidden: true });
+    const revisado = crear('input', { type: 'checkbox', tabindex: -1, onchange: () => guardarEuskera(id, { revisado: revisado.checked }) });
+    const campo = crear('textarea', {
+      id: nombre, rows: 1, lang: 'eu', autocomplete: 'off', 'aria-describedby': `castellano-${nombre} error-${nombre} ayuda-euskera`,
+      oninput: () => {
+        tarjeta.escribiendo = true;
+        $('publicar').setAttribute('aria-disabled', 'false'); // Se puede pulsar sin salir antes del campo.
+      },
+      onchange: () => guardarEuskera(id),
+      onblur: () => { if (campo.value === textoEuskera(id)?.eu) tarjeta.escribiendo = false; }, // Se ha dejado como estaba.
+      onkeydown: (e) => {
+        if (e.key === 'Escape') {
+          tarjeta.escribiendo = false;
+          ponerError(error, '', campo);
+          tarjeta.pintar(textoEuskera(id));
+        }
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          guardarEuskera(id, { revisado: true });
+          const campos = [...$('secciones-euskera').querySelectorAll('textarea')];
+          campos[campos.indexOf(campo) + 1]?.focus();
+        } else if (e.key === 'Enter' && !textoEuskera(id).varias) e.preventDefault(); // Un texto de una línea no lleva saltos.
+      },
+    });
+    castellano.id = `castellano-${nombre}`;
+    const nodo = crear('li', { class: 'p-traduccion' },
+      crear('div', {}, rotulo, castellano),
+      crear('div', {},
+        crear('div', { class: 'campo' }, crear('label', { class: 'oculto', for: nombre }, 'Euskera'), campo, error), cambiado, duda,
+        crear('label', { class: 'p-casilla' }, revisado, 'Revisado')));
+    const tarjeta = {
+      nodo, escribiendo: false,
+      leer: () => campo.value,
+      error: (mensaje) => ponerError(error, mensaje, campo),
+      pintar(t) {
+        rotulo.textContent = t.rotulo;
+        castellano.textContent = t.es;
+        campo.maxLength = t.maximo;
+        if (!tarjeta.escribiendo) campo.value = t.eu;
+        revisado.checked = t.revisado;
+        revisado.setAttribute('aria-label', `Revisado: ${abreviar(t.es, 60)}`);
+        cambiado.hidden = !t.cambiado;
+        duda.textContent = t.duda && `Duda: ${t.duda}`;
+        nodo.classList.toggle('p-esta-revisado', t.revisado);
+      },
+    };
+    return tarjeta;
+  }
+
+  async function guardarEuskera(id, { revisado } = {}) {
+    const tarjeta = tarjetasEuskera.get(id);
+    const escrito = tarjeta.leer();
+    const texto = textoEuskera(id);
+    const otro = escrito !== texto.eu;
+    if (!otro && revisado === undefined) return;
+    try {
+      await enCola(async () => {
+        const nuevo = await api('PUT', 'euskera', { textos: { [id]: { ...(otro && { eu: escrito }), ...(revisado !== undefined && { revisado }), de: texto.de } } });
+        tarjeta.error('');
+        if (tarjeta.leer() === escrito) tarjeta.escribiendo = false; // Si se ha seguido escribiendo, se respeta lo nuevo.
+        recibirEuskera(nuevo);
+      });
+    } catch (error) {
+      if (error.estado === 401) return;
+      tarjeta.pintar(textoEuskera(id) ?? texto); // La casilla vuelve a como está guardada.
+      tarjeta.error(error.message);
+      if (error.estado === 409 && !pendiente.desfasados.length) cargarEuskera(); // Trae el castellano de ahora.
+    }
+  }
+
+  // La respuesta trae solo los textos cambiados.
+  function recibirEuskera({ textos, ...resto }) {
+    const nuevos = new Map(textos.map((t) => [t.id, t]));
+    euskera = { ...resto, textos: euskera.textos.map((t) => nuevos.get(t.id) ?? t) };
+    for (const [id, t] of nuevos) tarjetasEuskera.get(id)?.pintar(t);
+    pintarBarra(euskera);
+    pintarCuentas();
+  }
+
+  // ---- Qué se ve. Al buscar, se busca en todos los grupos. Lo que se revisa con "Solo pendientes" puesto no desaparece hasta
+  // volver a filtrar: se perdería el sitio.
+  function aLaVistaEnEuskera() {
+    const buscado = sinAcentos($('t-buscar').value.trim());
+    const soloPendientes = $('t-pendientes').checked;
+    return euskera.textos.filter((t) => (buscado ? sinAcentos(`${t.es} ${t.eu} ${t.rotulo}`).includes(buscado) : t.grupo === grupoEuskera)
+      && (!soloPendientes || !t.revisado || tarjetasEuskera.get(t.id)?.escribiendo));
+  }
+
+  function pintarEuskera() {
+    const secciones = new Map();
+    for (const t of aLaVistaEnEuskera()) {
+      const clave = `${t.grupo} ${t.seccion}`;
+      if (!secciones.has(clave)) secciones.set(clave, []);
+      secciones.get(clave).push(t);
+    }
+    const vivos = new Set(euskera.textos.map((t) => t.id));
+    for (const id of tarjetasEuskera.keys()) if (!vivos.has(id)) tarjetasEuskera.delete(id);
+    for (const t of [...secciones.values()].flat()) {
+      if (!tarjetasEuskera.has(t.id)) tarjetasEuskera.set(t.id, crearTarjetaEuskera(t.id));
+      tarjetasEuskera.get(t.id).pintar(t);
+    }
+    // Solo se rehace si cambia lo que se ve.
+    const caja = $('secciones-euskera');
+    const orden = JSON.stringify([...secciones.values()].map((ts) => ts.map((t) => t.id)));
+    if (caja.dataset.orden !== orden || !caja.querySelector('textarea')) {
+      caja.dataset.orden = orden;
+      caja.replaceChildren(...[...secciones.values()].map((textos, n) => crear('section', { 'aria-labelledby': `titulo-seccion-${n}` },
+        crear('div', { class: 'p-seccion-euskera' },
+          crear('h2', { id: `titulo-seccion-${n}` }, textos[0].seccion),
+          crear('span', { class: 'p-secundario', 'data-cuenta': `${textos[0].grupo} ${textos[0].seccion}` }),
+          crear('button', { type: 'button', class: 'boton p-borde', onclick: () => revisarSeccion(textos[0]) }, 'Marcar sección como revisada')),
+        crear('ul', { role: 'list' }, ...textos.map((t) => tarjetasEuskera.get(t.id).nodo)))));
+    }
+    $('nota-euskera-fuera').hidden = !aLaVistaEnEuskera().some((t) => t.grupo === 'fuera');
+    const hay = secciones.size > 0;
+    $('vacio-euskera').hidden = hay;
+    $('vacio-euskera').textContent = hay ? '' : $('t-buscar').value.trim() ? 'Ningún texto coincide con la búsqueda.'
+      : euskera.textos.some((t) => t.grupo === grupoEuskera) ? 'No queda nada pendiente aquí.' : 'Aquí todavía no hay textos que traducir.';
+    pintarCuentas();
+  }
+
+  function pintarCuentas() {
+    const contar = (textos) => [textos.filter((t) => t.revisado).length, textos.length];
+    const [hechos, todos] = contar(euskera.textos);
+    $('cuenta-euskera').textContent = `${hechos} de ${todos} revisados`;
+    $('barra-euskera').style.width = `${(hechos * 100) / todos}%`;
+    const caja = $('grupos-euskera');
+    if (!caja.children.length) {
+      caja.append(...GRUPOS_EUSKERA.map(([clave]) => crear('button', { type: 'button', 'data-id': clave, onclick: () => {
+        grupoEuskera = clave;
+        $('t-buscar').value = '';
+        pintarEuskera();
+      } })));
+    }
+    GRUPOS_EUSKERA.forEach(([clave, nombre], i) => {
+      const [suyos, total] = contar(euskera.textos.filter((t) => t.grupo === clave));
+      caja.children[i].textContent = `${nombre} ${suyos}/${total}`;
+      caja.children[i].setAttribute('aria-label', `${nombre}, ${suyos} de ${total} revisados`);
+      caja.children[i].setAttribute('aria-pressed', String(!$('t-buscar').value.trim() && clave === grupoEuskera));
+    });
+    for (const nodo of $('secciones-euskera').querySelectorAll('[data-cuenta]')) {
+      const [suyos, total] = contar(euskera.textos.filter((t) => `${t.grupo} ${t.seccion}` === nodo.dataset.cuenta));
+      nodo.textContent = `${suyos} de ${total} revisados`;
+      nodo.nextSibling.setAttribute('aria-disabled', String(suyos === total));
+    }
+  }
+
+  // La sección entera, también lo que esté filtrado: se dice cuántos son antes de hacerlo.
+  async function revisarSeccion({ grupo, seccion }) {
+    const deSeccion = () => euskera.textos.filter((t) => t.grupo === grupo && t.seccion === seccion && !t.revisado);
+    if (!deSeccion().length) return avisar(`${seccion}: ya está todo revisado.`);
+    const seguro = await confirmar({
+      titulo: `Marcar "${seccion}" como revisada`,
+      texto: `Se ${deSeccion().length === 1 ? 'dará por revisado 1 texto' : `darán por revisados ${deSeccion().length} textos`} de esta sección. Hazlo solo si los has leído.`,
+      accion: 'Marcar como revisada',
+    });
+    if (!seguro) return;
+    try {
+      await enCola(async () => {
+        const textos = deSeccion().filter((t) => t.eu && !tarjetasEuskera.get(t.id)?.escribiendo);
+        if (textos.length) recibirEuskera(await api('PUT', 'euskera', { textos: Object.fromEntries(textos.map((t) => [t.id, { revisado: true, de: t.de }])) }));
+      });
+      const quedan = deSeccion().length;
+      avisar(quedan ? `${seccion}: ${plural(quedan, 'texto sigue', 'textos siguen')} sin revisar, porque le falta el euskera o está a medio escribir.` : `${seccion}: revisada.${grupo === 'fuera' ? '' : ' Se guarda en el borrador.'}`);
+    } catch (error) {
+      avisarError(error);
+      cargarEuskera();
+    }
+  }
+
+  $('t-buscar').addEventListener('input', pintarEuskera);
+  $('t-pendientes').addEventListener('change', pintarEuskera);
 
   // ---------- Arranque ----------
   (async () => {

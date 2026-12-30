@@ -3,8 +3,9 @@
 //
 // La galería es { fotos, solo_secciones, subidas }:
 //   fotos            las de la página Galería, en su orden
-//   solo_secciones   las que no salen en la Galería, pero se pueden elegir para una sección de la carta o para "Sobre nosotros"
+//   solo_secciones   las que no salen en la Galería, pero se pueden elegir en la carta y en las demás páginas
 //   subidas          ficheros que ha creado el panel: los únicos que el panel puede borrar del disco
+import { enEs, ponerEs, validarCampo } from './bilingue.mjs';
 import { frase } from './borradores.mjs';
 import { enLinea } from './carta.mjs';
 import { ErrorDatos } from './errores.mjs';
@@ -20,7 +21,8 @@ const todas = ({ fotos, solo_secciones: otras }) => [...fotos, ...otras];
 const ficherosDe = ({ imagen, miniatura }) => [imagen, miniatura];
 
 // ---------- Validación ----------
-const validarDescripcion = (valor) => texto(valor, { campo: 'descripcion', etiqueta: 'Descripción de la foto', maximo: 140 });
+const validarDescripcion = (valor) =>
+  validarCampo(valor, (es) => texto(es, { campo: 'descripcion', etiqueta: 'Descripción de la foto', maximo: 140 }));
 
 function validarFoto(foto) {
   const esRuta = (r) => typeof r === 'string' && /^img\/[\w-]+(\/[\w-]+)*\.(webp|jpe?g)$/i.test(r);
@@ -68,7 +70,7 @@ function buscarEnGaleria(galeria, id) {
 // Lo que el panel necesita para pintar la pestaña. "carta" y "textos" son los borradores.
 export function vistaGaleria(galeria, publicada, carta, textos) {
   const antes = new Set(publicada.fotos.map((f) => f.id));
-  const resumir = ({ id, miniatura, descripcion }) => ({ id, miniatura, descripcion });
+  const resumir = ({ id, miniatura, descripcion }) => ({ id, miniatura, descripcion: enEs(descripcion) });
   return {
     fotos: galeria.fotos.map((f) => ({ ...resumir(f), nueva: !antes.has(f.id) })),
     solo_secciones: galeria.solo_secciones.map(resumir),
@@ -81,11 +83,14 @@ export function vistaGaleria(galeria, publicada, carta, textos) {
   };
 }
 
-// La foto de cada bloque de "Sobre nosotros", en su orden.
-export const fotosDeBloques = (galeria, { bloques }) => bloques.map(({ imagen }) => {
-  const foto = todas(galeria).find((f) => f.imagen === imagen);
+// Qué foto de la galería es un fichero. Una puesta a mano en los datos puede no estar: se enseña igualmente.
+export function fotoDeImagen(galeria, imagen) {
+  const foto = imagen ? todas(galeria).find((f) => f.imagen === imagen) : null;
   return { foto: foto?.id ?? null, miniatura: foto?.miniatura ?? imagen ?? null };
-});
+}
+
+// La foto de cada bloque de "Sobre nosotros", en su orden.
+export const fotosDeBloques = (galeria, { bloques }) => bloques.map(({ imagen }) => fotoDeImagen(galeria, imagen));
 
 // Diferencias del borrador respecto a lo publicado. Mover fotos cuenta como un solo cambio.
 export function contarCambiosGaleria(borrador, publicada) {
@@ -96,13 +101,13 @@ export function contarCambiosGaleria(borrador, publicada) {
   const cambios = {
     fotos_anadidas: borrador.fotos.length - siguen.length,
     fotos_borradas: publicada.fotos.length - siguen.length,
-    descripciones: siguen.filter((f) => f.descripcion !== antes.get(f.id).descripcion).length,
+    descripciones: siguen.filter((f) => enEs(f.descripcion) !== enEs(antes.get(f.id).descripcion)).length,
     orden_fotos: siguen.some((f, i) => f.id !== ordenAntes[i].id) ? 1 : 0,
   };
   return { ...cambios, total: Object.values(cambios).reduce((a, b) => a + b, 0) };
 }
 
-const nombreFoto = ({ descripcion }) => descripcion || 'sin descripción';
+const nombreFoto = ({ descripcion }) => enEs(descripcion) || 'sin descripción';
 export function resumirGaleria(borrador, publicada) {
   const antes = new Map(publicada.fotos.map((f) => [f.id, f]));
   const ahora = new Set(borrador.fotos.map((f) => f.id));
@@ -111,7 +116,7 @@ export function resumirGaleria(borrador, publicada) {
   return [
     frase('Quitaría', nombres(publicada.fotos.filter((f) => !ahora.has(f.id))), foto),
     frase('Añadiría', nombres(borrador.fotos.filter((f) => !antes.has(f.id))), foto),
-    frase('Cambiaría la descripción de', nombres(borrador.fotos.filter((f) => antes.has(f.id) && antes.get(f.id).descripcion !== f.descripcion)), foto),
+    frase('Cambiaría la descripción de', nombres(borrador.fotos.filter((f) => antes.has(f.id) && enEs(antes.get(f.id).descripcion) !== enEs(f.descripcion))), foto),
     contarCambiosGaleria(borrador, publicada).orden_fotos ? 'Cambiaría el orden de las fotos.' : null,
   ];
 }
@@ -150,8 +155,8 @@ export function anadirFoto(borrador, publicada, clave, grande, mini) {
 export function describirFoto(borrador, id, datos) {
   buscarEnGaleria(borrador, id);
   exigirCampos(datos, ['descripcion']);
-  const descripcion = validarDescripcion(datos.descripcion);
-  return { ...borrador, fotos: borrador.fotos.map((f) => (f.id === id ? { ...f, descripcion } : f)) };
+  const cambiar = (f) => ({ ...f, descripcion: validarDescripcion(ponerEs(f.descripcion, datos.descripcion)) });
+  return { ...borrador, fotos: borrador.fotos.map((f) => (f.id === id ? cambiar(f) : f)) };
 }
 
 export function ordenarFotos(borrador, datos) {

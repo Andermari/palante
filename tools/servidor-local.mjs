@@ -13,13 +13,16 @@ import { dirname, extname, join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { ponerAgendaAlDia } from './generar-paginas.mjs';
 import { generarPaginas, paginasDe } from './generar-sitio.mjs';
+import { ponerSugerenciasAlDia } from './generar-sugerencias.mjs';
 import {
   ajustesCambiados, cambiarPrivados, cambiarPublicos, contactoAvisos, enmascararEmail, esPublico, PRIVADOS_INICIALES,
   resumirAjustes, validarPublicos,
 } from './lib/ajustes.mjs';
 import { crearAlmacen } from './lib/almacen.mjs';
 import { conSitioNuevo, vistaTelegram } from './lib/avisos.mjs';
+import { soloEs } from './lib/bilingue.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import {
   anadirPlato, cambiarAlergenos, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto, resumirCarta,
@@ -29,7 +32,7 @@ import {
   afectadasPor, cierreDe, contarAfectadas, exigirAbiertoParaWeb, nuevoCierre, reabrir, serviciosCerrados, verCierres,
 } from './lib/cierres.mjs';
 import {
-  anotarCliente, clientesEnCsv, conNotas, esCorreoDe, listarClientes, prepararBorrado, quitarNota, seguirNota, verFicha,
+  anotarCliente, clientesEnCsv, conNotas, esCorreoDe, esDe, listarClientes, prepararBorrado, quitarNota, seguirNota, verFicha,
 } from './lib/clientes.mjs';
 import { componerCalendario } from './lib/calendario.mjs';
 import { leerPuerto, salir } from './lib/cli.mjs';
@@ -41,23 +44,36 @@ import {
   validarMensaje, valoresEjemplo, vistaEmails,
 } from './lib/emails.mjs';
 import { ErrorDatos } from './lib/errores.mjs';
+import { calcularEstadisticas, leerPeriodo, reservasEnCsv } from './lib/estadisticas.mjs';
 import { ahoraEnElBar, fechaLarga } from './lib/fechas.mjs';
 import {
-  anadirFoto, buscarFoto, comprobarHueco, contarCambiosGaleria, describirFoto, fotosDeBloques, GRANDE, MAXIMO_FOTOS, MINIATURA,
-  ordenarFotos, quitarFoto, repartirSubidas, resumirGaleria, revisarFichero, serializarGaleria, subidasSinPublicar, validarGaleria,
+  anadirFoto, buscarFoto, comprobarHueco, contarCambiosGaleria, describirFoto, fotoDeImagen, fotosDeBloques, GRANDE, MAXIMO_FOTOS,
+  MINIATURA, ordenarFotos, quitarFoto, repartirSubidas, resumirGaleria, revisarFichero, serializarGaleria, subidasSinPublicar, validarGaleria,
   vistaGaleria,
 } from './lib/galeria.mjs';
 import { comprobarMes, loPendiente, resumenMes, verEsperas, verServicio } from './lib/hoy.mjs';
+import { CASTELLANO, crearIdioma, errorWeb, mensajeEn } from './lib/idiomas.mjs';
+import {
+  cambiarPagina, estaEncendida, loQueFalta, MAXIMO_ENTRADAS, MAXIMO_OFERTAS, PAGINAS, paginasCambiadas, paginasConFoto,
+  paginasSinFotos, resumirPaginas, seVe, validarPaginas,
+} from './lib/paginas.mjs';
 import { marcaRecordatorio } from './lib/pendientes.mjs';
 import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio,
   decidirReserva, editarReserva, enEspera, fijarLimite, haySitio, marcarAsistencia, nuevaReserva, plazasQueFaltan, SERVICIOS,
   serviciosConPendientes, situacion, vaAlCalendario, validarAforo, vistaCliente,
 } from './lib/reservas.mjs';
+import {
+  buscarSolicitud, cambiarSolicitud, contarNuevas, convertirSolicitud, exigirSinConvertir, nuevaSolicitud, verSolicitudes,
+} from './lib/solicitudes.mjs';
+import {
+  activas, anadirSugerencia, borrarSugerencia, cambiarSugerencia, repetirSugerencia, retirarSugerencia, verSugerencias,
+} from './lib/sugerencias.mjs';
 import { API_OFICIAL, crearAvisos } from './lib/telegram.mjs';
 import {
   cambiarBloque, cambiarPresentacion, resumirTextos, textosCambiados, textosSinFotos, textosUsanFoto, validarTextos,
 } from './lib/textos.mjs';
+import { contarPendientes, contarTraducciones, otroEuskera, resumirEuskera, traducir, validarEuskera, verTraducciones } from './lib/traducciones.mjs';
 import { exigirCampos } from './lib/validar.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,12 +164,15 @@ function cerrarSesion({ req, res }) {
 }
 
 // ---------- Lo publicado y su borrador ----------
-// Las cuatro partes de la web que pasan por Publicar. "resumir" cuenta con nombres qué cambiaría un borrador.
+// Las seis partes de la web que pasan por Publicar. "resumir" cuenta con nombres qué cambiaría un borrador.
 const PARTES = {
   carta: { nombre: 'la carta', leer: almacen.leerPublicada, validar: (carta) => carta, resumir: resumirCarta },
   galeria: { nombre: 'la galería', leer: almacen.leerGaleria, validar: validarGaleria, resumir: resumirGaleria },
   textos: { nombre: 'los textos', leer: almacen.leerTextos, validar: validarTextos, resumir: resumirTextos },
   ajustes: { nombre: 'los ajustes', leer: almacen.leerAjustes, validar: validarPublicos, resumir: resumirAjustes },
+  paginas: { nombre: 'las páginas', leer: almacen.leerPropias, validar: validarPaginas, resumir: resumirPaginas },
+  // Solo los textos fijos y los emails: el euskera de los platos, las fotos... va en la parte de cada uno.
+  euskera: { nombre: 'los textos en euskera', leer: almacen.leerEuskera, validar: validarEuskera, resumir: resumirEuskera },
 };
 const TODAS = Object.keys(PARTES);
 
@@ -201,7 +220,10 @@ const leerPrivados = () => ({ ...PRIVADOS_INICIALES, ...almacen.leerPrivados() }
 
 const verAjustes = () => {
   const { borrador, publicado } = leerAjustes();
-  return { ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...verPrivados() };
+  return {
+    ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...verPrivados(),
+    euskera_pendientes: contarPendientes(paraTraducir(), contextoEuskera()), // Para avisar al encenderlo.
+  };
 };
 // Al panel, los ajustes privados van siempre por aquí: el token de Telegram no sale del servidor.
 function verPrivados() {
@@ -238,15 +260,18 @@ const verTextos = () => {
   return {
     ...verPendientes(),
     cambiados: textosCambiados(borrador, publicado),
-    presentacion: borrador.presentacion,
-    bloques: borrador.bloques.map((b, i) => ({ ...b, ...fotos[i] })), // "foto" es el id en la galería.
+    // El panel escribe en castellano; el euskera va aparte, en su pestaña. "foto" es el id en la galería.
+    ...soloEs({ presentacion: borrador.presentacion, bloques: borrador.bloques.map((b, i) => ({ ...b, ...fotos[i] })) }),
   };
 };
+
+const ponerTextos = (nuevos, publicado) =>
+  guardarParte('textos', textosCambiados(nuevos, publicado).length || otroEuskera('textos', nuevos, publicado) ? nuevos : null);
 
 function guardarTextos(cambiar) {
   const { borrador, publicado } = leerTextos();
   const nuevos = cambiar(borrador);
-  guardarParte('textos', textosCambiados(nuevos, publicado).length ? nuevos : null);
+  ponerTextos(nuevos, publicado);
   asentarGaleria(); // La foto que deja de usarse puede ser una subida que ya se quitó de la galería.
   return verTextos();
 }
@@ -258,6 +283,43 @@ const guardarBloque = ({ id, datos }) => {
   return guardarTextos((textos) => cambiarBloque(textos, Number(id), datos, foto));
 };
 
+// ---------- Páginas que se encienden y se apagan ----------
+const leerPropias = () => leerParte('paginas');
+
+const verPaginas = () => {
+  const { borrador, publicado } = leerPropias();
+  const galeria = leerGaleria().borrador;
+  const hoy = ahoraEnElBar().fecha;
+  const conFoto = (elemento) => ({ ...elemento, ...fotoDeImagen(galeria, elemento.imagen) }); // "foto" es el id en la galería.
+  return {
+    ...verPendientes(),
+    cambiadas: paginasCambiadas(borrador, publicado),
+    maximos: { menus: MAXIMO_OFERTAS, bonos: MAXIMO_OFERTAS, entradas: MAXIMO_ENTRADAS },
+    paginas: Object.fromEntries(Object.entries(PAGINAS).map(([clave, { nombre, fichero }]) => {
+      const { entradas, ...pagina } = soloEs(borrador[clave]);
+      return [clave, {
+        ...('imagen' in pagina ? conFoto(pagina) : pagina),
+        ...(entradas && { entradas: entradas.map((e) => ({ ...conFoto(e), se_ve: seVe(e, hoy) })) }),
+        nombre, fichero, en_web: estaEncendida(publicado, clave), falta: loQueFalta(clave, borrador[clave]),
+      }];
+    })),
+  };
+};
+
+const ponerPaginas = (nuevas, publicado) =>
+  guardarParte('paginas', paginasCambiadas(nuevas, publicado).length || otroEuskera('paginas', nuevas, publicado) ? nuevas : null);
+
+// La página entera, con su lista en orden. Encenderla sin lo mínimo da un error que dice qué falta.
+function guardarPagina({ id: clave, datos }) {
+  const { borrador, publicado } = leerPropias();
+  const nuevas = cambiarPagina(borrador, clave, datos, {
+    buscarFoto: (id) => buscarFoto(leerGaleria().borrador, id), nuevoId: () => randomBytes(6).toString('hex'), instante: new Date(),
+  });
+  ponerPaginas(nuevas, publicado);
+  asentarGaleria(); // Como en los textos: la foto que deja de usarse puede ser una subida que ya no está en la galería.
+  return verPaginas();
+}
+
 // ---------- Galería ----------
 const leerGaleria = () => leerParte('galeria');
 
@@ -267,16 +329,19 @@ const verGaleria = () => {
     ...verPendientes(),
     maximo: MAXIMO_FOTOS,
     ...vistaGaleria(borrador, publicado, leerCarta().borrador, leerTextos().borrador),
+    // Qué páginas usan cada foto, para decirlo al borrarla.
+    paginas: Object.fromEntries(borrador.fotos.map((f) => [f.id, paginasConFoto(leerPropias().borrador, f.imagen).map((c) => PAGINAS[c].nombre)])),
   };
 };
 
-// Si los borradores usan esa foto en una sección de la carta o en "Sobre nosotros".
-const fotoEnUso = (ruta) => usaFoto(leerCarta().borrador, ruta) || textosUsanFoto(leerTextos().borrador, ruta);
+// Si los borradores usan esa foto en una sección de la carta, en "Sobre nosotros" o en una de las páginas.
+const fotoEnUso = (ruta) => usaFoto(leerCarta().borrador, ruta) || textosUsanFoto(leerTextos().borrador, ruta)
+  || paginasConFoto(leerPropias().borrador, ruta).length > 0;
 
 function guardarGaleria(galeria) {
   const { publicado } = leerGaleria();
   const nuevas = subidasSinPublicar(galeria, publicado);
-  if (contarCambiosGaleria(galeria, publicado).total || nuevas.some(fotoEnUso)) {
+  if (contarCambiosGaleria(galeria, publicado).total || nuevas.some(fotoEnUso) || otroEuskera('galeria', galeria, publicado)) {
     guardarParte('galeria', galeria);
   } else {
     guardarParte('galeria', null);
@@ -285,7 +350,7 @@ function guardarGaleria(galeria) {
   return verGaleria();
 }
 
-// Tras cambiar qué fotos usan la carta o los textos. Un borrador desfasado de la galería no se toca.
+// Tras cambiar qué fotos usan la carta, los textos o las páginas. Un borrador desfasado de la galería no se toca.
 function asentarGaleria() {
   const { borrador, desfasado } = leerGaleria();
   if (!desfasado) guardarGaleria(borrador);
@@ -350,16 +415,20 @@ function elegirFoto({ id, datos }) {
   return verGaleria();
 }
 
-// ---------- Publicar: la carta, la galería, los ajustes públicos y los textos van juntos ----------
+// ---------- Publicar: la carta, la galería, los textos, los ajustes públicos, las páginas y el euskera van juntos ----------
 function verPendientes() {
-  const [carta, galeria, textos, ajustes] = TODAS.map(leerParte);
+  const partes = Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte)]));
+  const { carta, galeria, textos, ajustes, paginas } = partes;
   const { total: deCarta, ...platos } = contarCambios(carta.borrador, carta.publicado);
   const { total: deGaleria, ...fotos } = contarCambiosGaleria(galeria.borrador, galeria.publicado);
   const deAjustes = ajustesCambiados(ajustes.borrador, ajustes.publicado).length;
   const deTextos = textosCambiados(textos.borrador, textos.publicado).length;
+  const dePaginas = paginasCambiadas(paginas.borrador, paginas.publicado).length;
+  const deCada = (cual) => Object.fromEntries(TODAS.map((parte) => [parte, partes[parte][cual]]));
+  const deEuskera = contarTraducciones(deCada('borrador'), deCada('publicado'), contextoEuskera());
   return {
-    cambios: deCarta + deGaleria + deAjustes + deTextos,
-    detalle: { ...platos, ...fotos, ajustes: deAjustes, textos: deTextos },
+    cambios: deCarta + deGaleria + deAjustes + deTextos + dePaginas + deEuskera,
+    detalle: { ...platos, ...fotos, ajustes: deAjustes, textos: deTextos, paginas: dePaginas, euskera: deEuskera },
     desfasados: partesDesfasadas().map((parte) => ({ parte, de: deParte(parte), resumen: resumirDesfasado(parte) })),
   };
 }
@@ -376,14 +445,20 @@ function publicar() {
   if (cambios) {
     const ajustes = leerAjustes().borrador;
     const textos = leerTextos().borrador;
+    const propias = leerPropias().borrador;
+    const euskera = leerParte('euskera').borrador;
     const carta = { ...leerCarta().borrador, bar: ajustes.bar.nombre };
     const borrador = leerGaleria().borrador;
     // Las páginas se generan antes de escribir nada: si algo falla, la web se queda como estaba.
-    const paginas = generarPaginas({ carta, ajustes, textos, galeria: borrador }, almacen.leerPaginas(paginasDe(carta)));
-    // Los textos se miran aparte de las páginas: un bloque oculto conserva su foto.
+    const paginas = generarPaginas(
+      { carta, ajustes, textos, galeria: borrador, paginas: propias, euskera, sugerencias: almacen.leerSugerencias() },
+      almacen.leerPaginas(paginasDe(carta)), ahoraEnElBar().fecha,
+    );
+    // Los textos y las páginas propias se miran aparte de lo escrito: un bloque oculto o una página apagada conservan su foto.
     const { galeria, sobran } = repartirSubidas(borrador, (ruta) =>
-      usaFoto(carta, ruta) || textosUsanFoto(textos, ruta) || Object.values(paginas).some((html) => html.includes(ruta)));
-    almacen.publicar({ textoCarta: serializarCarta(carta), textoGaleria: serializarGaleria(galeria), ajustes, textos, paginas });
+      usaFoto(carta, ruta) || textosUsanFoto(textos, ruta) || paginasConFoto(propias, ruta).length > 0
+      || Object.values(paginas).some((html) => html?.includes(ruta)));
+    almacen.publicar({ textoCarta: serializarCarta(carta), textoGaleria: serializarGaleria(galeria), ajustes, textos, propias, euskera, paginas });
     TODAS.forEach(almacen.borrarBorrador);
     almacen.borrarFotos(sobran);
     console.log(`Web publicada: ${cambios} ${cambios === 1 ? 'cambio' : 'cambios'}.`);
@@ -408,11 +483,13 @@ function descartarDesfasado({ id: parte }) {
   if (parte === 'galeria') {
     // Sus fotos subidas se borran del disco: antes, los otros borradores que las usen vuelven a la foto publicada.
     const perdidas = subidasSinPublicar({ subidas: desfasado.subidas ?? [] }, publicado);
-    const [carta, textos] = [leerCarta(), leerTextos()];
+    const [carta, textos, propias] = [leerCarta(), leerTextos(), leerPropias()];
     if (!carta.desfasado) guardarCarta(cartaSinFotos(carta.borrador, carta.publicado, perdidas));
     if (!textos.desfasado) {
-      const nuevos = textosSinFotos(textos.borrador, textos.publicado, perdidas);
-      guardarParte('textos', textosCambiados(nuevos, textos.publicado).length ? nuevos : null);
+      ponerTextos(textosSinFotos(textos.borrador, textos.publicado, perdidas), textos.publicado);
+    }
+    if (!propias.desfasado) {
+      ponerPaginas(paginasSinFotos(propias.borrador, propias.publicado, perdidas), propias.publicado);
     }
     almacen.borrarBorrador(parte);
     almacen.borrarFotos(perdidas);
@@ -428,7 +505,8 @@ const leerCarta = () => leerParte('carta');
 
 function guardarCarta(carta) {
   const { publicado } = leerCarta();
-  guardarParte('carta', contarCambios(carta, publicado).total || seccionesDistintas(carta, publicado) ? carta : null);
+  const hayCambios = contarCambios(carta, publicado).total || seccionesDistintas(carta, publicado) || otroEuskera('carta', carta, publicado);
+  guardarParte('carta', hayCambios ? carta : null);
   return verCarta();
 }
 
@@ -454,6 +532,73 @@ const guardarAlergenos = ({ datos }) => guardarCarta(cambiarAlergenos(leerCarta(
 
 const quitarPlato = ({ id }) => guardarCarta(eliminarPlato(leerCarta().borrador, id));
 
+// ---------- Fuera de carta ----------
+// Valen al guardar, no pasan por Publicar: un borrador desfasado no las para, ni ellas cambian ninguno.
+const listarSugerencias = () => verSugerencias(almacen.leerSugerencias(), new Date());
+
+function guardarSugerencias(nuevas) {
+  const antes = almacen.leerSugerencias();
+  almacen.guardarSugerencias(nuevas);
+  try {
+    ponerSugerenciasAlDia(almacen);
+  } catch (error) {
+    almacen.guardarSugerencias(antes); // Que el panel no diga una cosa y la web otra.
+    throw error;
+  }
+  return listarSugerencias();
+}
+
+function crearSugerencia({ res, datos }) {
+  const id = randomUUID();
+  const vista = guardarSugerencias(anadirSugerencia(almacen.leerSugerencias(), datos, { id, instante: new Date() }));
+  res.statusCode = 201;
+  return { id, ...vista };
+}
+const corregirSugerencia = ({ id, datos }) => ({ id, ...guardarSugerencias(cambiarSugerencia(almacen.leerSugerencias(), id, datos, new Date())) });
+const volverAOfrecer = ({ id }) => ({ id, ...guardarSugerencias(repetirSugerencia(almacen.leerSugerencias(), id, new Date())) });
+const dejarDeOfrecer = ({ id }) => guardarSugerencias(retirarSugerencia(almacen.leerSugerencias(), id, new Date()));
+const olvidarSugerencia = ({ id }) => guardarSugerencias(borrarSugerencia(almacen.leerSugerencias(), id));
+
+// ---------- Euskera ----------
+const borradores = () => Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte).borrador]));
+// Y además las sugerencias que siguen en pie, que no pasan por ningún borrador.
+const paraTraducir = () => ({ ...borradores(), sugerencias: activas(almacen.leerSugerencias(), ahoraEnElBar().fecha) });
+// Los emails en castellano valen al guardar, así que no están en ningún borrador; su euskera sí.
+const contextoEuskera = () => ({ emails: almacen.leerEmails(), ajustes: ajustesPublicados() });
+
+const verEuskera = () => ({
+  ...verPendientes(),
+  encendido: ajustesPublicados().idiomas.euskera,
+  textos: verTraducciones(paraTraducir(), contextoEuskera()),
+});
+
+const PONER = {
+  carta: guardarCarta,
+  galeria: guardarGaleria,
+  textos: (nuevos) => ponerTextos(nuevos, leerTextos().publicado),
+  paginas: (nuevas) => ponerPaginas(nuevas, leerPropias().publicado),
+  euskera: (nuevo) => guardarParte('euskera', JSON.stringify(nuevo) === JSON.stringify(leerParte('euskera').publicado) ? null : nuevo),
+};
+// Un texto de foto puede estar en varias partes: antes de escribir ninguna se mira que todas se puedan cambiar. Contesta solo con
+// los textos cambiados: el panel tiene los demás.
+function guardarTraducciones({ datos }) {
+  exigirCampos(datos, ['textos']);
+  const nuevas = traducir(paraTraducir(), contextoEuskera(), datos.textos);
+  const { sugerencias, ...deBorrador } = nuevas;
+  Object.keys(deBorrador).forEach(exigirVigente);
+  for (const [parte, contenido] of Object.entries(deBorrador)) PONER[parte](contenido);
+  if (sugerencias) guardarSugerencias(almacen.leerSugerencias().map((s) => sugerencias.find((x) => x.id === s.id) ?? s));
+  const { textos, ...vista } = verEuskera();
+  return { ...vista, textos: textos.filter((t) => Object.hasOwn(datos.textos, t.id)) };
+}
+
+// Con el euskera apagado, todo va en castellano. El idioma de quien usa la web lo dicen las páginas de eu/ con "?idioma=eu".
+function idiomaPublicado(codigo) {
+  if (codigo !== 'eu' || !ajustesPublicados().idiomas.euskera) return CASTELLANO;
+  return crearIdioma('eu', { correcciones: leerParte('euskera').publicado.textos });
+}
+const idiomaDeLaWeb = (consulta) => idiomaPublicado(consulta.get('idioma'));
+
 // ---------- Reservas ----------
 // Cada límite lleva su propia cuenta por dirección IP y minuto.
 function crearLimite(maximo) {
@@ -469,7 +614,7 @@ function crearLimite(maximo) {
     const mias = peticiones.get(ip) ?? [];
     if (mias.length >= maximo) {
       res.setHeader('Retry-After', 60);
-      throw new ErrorDatos('Hay demasiadas peticiones seguidas. Espera un minuto o llámanos.', { estado: 429 });
+      throw errorWeb('muchas_peticiones', { estado: 429 });
     }
     peticiones.set(ip, [...mias, ahora]);
   };
@@ -494,6 +639,7 @@ const responderServicio = (fecha, servicio) => {
   const reservas = leerReservas();
   return {
     ...servicioConNotas(reservas, leerContexto(), fecha, servicio),
+    euskera: ajustesPublicados().idiomas.euskera, // Con él encendido se elige en qué idioma se escribe a cada cliente.
     // Para decirle al gerente si el cliente recibirá un email con su respuesta.
     emails: {
       aceptada: correo.estaActivo('reserva_confirmada'),
@@ -512,33 +658,31 @@ const verEstado = () => ({
   cerrados: serviciosCerrados(leerContexto(), ahoraEnElBar().fecha, DIAS_CERRADOS),
 });
 
-function pedirReserva({ res, datos }) {
+function pedirReserva({ res, consulta, datos }) {
   const { publicado } = leerAjustes();
   if (!admiteReservas()) {
-    throw new ErrorDatos(
-      `Ahora mismo no admitimos reservas por la web. Llámanos al ${publicado.contacto.telefono}.`,
-      { estado: 503 },
-    );
+    throw errorWeb('sin_reservas', { estado: 503 }, () => ({ telefono: publicado.contacto.telefono }));
   }
   const instante = new Date();
   const { lista_espera: quiereEsperar = false, ...pedida } = datos ?? {};
   if (typeof quiereEsperar !== 'boolean') throw new ErrorDatos('Lista de espera: tiene que ser sí o no.');
-  const peticion = nuevaReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante });
+  const idioma = idiomaDeLaWeb(consulta).codigo;
+  const peticion = nuevaReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante, idioma });
   exigirAbiertoParaWeb(leerContexto(), peticion, publicado.contacto.telefono);
   // Sin sitio no se rechaza: se le ofrece esperar. Si mientras tanto ha quedado un hueco, entra como una petición normal.
   const cabe = haySitio(leerReservas(), leerLimites(), peticion);
   const cumple = leerCumple(pedida, peticion.email);
   if (!cabe && !quiereEsperar) {
-    const cual = `${peticion.servicio === 'cena' ? 'La cena' : 'La comida'} del ${fechaLarga(peticion.fecha)}`;
-    throw new ErrorDatos(
-      `${cual} está completa para ${peticion.comensales} ${peticion.comensales === 1 ? 'persona' : 'personas'}.`,
-      { estado: 409, datos: { completo: true } },
-    );
+    throw errorWeb('completo', { estado: 409, datos: { completo: true } }, (i) => ({
+      servicio: i.t(`formularios.la_${peticion.servicio}`),
+      dia: i.fecha(peticion.fecha, { en: true }),
+      personas: i.t(peticion.comensales === 1 ? 'formularios.una_persona' : 'formularios.personas', { n: peticion.comensales }),
+    }));
   }
   const reserva = cabe ? peticion : enEspera(peticion);
   almacen.guardarReservas([...leerReservas(), reserva]);
   if (cumple) {
-    const contacto = { email: reserva.email, nombre: reserva.nombre, ...cumple };
+    const contacto = { email: reserva.email, nombre: reserva.nombre, idioma, ...cumple };
     almacen.guardarContactos(guardarContacto(almacen.leerContactos(), contacto, { id: randomUUID(), codigo: nuevoCodigo(), instante }));
   }
   const { fecha, servicio, hora, comensales, nombre, telefono } = reserva;
@@ -569,7 +713,7 @@ const reemplazarReserva = (nueva) =>
 
 function cambiarReserva({ id, datos }) {
   const reserva = buscarReserva(id);
-  const cambiada = decidirReserva(reserva, datos);
+  const cambiada = decidirReserva(reserva, datos, new Date());
   reemplazarReserva(cambiada);
   // Solo se escribe cuando cambia la respuesta, no al corregir cuántas plazas ocupa.
   const plantilla = { aceptada: 'reserva_confirmada', rechazada: 'reserva_rechazada' }[cambiada.estado];
@@ -599,11 +743,15 @@ function exigirAbierto({ fecha, servicio }) {
   );
 }
 
+// Con "solicitud", el id de la solicitud de grupo que se convierte en esta reserva.
 function apuntar({ res, datos }) {
-  const { reserva, avisar, aunqueSupere, aunqueCerrado } = apuntarReserva(datos, { id: randomUUID(), codigo: nuevoCodigo(), instante: new Date() });
+  const { solicitud: idSolicitud, ...pedida } = datos ?? {};
+  const solicitud = idSolicitud === undefined ? null : exigirSinConvertir(buscarSolicitud(almacen.leerSolicitudes(), idSolicitud));
+  const { reserva, avisar, aunqueSupere, aunqueCerrado } = apuntarReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante: new Date() });
   if (!aunqueCerrado) exigirAbierto(reserva);
   if (!aunqueSupere) exigirSitio(reserva);
   almacen.guardarReservas([...leerReservas(), reserva]);
+  if (solicitud) reemplazarSolicitud(convertirSolicitud(solicitud, reserva.id));
   if (avisar) correo.alCliente(reserva.estado === 'en_espera' ? 'lista_espera' : 'reserva_confirmada', reserva);
   res.statusCode = 201;
   return { id: reserva.id, ...responderServicio(reserva.fecha, reserva.servicio) };
@@ -640,6 +788,45 @@ function cambiarAforo({ datos }) {
   return responderServicio(cambio.fecha, cambio.servicio);
 }
 
+// ---------- Solicitudes de presupuesto para grupos ----------
+// Van aparte de las reservas: no ocupan plazas.
+const reemplazarSolicitud = (nueva) =>
+  almacen.guardarSolicitudes(almacen.leerSolicitudes().map((s) => (s.id === nueva.id ? nueva : s)));
+
+const listarSolicitudes = () => verSolicitudes(almacen.leerSolicitudes(), leerContexto(), new Date());
+
+function pedirPresupuesto({ res, consulta, datos }) {
+  const { publicado } = leerPropias();
+  if (!estaEncendida(publicado, 'grupos')) {
+    throw errorWeb('sin_grupos', { estado: 503 });
+  }
+  const solicitud = nuevaSolicitud(datos, {
+    id: randomUUID(), instante: new Date(), grupos: publicado.grupos, idioma: idiomaDeLaWeb(consulta).codigo,
+  });
+  almacen.guardarSolicitudes([...almacen.leerSolicitudes(), solicitud]);
+  const { fecha, servicio, comensales, nombre } = solicitud;
+  console.log(`Nueva solicitud de grupo de ${nombre}, ${fecha}, ${servicio}, ${comensales} personas.`);
+  correo.solicitudDeGrupo(solicitud);
+  avisos.solicitudGrupo(solicitud);
+  res.statusCode = 201;
+  return { recibida: true, cerrado: Boolean(cierreDe(leerContexto(), fecha, servicio)) }; // Cerrado no lo impide: se avisa.
+}
+
+function cambiarEstadoSolicitud({ id, datos }) {
+  reemplazarSolicitud(cambiarSolicitud(buscarSolicitud(almacen.leerSolicitudes(), id), datos));
+  return listarSolicitudes();
+}
+
+// Con sus emails: quien pide un presupuesto y no llega a reservar no sale en Clientes, y también puede pedir que se borre.
+function borrarSolicitudes(ids) {
+  almacen.borrarCorreos(({ referencia }) => ids.includes(referencia));
+  almacen.guardarSolicitudes(almacen.leerSolicitudes().filter((s) => !ids.includes(s.id)));
+}
+function borrarSolicitud({ id }) {
+  borrarSolicitudes([buscarSolicitud(almacen.leerSolicitudes(), id).id]);
+  return listarSolicitudes();
+}
+
 // ---------- Aviso de que hay sitio para quien espera ----------
 // El sitio puede salir de muchas acciones (cancelar, rechazar, ampliar el aforo, reabrir un día...). En vez de avisar en cada
 // una, se mira la lista de espera antes y después de cualquiera de ellas: ver atenderApi.
@@ -669,6 +856,7 @@ function verHoy() {
     servicios: SERVICIOS.map((s) => servicioConNotas(reservas, contexto, fecha, s)),
     pendiente: {
       ...loPendiente(reservas, contexto, instante),
+      solicitudes: contarNuevas(almacen.leerSolicitudes(), instante),
       cambios,
       desfasados: desfasados.length,
       // A qué pestaña ir en cada caso.
@@ -718,6 +906,8 @@ function borrarCliente({ id }) {
   const suyos = [...borrado.reservas, ...borrado.contactos];
   almacen.borrarCorreos((email) => esCorreoDe(email, borrado));
   for (const marca of almacen.leerEnviados()) if (suyos.some((suyo) => marca.includes(suyo))) almacen.soltarEnvio(marca);
+  const deGrupo = almacen.leerSolicitudes().filter((s) => esDe(s, borrado)).map((s) => s.id);
+  if (deGrupo.length) borrarSolicitudes(deGrupo);
   almacen.guardarNotas(quitarNota(almacen.leerNotas(), borrado.clave));
   almacen.guardarContactos(contactos.filter((c) => !borrado.contactos.includes(c.id)));
   almacen.guardarReservas(reservas.filter((r) => !borrado.reservas.includes(r.id))); // Lo último: si algo falla, se puede repetir.
@@ -730,9 +920,25 @@ function descargarClientes({ res }) {
   res.end(clientesEnCsv(verClientes().clientes));
 }
 
+// ---------- Estadísticas ----------
+// Todo en una petición, sacado de las reservas cada vez. Solo con sesión, como Clientes.
+const periodoPedido = (consulta) => leerPeriodo(Object.fromEntries(['periodo', 'desde', 'hasta'].map((c) => [c, consulta.get(c)])), new Date());
+
+const verEstadisticas = ({ consulta }) => calcularEstadisticas({
+  reservas: leerReservas(), solicitudes: almacen.leerSolicitudes(), contexto: leerContexto(), periodo: periodoPedido(consulta), instante: new Date(),
+});
+
+function descargarReservas({ res, consulta }) {
+  const periodo = periodoPedido(consulta);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="reservas-${periodo.desde}-a-${periodo.hasta}.csv"`);
+  res.end(reservasEnCsv(leerReservas(), periodo));
+}
+
 // ---------- Enlaces de los emails ----------
 // Consultar (GET) nunca cambia nada: muchos programas de correo abren los enlaces solos. Solo actúa el botón (POST).
-const noValido = () => new ErrorDatos('Este enlace no es válido.', { estado: 404 });
+const errorEnlace = (clave, estado) => new ErrorDatos(CASTELLANO.t(clave), { estado, enIdioma: (i) => i.t(clave) });
+const noValido = () => errorEnlace('enlaces_avisos.no_valido', 404);
 
 function reservaDelEnlace(codigo) {
   const reserva = buscarPorCodigo(leerReservas(), codigo);
@@ -740,29 +946,29 @@ function reservaDelEnlace(codigo) {
   return reserva;
 }
 
-const verEnlaceReserva = (reserva) => {
+const verEnlaceReserva = (reserva, i) => {
   const actual = situacion(reserva, new Date());
   return {
     situacion: actual,
     espera: ['en_espera', 'caducada'].includes(reserva.estado) || Boolean(reserva.de_espera), // Está, o estaba, en la lista de espera.
     calendario: reserva.estado === 'aceptada' && actual === 'cancelable', // La página ofrece guardarla en el calendario.
-    reserva: { ...vistaCliente(reserva), dia: fechaLarga(reserva.fecha) },
+    reserva: { ...vistaCliente(reserva), dia: i.fecha(reserva.fecha) },
   };
 };
-const consultarCancelacion = ({ id: codigo }) => verEnlaceReserva(reservaDelEnlace(codigo));
+const consultarCancelacion = ({ id: codigo, consulta }) => verEnlaceReserva(reservaDelEnlace(codigo), idiomaDeLaWeb(consulta));
 
-function cancelarDesdeEnlace({ id: codigo, datos }) {
+function cancelarDesdeEnlace({ id: codigo, consulta, datos }) {
   exigirCampos(datos, []);
   const reserva = reservaDelEnlace(codigo);
   const ahora = new Date();
   const actual = situacion(reserva, ahora);
-  if (actual === 'cancelada') return verEnlaceReserva(reserva); // Dos pulsaciones seguidas: ya está hecho y avisado.
-  if (actual !== 'cancelable') throw new ErrorDatos('Esta reserva ya no se puede cancelar por la web.', { estado: 409 });
+  if (actual === 'cancelada') return verEnlaceReserva(reserva, idiomaDeLaWeb(consulta)); // Dos pulsaciones seguidas: ya está hecho y avisado.
+  if (actual !== 'cancelable') throw errorEnlace('enlaces_avisos.no_cancelable', 409);
   const cancelada = cancelarReserva(reserva, ahora, 'cliente');
   reemplazarReserva(cancelada);
   correo.cancelacionAlBar(cancelada);
   avisos.cancelacion(cancelada);
-  return verEnlaceReserva(cancelada);
+  return verEnlaceReserva(cancelada, idiomaDeLaWeb(consulta));
 }
 
 // GET /calendario.ics?r=<código>. El enlace se abre directamente desde el email: si no vale, contesta con un texto, y siempre
@@ -789,11 +995,12 @@ function servirCalendario(req, res, codigo) {
   const ahora = new Date();
   const { publicado: ajustes } = leerAjustes();
   if (!reserva || !vaAlCalendario(reserva, ahora)) {
-    responder(404, 'text/plain', `Este enlace no es válido o la reserva ya no está activa. Si tienes dudas, llámanos al ${ajustes.contacto.telefono}.`);
+    // En castellano siempre: decirlo en el idioma de la reserva sería decir que existe.
+    responder(404, 'text/plain', CASTELLANO.t('enlaces_avisos.calendario_mal', { telefono: ajustes.contacto.telefono }));
     return;
   }
   res.setHeader('Content-Disposition', 'attachment; filename="reserva-el-palante.ics"');
-  responder(200, 'text/calendar', componerCalendario(reserva, ajustes, ahora));
+  responder(200, 'text/calendar', componerCalendario(reserva, ajustes, ahora, idiomaPublicado(reserva.idioma)));
 }
 
 function contactoDelEnlace(codigo) {
@@ -835,7 +1042,7 @@ function leerEscrito(clave, datos) {
 
 function previsualizar({ id, datos }) {
   const { base } = correo;
-  const { asunto, bloques, firma } = componer(leerEscrito(id, datos), valoresEjemplo(base), { base, ajustes: ajustesPublicados() });
+  const { asunto, bloques, firma } = componer(leerEscrito(id, datos), valoresEjemplo(base, id), { base, ajustes: ajustesPublicados() });
   const { destino } = verEmails().emails.find((e) => e.clave === id);
   const delBar = () => enmascararEmail(contactoAvisos(leerPrivados(), ajustesPublicados()).email);
   return {
@@ -847,7 +1054,7 @@ function previsualizar({ id, datos }) {
 async function enviarPrueba({ id, datos }) {
   const escrito = leerEscrito(id, datos);
   try {
-    await correo.prueba(escrito, valoresEjemplo(correo.base));
+    await correo.prueba(escrito, valoresEjemplo(correo.base, id));
   } catch (error) {
     console.error(`No se ha podido enviar la prueba: ${error.message}`);
     throw new ErrorDatos('No se ha podido enviar la prueba. Vuelve a intentarlo.', { estado: 502 });
@@ -879,8 +1086,21 @@ function verCorreoHtml({ id, res }) {
   res.end(html);
 }
 
-const enviarPendientes = () => correo.enviarPendientes()
-  .catch((error) => console.error(`No se han podido enviar los emails programados: ${error.message}`));
+// Al arrancar y cada hora: los emails programados, lo que ha caducado de la agenda y lo que hoy va fuera de carta.
+function tareaHoraria() {
+  try {
+    if (ponerAgendaAlDia(almacen)) console.log('Agenda puesta al día: lo que ha caducado ya no se ve.');
+  } catch (error) {
+    console.error(`No se ha podido poner al día la agenda: ${error.message}`);
+  }
+  try {
+    if (ponerSugerenciasAlDia(almacen)) console.log('Fuera de carta: puesto al día.');
+  } catch (error) {
+    console.error(`No se ha podido poner al día lo de fuera de carta: ${error.message}`);
+  }
+  correo.enviarPendientes()
+    .catch((error) => console.error(`No se han podido enviar los emails programados: ${error.message}`));
+}
 
 // ---------- Rutas de la API ----------
 // "publica": no necesita sesión. "antes": se ejecuta sin haber leído todavía el cuerpo.
@@ -892,23 +1112,33 @@ const RUTAS = [
   ['GET', /^\/api\/carta$/, verCarta],
   ['POST', /^\/api\/carta\/publicar$/, publicar, { sinCuerpo: true }],
   ['POST', /^\/api\/carta\/descartar$/, descartar, { sinCuerpo: true }],
-  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
+  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|euskera)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
   ['POST', /^\/api\/platos$/, crearPlato],
   ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato],
   ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
   ['PUT', /^\/api\/carta\/alergenos$/, guardarAlergenos],
   ['PUT', /^\/api\/carta\/categorias\/([^/]+)\/foto$/, elegirFoto],
+  ['GET', /^\/api\/sugerencias$/, listarSugerencias],
+  ['POST', /^\/api\/sugerencias$/, crearSugerencia],
+  ['PUT', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, corregirSugerencia],
+  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/repetir$/, volverAOfrecer, { sinCuerpo: true }],
+  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/retirar$/, dejarDeOfrecer, { sinCuerpo: true }],
+  ['DELETE', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, olvidarSugerencia],
   ['GET', /^\/api\/galeria$/, verGaleria],
   ['POST', /^\/api\/galeria\/fotos$/, subirFoto, { antes: comprobarSubida, binario: GRANDE.peso + MINIATURA.peso }],
   ['PUT', /^\/api\/galeria\/fotos\/(.+)$/, cambiarFoto],
   ['DELETE', /^\/api\/galeria\/fotos\/(.+)$/, borrarFoto],
   ['PUT', /^\/api\/galeria\/orden$/, cambiarOrden],
   ['GET', /^\/api\/ajustes$/, verAjustes],
-  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|avisos|reservas|telegram)$/, cambiarAjustes],
+  ['GET', /^\/api\/euskera$/, verEuskera],
+  ['PUT', /^\/api\/euskera$/, guardarTraducciones],
+  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|avisos|reservas|telegram)$/, cambiarAjustes],
   ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { sinCuerpo: true }],
   ['GET', /^\/api\/textos$/, verTextos],
   ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion],
   ['PUT', /^\/api\/textos\/bloques\/(\d+)$/, guardarBloque],
+  ['GET', /^\/api\/paginas$/, verPaginas],
+  ['PUT', /^\/api\/paginas\/(grupos|agenda|bonos)$/, guardarPagina],
   ['GET', /^\/api\/emails$/, verEmails],
   ['PUT', /^\/api\/emails\/([^/]+)$/, guardarEmail],
   ['DELETE', /^\/api\/emails\/([^/]+)\/texto$/, ({ id }) => guardarEmails((cambios) => restaurarEmail(cambios, id))],
@@ -930,6 +1160,11 @@ const RUTAS = [
   ['PUT', /^\/api\/reservas\/([^/]+)\/datos$/, corregirReserva],
   ['PUT', /^\/api\/reservas\/([^/]+)\/asistencia$/, cambiarAsistencia],
   ['POST', /^\/api\/reservas\/([^/]+)\/cancelar$/, cancelarDesdePanel],
+  // El mismo límite por dirección IP que las reservas: cuentan juntas.
+  ['POST', /^\/api\/solicitudes$/, pedirPresupuesto, { publica: true, antes: limitarPeticiones }],
+  ['GET', /^\/api\/solicitudes$/, listarSolicitudes],
+  ['PUT', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, cambiarEstadoSolicitud],
+  ['DELETE', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, borrarSolicitud],
   ['GET', /^\/api\/hoy$/, verHoy],
   ['GET', /^\/api\/mes$/, verMes],
   ['GET', /^\/api\/cierres$/, listarCierres],
@@ -940,6 +1175,8 @@ const RUTAS = [
   ['GET', /^\/api\/clientes\/([0-9a-f]{24})$/, verCliente],
   ['PUT', /^\/api\/clientes\/([0-9a-f]{24})\/nota$/, guardarNota],
   ['DELETE', /^\/api\/clientes\/([0-9a-f]{24})$/, borrarCliente],
+  ['GET', /^\/api\/estadisticas$/, verEstadisticas],
+  ['GET', /^\/api\/estadisticas\.csv$/, descargarReservas],
   ['PUT', /^\/api\/aforo$/, cambiarAforo],
 ];
 
@@ -1025,7 +1262,7 @@ async function atenderApi(req, res, ruta, consulta) {
     const previsto = error instanceof ErrorDatos;
     res.statusCode = previsto ? error.estado : 500;
     responderJson(res, {
-      error: previsto ? error.message : 'Algo ha fallado en el servidor. Mira la ventana donde está arrancado.',
+      error: previsto ? mensajeEn(idiomaDeLaWeb(consulta), error) : 'Algo ha fallado en el servidor. Mira la ventana donde está arrancado.',
       ...(previsto && error.campo && { campo: error.campo }),
       ...(previsto && error.datos),
     });
@@ -1105,16 +1342,24 @@ function servirFichero(req, res, ruta, busqueda) {
     destino = null;
   }
   if (!destino || destino.carpeta) {
+    // Con el euskera apagado, los enlaces de los emails que ya se enviaron en euskera siguen valiendo en castellano.
+    const enlace = /^\/eu\/((?:cancelar|baja)\.html)$/.exec(ruta);
+    if (enlace) {
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.writeHead(302, { Location: `/${enlace[1]}${busqueda}` }).end();
+      return;
+    }
     res.statusCode = 404;
-    destino = { real: join(WEB, '404.html'), partes: [] };
+    const suya = localizar('/eu/404.html');
+    destino = { real: suya && ruta.startsWith('/eu/') ? suya.real : join(WEB, '404.html'), partes: [] };
   }
   const contenido = readFileSync(destino.real);
   res.setHeader('Content-Type', TIPOS[extname(destino.real).toLowerCase()] ?? 'application/octet-stream');
   res.setHeader('Content-Length', contenido.length);
   res.setHeader('Cache-Control', 'no-cache'); // Siempre la última versión: se está enseñando y cambiando.
-  const primera = destino.partes[0]?.toLowerCase();
+  const [primera, segunda] = destino.partes.map((p) => p.toLowerCase());
   if (primera === 'panel') res.setHeader('Content-Security-Policy', POLITICA_PANEL);
-  if (CON_CODIGO.includes(primera)) {
+  if (CON_CODIGO.includes(primera === 'eu' ? segunda : primera)) {
     res.setHeader('Content-Security-Policy', POLITICA_CON_CODIGO);
     res.setHeader('Referrer-Policy', 'no-referrer');
   }
@@ -1187,6 +1432,6 @@ servidor.listen(puerto, '127.0.0.1', () => {
   console.log(`Panel:  http://127.0.0.1:${puerto}/panel/`);
   console.log('Emails: no se envían, se guardan en datos/correo/ y se ven en el panel.');
   console.log('Para parar: Ctrl+C');
-  enviarPendientes();
-  setInterval(enviarPendientes, CADA_HORA);
+  tareaHoraria();
+  setInterval(tareaHoraria, CADA_HORA);
 });

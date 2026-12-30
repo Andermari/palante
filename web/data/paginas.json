@@ -1,0 +1,28 @@
+{
+  "grupos": {
+    "visible": false,
+    "titulo": "",
+    "presentacion": "",
+    "imagen": null,
+    "imagen_alt": "",
+    "menus": [],
+    "condiciones": "",
+    "minimo": 10
+  },
+  "agenda": {
+    "visible": false,
+    "titulo": "",
+    "presentacion": "",
+    "entradas": []
+  },
+  "bonos": {
+    "visible": false,
+    "titulo": "",
+    "presentacion": "",
+    "imagen": null,
+    "imagen_alt": "",
+    "bonos": [],
+    "como": "",
+    "condiciones": ""
+  }
+}

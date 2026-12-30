@@ -1,98 +1,70 @@
-// Genera las páginas de la web a partir de la carta, los ajustes, los textos y la galería publicados.
+// Genera las páginas de la web a partir de la carta, los ajustes, los textos, la galería, las páginas propias y el euskera publicados.
 //
 //   node tools/generar-sitio.mjs      (desde la raíz del repo)
 //
-// Lee carta.json, ajustes.json, textos.json y galeria.json de web/data/ y reescribe en las páginas de web/ solo lo que
-// hay entre marcas <!-- nombre:inicio --> y <!-- nombre:fin -->. El resto se edita a mano.
-// Las de web/imprimir/ (carta para imprimir) las escribe enteras tools/generar-impresion.mjs.
+// Lee los datos de web/data/ y escribe las páginas de web/ y, si el euskera está encendido en Ajustes, las mismas en web/eu/.
+// Con el euskera apagado, web/eu/ no existe.
+// Cada página sale de su plantilla, en tools/plantillas/: ahí se cambia a mano lo que no sale de los datos. En una plantilla,
+// {{seccion.clave}} es un texto de lib/idiomas/, {{otra_cosa}} es una de las PIEZAS de más abajo, y entre las marcas
+// <!-- nombre:inicio --> y <!-- nombre:fin --> va uno de los BLOQUES.
+// Grupos, Agenda y Bonos las escribe enteras tools/generar-paginas.mjs, y las borra al apagarlas. También sitemap.xml.
+// "Hoy, fuera de carta" sale de datos/sugerencias.json, si existe, y de la fecha: tools/generar-sugerencias.mjs.
+// Las de imprimir/ (carta para imprimir) las escribe enteras tools/generar-impresion.mjs.
 // Ejecutarlo dos veces seguidas da el mismo resultado.
 // El servidor local usa la misma función (generarPaginas) al pulsar "Publicar" en el panel.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enEuros, generarCarta, medidasFoto, soloVisibles, traducir } from './generar-carta.mjs';
+import { generarCarta, medidasFoto, soloVisibles } from './generar-carta.mjs';
 import { generarImpresion, paginasImpresion } from './generar-impresion.mjs';
+import { conEnlaces, generarPropias, PAGINAS_PROPIAS } from './generar-paginas.mjs';
+import { conSugerencias } from './generar-sugerencias.mjs';
 import { agruparHorario, direccionCompleta, direccionCorta, validarPublicos } from './lib/ajustes.mjs';
+import { quitarCarpetasVacias } from './lib/almacen.mjs';
 import { esPrograma } from './lib/cli.mjs';
-import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { ahoraEnElBar } from './lib/fechas.mjs';
 import { validarGaleria } from './lib/galeria.mjs';
+import { DOMINIO, enEuros, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { CASTELLANO, crearIdioma, porAncho, textosDelNavegador } from './lib/idiomas.mjs';
+import { validarPaginas } from './lib/paginas.mjs';
+import {
+  direccionPostal, FLECHA, fotoBarra, htmlAlternativas, htmlBarra, htmlCabecera, htmlConsentimiento, htmlDonde, htmlFranja, htmlGuionComun,
+  htmlLlamar, htmlMarca, htmlMetadatos, htmlPie, htmlSinJavaScript, htmlTelefono,
+} from './lib/piezas.mjs';
 import { validarTextos } from './lib/textos.mjs';
 
-const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const TOOLS = dirname(fileURLToPath(import.meta.url));
+const WEB = join(TOOLS, '..', 'web');
+const SUGERENCIAS = join(TOOLS, '..', 'datos', 'sugerencias.json'); // Valen al guardar, sin publicar: no están en web/data/.
+const EN_EUSKERA = 'eu/';
 
 // Las coordenadas solo valen para esta dirección: si cambia, dejan de publicarse.
 const COORDENADAS = { direccion: 'Pje. Aitzbitarte, 4, 20100 Errenteria', latitude: 43.3101, longitude: -1.8935 };
 
-const enlaceTelefono = (telefono) => `tel:${telefono.replace(/ /g, '')}`;
-const htmlTelefono = (telefono) => `<a href="${enlaceTelefono(telefono)}">${escapar(telefono)}</a>`;
-
 // ---------- Metadatos: título, descripción y tarjeta para redes sociales ----------
-const FOTO_BARRA = { ruta: 'img/galeria/11.jpg', ancho: 1600, alto: 1204, alt: 'Barra con fuentes de pintxos y botellas de vino' };
-
+const valoresMeta = ({ bar, contacto }) =>
+  ({ bar: bar.nombre, localidad: bar.localidad, provincia: bar.provincia, calle: bar.calle, telefono: contacto.telefono });
+const metadatos = (ruta, clave, foto, mas = () => ({})) => (ajustes, carta, textos, fotos, i) => {
+  const valores = { ...valoresMeta(ajustes), ...mas(carta, i) };
+  return htmlMetadatos(ajustes, {
+    ruta, titulo: i.t(`buscadores.${clave}_titulo`, valores), descripcion: i.t(`buscadores.${clave}`, valores), foto: foto(i),
+  }, i);
+};
+const enMinusculas = ({ categorias }, i) =>
+  ({ categorias: categorias.map((c) => i.campo(c.nombre).texto.toLocaleLowerCase('es')).join(', ') });
 const METADATOS = {
-  'index.html': ({ bar }) => ({
-    ruta: '',
-    titulo: `${bar.nombre} | Gastrobar en ${bar.localidad}: pintxos y raciones`,
-    descripcion: `Gastrobar en ${bar.localidad}, ${bar.provincia}. Pintxos de barra, raciones y hamburguesas. Premio José Corcuera 2023 por nuestro bacalao. Mira la carta y reserva mesa en ${bar.nombre}.`,
-    foto: FOTO_BARRA,
-  }),
-  'carta.html': ({ bar }, { categorias }) => ({
-    ruta: 'carta.html',
-    titulo: `Carta de ${bar.nombre} | Pintxos y raciones en ${bar.localidad}`,
-    descripcion: `Carta con precios del gastrobar ${bar.nombre}, en ${bar.localidad}: ${categorias.map((c) => traducir(c.nombre).toLocaleLowerCase('es')).join(', ')}.`,
-    foto: { ruta: 'img/carta/raciones.jpg', ancho: 2000, alto: 1500, alt: 'Cucurucho de rebozados fritos con un cuenco de salsa blanca' },
-  }),
-  'galeria.html': ({ bar }) => ({
-    ruta: 'galeria.html',
-    titulo: `Galería de fotos | ${bar.nombre}, gastrobar en ${bar.localidad}`,
-    descripcion: `Fotos de la cocina y la barra de ${bar.nombre}, gastrobar en ${bar.localidad}: pintxos, raciones, ensaladas, tablas de quesos, pescados, guisos, postres y bebidas.`,
-    foto: { ruta: 'img/galeria/8.jpg', ancho: 2000, alto: 1500, alt: 'Plato de carne en salsa con patatas paja' },
-  }),
-  'sobre-nosotros.html': ({ bar }) => ({
-    ruta: 'sobre-nosotros.html',
-    titulo: `Sobre nosotros | ${bar.nombre}, gastrobar en ${bar.localidad}`,
-    descripcion: `Quiénes somos en ${bar.nombre}, gastrobar en ${bar.localidad}: un equipo joven con experiencia en cocina, producto cuidado y trato cercano. Conócenos y reserva mesa.`,
-    foto: FOTO_BARRA,
-  }),
-  'reservar.html': ({ bar, contacto }) => ({
-    ruta: 'reservar.html',
-    titulo: `Reservar mesa en ${bar.nombre} | Gastrobar en ${bar.localidad}`,
-    descripcion: `Reserva mesa para comer o cenar en ${bar.nombre}, gastrobar en ${bar.localidad} (${bar.calle}). Consulta cómo funciona o llámanos al ${contacto.telefono}.`,
-    foto: FOTO_BARRA,
-  }),
+  'index.html': metadatos('', 'portada', fotoBarra),
+  'carta.html': metadatos('carta.html', 'carta',
+    (i) => ({ ruta: 'img/carta/raciones.jpg', ancho: 2000, alto: 1500, alt: i.t('portada.foto_rebozados') }), enMinusculas),
+  'galeria.html': metadatos('galeria.html', 'galeria',
+    (i) => ({ ruta: 'img/galeria/8.jpg', ancho: 2000, alto: 1500, alt: i.t('portada.foto_carne') })),
+  'sobre-nosotros.html': metadatos('sobre-nosotros.html', 'nosotros', fotoBarra),
+  'reservar.html': metadatos('reservar.html', 'reservar', fotoBarra),
 };
 
-function htmlMetadatos(ajustes, carta, pagina) {
-  const { ruta, titulo, descripcion, foto } = METADATOS[pagina](ajustes, carta);
-  const meta = (atributo, nombre, valor) => `  <meta ${atributo}="${nombre}" content="${escapar(valor)}">`;
-  const url = `${DOMINIO}/${ruta}`;
-  const imagen = `${DOMINIO}/${foto.ruta}`;
-  return [
-    `  <title>${escapar(titulo)}</title>`,
-    meta('name', 'description', descripcion),
-    `  <link rel="canonical" href="${url}">`,
-    '',
-    meta('property', 'og:type', 'website'),
-    meta('property', 'og:site_name', ajustes.bar.nombre),
-    meta('property', 'og:locale', 'es_ES'),
-    meta('property', 'og:url', url),
-    meta('property', 'og:title', titulo),
-    meta('property', 'og:description', descripcion),
-    meta('property', 'og:image', imagen),
-    meta('property', 'og:image:width', foto.ancho),
-    meta('property', 'og:image:height', foto.alto),
-    meta('property', 'og:image:alt', foto.alt),
-    meta('name', 'twitter:card', 'summary_large_image'),
-    meta('name', 'twitter:title', titulo),
-    meta('name', 'twitter:description', descripcion),
-    meta('name', 'twitter:image', imagen),
-    meta('name', 'twitter:image:alt', foto.alt),
-  ].join('\n');
-}
-
 // ---------- Datos estructurados del restaurante ----------
-function jsonldRestaurante({ contacto, bar, horario }) {
+function jsonldRestaurante({ contacto, bar, horario }, carta, textos, fotos, i) {
   const { direccion, ...geo } = COORDENADAS;
   const especificacion = agruparHorario(horario).flatMap(({ schema, tramos }) =>
     // Abrir y cerrar a las 00:00 es la forma de decir a Google que ese día está cerrado.
@@ -107,149 +79,66 @@ function jsonldRestaurante({ contacto, bar, horario }) {
     '@type': 'Restaurant',
     '@id': `${DOMINIO}/#restaurante`,
     name: bar.nombre,
-    description: `Gastrobar en ${bar.localidad} con pintxos, raciones, hamburguesas y vinos.`,
-    url: `${DOMINIO}/`,
+    description: i.t('buscadores.restaurante', { localidad: bar.localidad }),
+    url: i.url(''),
     image: ['11', '8', '15'].map((n) => `${DOMINIO}/img/galeria/${n}.jpg`),
     logo: `${DOMINIO}/img/logo.png`,
     telephone: contacto.telefono.replace(/ /g, ''),
     email: contacto.email,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: bar.calle,
-      postalCode: bar.codigo_postal,
-      addressLocality: bar.localidad,
-      addressRegion: bar.provincia,
-      addressCountry: 'ES',
-    },
+    address: direccionPostal(bar),
     ...(direccionCorta(bar) === direccion && { geo: { '@type': 'GeoCoordinates', ...geo } }),
     ...(especificacion.length && { openingHoursSpecification: especificacion }),
-    servesCuisine: ['Pintxos', 'Raciones', 'Hamburguesas'],
-    hasMenu: `${DOMINIO}/carta.html`,
+    servesCuisine: [1, 2, 3].map((n) => i.t(`buscadores.cocina_${n}`)),
+    hasMenu: i.url('carta.html'),
     acceptsReservations: true,
-    award: 'Premio José Corcuera 2023',
+    award: i.t('portada.premio'),
   });
 }
 
-// ---------- Trozos de página ----------
-// La página 404 se sirve desde cualquier dirección: sus rutas empiezan por "/".
-const htmlMarca = ({ bar }, raiz = '') =>
-  `      <a class="marca" href="${raiz}index.html"><img src="${raiz}img/logo.png" alt="" width="336" height="214" decoding="async">${escapar(bar.nombre)}</a>`;
-
-const htmlPie = ({ contacto, bar }) => [
-  '      <address>',
-  `        <div><strong>${escapar(bar.nombre)}</strong> · ${escapar(direccionCorta(bar))}</div>`,
-  `        ${htmlTelefono(contacto.telefono)}`,
-  `        <a href="mailto:${escapar(contacto.email)}">${escapar(contacto.email)}</a>`,
-  '      </address>',
-].join('\n');
-
-const icono = (trazos) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${trazos}</svg>`;
-const ICONO_LUGAR = icono('<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>');
-const ICONO_TELEFONO = icono('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>');
-const ICONO_EMAIL = icono('<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>');
-
-function htmlHorario(horario) {
-  if (!horario) return [];
-  const horas = (tramos) => tramos.map(({ abre, cierra }) => `${abre}-${cierra}`).join(' y ') || 'cerrado';
-  return [
-    '        <div class="horario">',
-    '          <h3>Horario</h3>',
-    '          <ul role="list">',
-    ...agruparHorario(horario).map(({ dias, tramos }) => `            <li>${dias}: ${horas(tramos)}</li>`),
-    '          </ul>',
-    '        </div>',
-  ];
-}
-
-function htmlDonde({ contacto, bar, horario }) {
-  const direccion = direccionCompleta(bar);
-  return [
-    '        <address class="contacto">',
-    `          <span>${ICONO_LUGAR}${escapar(direccion)}</span>`,
-    `          <a href="${enlaceTelefono(contacto.telefono)}">${ICONO_TELEFONO}${escapar(contacto.telefono)}</a>`,
-    `          <a href="mailto:${escapar(contacto.email)}">${ICONO_EMAIL}${escapar(contacto.email)}</a>`,
-    '        </address>',
-    ...htmlHorario(horario),
-    `        <p><a class="enlace" href="https://www.google.com/maps/dir/?api=1&amp;destination=${escapar(encodeURIComponent(direccion))}" rel="noopener">Cómo llegar</a></p>`,
-  ].join('\n');
-}
-
 // ---------- Portada ----------
-const htmlFranja = ({ contacto, bar }) => [
-  '      <address class="franja">',
-  `        <span>${ICONO_LUGAR}${escapar(bar.calle)} · ${escapar(bar.localidad)}</span>`,
-  `        <a href="${enlaceTelefono(contacto.telefono)}">${ICONO_TELEFONO}${escapar(contacto.telefono)}</a>`,
-  `        <a class="solo-escritorio" href="mailto:${escapar(contacto.email)}">${ICONO_EMAIL}${escapar(contacto.email)}</a>`,
-  '      </address>',
-].join('\n');
-
-const UNIDADES = [
-  'cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce',
-  'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiún', 'veintidós', 'veintitrés',
-  'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve',
-];
-const DECENAS = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-
-// Con letra hasta 99, para abrir frase ("Cincuenta platos"); a partir de ahí, con cifras.
-function numeroConLetra(n) {
-  if (n > 99) return String(n);
-  const unidades = n % 10;
-  const texto = UNIDADES[n] ?? DECENAS[Math.floor(n / 10)] + (unidades ? ` y ${UNIDADES[unidades]}` : '');
-  return texto[0].toUpperCase() + texto.slice(1);
-}
-
 // El recuento incluye los vinos, por eso la frase los nombra.
-function htmlRecuento(ajustes, { categorias }) {
+function htmlRecuento(ajustes, { categorias }, textos, fotos, i) {
   const total = categorias.reduce((suma, { platos }) => suma + platos.length, 0);
-  return `        <p class="parrafo">${numeroConLetra(total)} platos y vinos, entre pintxos de barra, raciones para compartir y cocina de siempre.</p>`;
+  return `        <p class="parrafo">${i.html('portada.recuento', { numero: i.enLetra(total) })}</p>`;
 }
 
-const FLECHA = icono('<path d="M5 12h14M13 6l6 6-6 6"/>');
-const htmlCategorias = (ajustes, { categorias }) => [
+const htmlCategorias = (ajustes, { categorias }, textos, fotos, i) => [
   '      <ul class="categorias" role="list">',
   ...categorias.map(({ id, nombre, platos }) => {
-    const minimo = enEuros(Math.min(...platos.map((p) => p.precio)));
-    return `        <li data-entrada><a href="carta.html#${escapar(id)}"><span class="nombre">${escapar(traducir(nombre))}</span> <span class="desde">desde ${minimo}${FLECHA}</span></a></li>`;
+    const { texto, marca } = i.campo(nombre);
+    const desde = i.html('portada.desde', { precio: enEuros(Math.min(...platos.map((p) => p.precio))) });
+    return `        <li data-entrada><a href="carta.html#${escapar(id)}"><span class="nombre"${marca}>${escapar(texto)}</span> <span class="desde">${desde}${FLECHA}</span></a></li>`;
   }),
   '      </ul>',
 ].join('\n');
 
-const htmlLlamar = ({ contacto }) =>
-  `          <a class="enlace" href="${enlaceTelefono(contacto.telefono)}">o llama al ${escapar(contacto.telefono)}</a>`;
-
-// ---------- Barra fija del móvil ----------
-// "Llamar" va primero: si js/barra.js quita "Reservar", se ensancha sin moverse de sitio.
-const htmlBarra = ({ contacto }) => [
-  '  <nav class="barra-movil" aria-label="Llamar o reservar">',
-  `    <a class="boton" href="${enlaceTelefono(contacto.telefono)}">Llamar</a>`,
-  '    <a class="boton boton-principal" href="reservar.html">Reservar</a>',
-  '  </nav>',
-].join('\n');
-
 // ---------- Sobre nosotros ----------
-const htmlPresentacion = (ajustes, carta, { presentacion }) => `      <p>${escapar(presentacion)}</p>`;
+function htmlPresentacion(ajustes, carta, { presentacion }, fotos, i) {
+  const { texto, marca } = i.campo(presentacion);
+  return `      <p${marca}>${escapar(texto)}</p>`;
+}
 
 // Solo la primera foto se carga de entrada. El lado de cada foto en escritorio lo decide el CSS.
-function htmlHistoria({ imagen, imagen_alt: alt, antetitulo, titulo, texto }, posicion) {
+function htmlHistoria({ imagen, ...bloque }, posicion, i) {
   const { ancho, alto } = medidasFoto(imagen);
+  const [alt, antetitulo, titulo, texto] = ['imagen_alt', 'antetitulo', 'titulo', 'texto'].map((campo) => i.campo(bloque[campo]));
   const carga = posicion === 0 ? '' : ' loading="lazy"';
   return [
     '      <section class="historia">',
-    `        <img class="foto" src="${escapar(imagen)}" alt="${escapar(alt)}" width="${ancho}" height="${alto}"${carga} decoding="async" data-entrada>`,
+    `        <img class="foto" src="${escapar(i.recurso(imagen))}" alt="${escapar(alt.texto)}"${alt.marca} width="${ancho}" height="${alto}"${carga} decoding="async" data-entrada>`,
     '        <div data-entrada>',
-    `          <p class="antetitulo">${escapar(antetitulo)}</p>`,
-    `          <h2>${escapar(titulo)}</h2>`,
-    `          <p class="parrafo">${escapar(texto)}</p>`,
+    `          <p class="antetitulo"${antetitulo.marca}>${escapar(antetitulo.texto)}</p>`,
+    `          <h2${titulo.marca}>${escapar(titulo.texto)}</h2>`,
+    `          <p class="parrafo"${texto.marca}>${escapar(texto.texto)}</p>`,
     '        </div>',
     '      </section>',
   ].join('\n');
 }
 
-function htmlHistorias(ajustes, carta, { bloques }) {
+function htmlHistorias(ajustes, carta, { bloques }, fotos, i) {
   const visibles = bloques.filter((b) => b.visible);
   if (!visibles.length) return '';
-  return ['    <div class="historias contenedor">', ...visibles.map(htmlHistoria), '    </div>'].join('\n');
+  return ['    <div class="historias contenedor">', ...visibles.map((b, n) => htmlHistoria(b, n, i)), '    </div>'].join('\n');
 }
 
 // ---------- Galería ----------
@@ -269,138 +158,192 @@ export function formasGaleria(total) {
 
 // Cada miniatura lleva a la foto grande. Las cinco primeras, que se ven al abrir la página, se cargan de entrada.
 // Las que destacan llevan también la foto grande, porque la miniatura se vería borrosa a ese tamaño.
-function htmlFotoGaleria({ imagen, ancho: anchoGrande, miniatura, miniatura_ancho: ancho, miniatura_alto: alto, descripcion }, posicion, forma) {
+function htmlFotoGaleria({ imagen, ancho: anchoGrande, miniatura, miniatura_ancho: ancho, miniatura_alto: alto, descripcion }, posicion, forma, i) {
+  const { texto, marca } = i.campo(descripcion);
   const carga = posicion === 0 ? ' fetchpriority="high"' : posicion < 5 ? '' : ' loading="lazy"';
-  const nombre = descripcion ? '' : ` aria-label="Ver la foto ${posicion + 1} en grande"`; // Un enlace no puede quedarse sin nombre.
+  const nombre = texto ? '' : ` aria-label="${i.html('galeria.ver_foto', { numero: posicion + 1 })}"`; // Un enlace no puede quedarse sin nombre.
   // En "sizes" va el ancho de la foto entera, antes de recortarla a su celda.
   const sizes = forma === 'panoramica' ? '(min-width: 1280px) 1120px, 92vw' : '(min-width: 1280px) 740px, (min-width: 700px) 60vw, 92vw';
-  const tamanos = forma ? ` srcset="${escapar(miniatura)} ${ancho}w, ${escapar(imagen)} ${anchoGrande}w" sizes="${sizes}"` : '';
-  const leyenda = descripcion ? `<span class="leyenda" aria-hidden="true">${escapar(descripcion)}</span>` : ''; // Lo mismo que el alt.
-  return `      <li${forma && ` class="${forma}"`} data-entrada><a href="${escapar(imagen)}"${nombre}><img class="foto" src="${escapar(miniatura)}"${tamanos} alt="${escapar(descripcion)}" width="${ancho}" height="${alto}"${carga} decoding="async">${leyenda}</a></li>`;
+  const tamanos = forma ? ` srcset="${escapar(i.recurso(miniatura))} ${ancho}w, ${escapar(i.recurso(imagen))} ${anchoGrande}w" sizes="${sizes}"` : '';
+  const leyenda = texto ? `<span class="leyenda"${marca} aria-hidden="true">${escapar(texto)}</span>` : ''; // Lo mismo que el alt.
+  return `      <li${forma && ` class="${forma}"`} data-entrada><a href="${escapar(i.recurso(imagen))}"${nombre}><img class="foto" src="${escapar(i.recurso(miniatura))}"${tamanos} alt="${escapar(texto)}"${marca} width="${ancho}" height="${alto}"${carga} decoding="async">${leyenda}</a></li>`;
 }
 
-function htmlGaleria(ajustes, carta, textos, { fotos }) {
+function htmlGaleria(ajustes, carta, textos, { fotos }, i) {
   const formas = formasGaleria(fotos.length);
-  return ['    <ul class="galeria contenedor" role="list">', ...fotos.map((foto, i) => htmlFotoGaleria(foto, i, formas[i])), '    </ul>'].join('\n');
+  return ['    <ul class="galeria contenedor" role="list">', ...fotos.map((foto, n) => htmlFotoGaleria(foto, n, formas[n], i)), '    </ul>'].join('\n');
 }
 
 // ---------- Reservar ----------
-const htmlSinJavaScript = ({ contacto }) =>
-  `        <noscript><p class="aviso">Para reservar, llámanos al ${htmlTelefono(contacto.telefono)}.</p></noscript>`;
-const htmlCerradas = ({ contacto }) =>
-  `        <p class="aviso" id="aviso-cerradas" role="status" tabindex="-1" hidden>Ahora mismo no admitimos reservas por la web. Llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
-const htmlConsentimiento = ({ bar }) =>
-  `            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>Acepto que ${escapar(bar.nombre)} guarde mi nombre, mi teléfono y mi email, si lo dejo, para gestionar esta reserva.</span></label>`;
-const htmlAvisoCumple = ({ bar }) =>
-  `              <label class="consentimiento"><input type="checkbox" id="cumple_aviso" name="cumple_aviso"><span>Quiero que ${escapar(bar.nombre)} me escriba por mi cumpleaños. Puedes darte de baja cuando quieras.</span></label>`;
-const htmlSinServicio = ({ contacto }) =>
-  `          <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>Las reservas por la web estarán disponibles pronto. Mientras tanto, llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
+const conTelefono = (clave, { contacto }, i) => i.html(clave, { telefono: htmlTelefono(contacto.telefono) });
+const conBar = (clave, { bar }, i) => i.html(clave, { bar: escapar(bar.nombre) });
+
+const htmlCerradas = (ajustes, i) =>
+  `        <p class="aviso" id="aviso-cerradas" role="status" tabindex="-1" hidden>${conTelefono('formularios.sin_reservas', ajustes, i)}</p>`;
+const htmlAvisoCumple = (ajustes, i) =>
+  `              <label class="consentimiento"><input type="checkbox" id="cumple_aviso" name="cumple_aviso"><span>${conBar('reservar.cumple_aviso', ajustes, i)}</span></label>`;
+const htmlSinServicio = (ajustes, i) =>
+  `          <p class="aviso" id="aviso-reserva" role="status" tabindex="-1" hidden>${conTelefono('reservar.sin_servicio', ajustes, i)}</p>`;
+const htmlOpcionesMes = (i) => Array.from({ length: 12 }, (_, n) => {
+  const mes = i.html(`fechas.mes_${n + 1}`);
+  return `<option value="${n + 1}">${mes[0].toUpperCase()}${mes.slice(1)}</option>`;
+}).join('');
 
 // ---------- Enlaces de los emails y privacidad ----------
 // Sin metadatos para buscadores ni redes: estas páginas llevan noindex y no se comparten.
-const soloTitulo = (titulo) => ({ bar }) => `  <title>${titulo} | ${escapar(bar.nombre)}</title>`;
-const htmlLlamanos = ({ contacto }) => `        <p id="llamar" hidden>Llámanos al ${htmlTelefono(contacto.telefono)}.</p>`;
-const htmlSinJavaScriptEnlace = ({ contacto }) =>
-  `        <noscript><p class="aviso">Esta página necesita JavaScript. Si no puedes activarlo, llámanos al ${htmlTelefono(contacto.telefono)}.</p></noscript>`;
-const htmlBajaDe = ({ bar }) =>
-  `        <p class="entradilla">Si te das de baja, ${escapar(bar.nombre)} dejará de escribirte por tu cumpleaños y borrará la fecha.</p>`;
-const htmlResponsable = ({ bar }) => `        <p>Los datos los recoge ${escapar(bar.nombre)}, en ${escapar(direccionCompleta(bar))}.</p>`;
-const htmlPedirBorrado = ({ contacto }) =>
-  `        <p>Puedes pedir que te digamos qué datos tuyos tenemos, que los corrijamos o que los borremos. Llámanos al ${htmlTelefono(contacto.telefono)} o escríbenos a <a href="mailto:${escapar(contacto.email)}">${escapar(contacto.email)}</a>.</p>`;
+const soloTitulo = (ruta, clave) => ({ bar }, i) =>
+  [`  <title>${i.html(clave)} | ${escapar(bar.nombre)}</title>`, ...htmlAlternativas(i, ruta)].join('\n');
+const htmlLlamanos = (ajustes, i) => `        <p id="llamar" hidden>${conTelefono('comun.llamanos', ajustes, i)}</p>`;
+const htmlSinJavaScriptEnlace = (ajustes, i) => `        <noscript><p class="aviso">${conTelefono('enlaces.sin_javascript', ajustes, i)}</p></noscript>`;
+const htmlBajaDe = (ajustes, i) => `        <p class="entradilla">${conBar('enlaces.baja_de', ajustes, i)}</p>`;
+const htmlResponsable = ({ bar }, i) =>
+  `        <p>${i.html('privacidad.responsable', { bar: escapar(bar.nombre), direccion: escapar(direccionCompleta(bar)) })}</p>`;
+const htmlPedirBorrado = ({ contacto }, i) => `        <p>${i.html('privacidad.borrar_texto', {
+  telefono: htmlTelefono(contacto.telefono), email: `<a href="mailto:${escapar(contacto.email)}">${escapar(contacto.email)}</a>`,
+})}</p>`;
 
 // ---------- Páginas ----------
-// Qué función escribe cada bloque marcado de cada página. Reciben los ajustes, la carta sin los platos ocultos, los textos y la galería.
-const comunes = (pagina) => ({ metadatos: (a, carta) => htmlMetadatos(a, carta, pagina), marca: (a) => htmlMarca(a), pie: htmlPie });
+// Los trozos que las plantillas piden con {{nombre}}. Los que van en todas las páginas.
+const PIEZAS = {
+  idioma: (ajustes, pagina, i) => i.codigo,
+  raiz: (ajustes, pagina, i) => i.recurso(''),
+  carpeta: (ajustes, pagina, i) => i.carpeta,
+  guion_comun: (ajustes, pagina, i) => htmlGuionComun(i),
+  cabecera: (ajustes, pagina, i) => htmlCabecera(ajustes, pagina, i, { conMarcas: true }),
+  pie: (ajustes, pagina, i) => htmlPie(ajustes, i, { conMarcas: true }),
+  ver_entera: (ajustes, pagina, i) => porAncho(i.html('portada.ver_entera'), { movil: 'solo-movil', escritorio: 'solo-escritorio' }),
+  opciones_mes: (ajustes, pagina, i) => htmlOpcionesMes(i),
+};
+
+// Qué función escribe cada bloque marcado de cada página. Reciben los ajustes, la carta sin los platos ocultos, los textos, la
+// galería y el idioma; con "solo", los ajustes y el idioma.
+const solo = (escribir) => (ajustes, carta, textos, fotos, i) => escribir(ajustes, i);
+const entradilla = (sangria, clave) => solo(({ bar }, i) => `${sangria}<p class="entradilla">${i.html(clave, { localidad: escapar(bar.localidad) })}</p>`);
 const BLOQUES = {
   'index.html': {
-    ...comunes('index.html'),
+    metadatos: METADATOS['index.html'],
     'restaurante-jsonld': jsonldRestaurante,
-    antetitulo: ({ bar }) => `        <p class="antetitulo">Gastrobar en ${escapar(bar.localidad)}</p>`,
-    franja: htmlFranja,
+    antetitulo: solo(({ bar }, i) => `        <p class="antetitulo">${i.html('portada.antetitulo', { localidad: escapar(bar.localidad) })}</p>`),
+    franja: solo(htmlFranja),
     recuento: htmlRecuento,
     categorias: htmlCategorias,
-    llamar: htmlLlamar,
-    donde: htmlDonde,
-    barra: htmlBarra,
+    llamar: solo(htmlLlamar),
+    donde: solo(htmlDonde),
+    barra: solo(htmlBarra),
   },
   'carta.html': {
-    ...comunes('carta.html'),
-    entradilla: ({ bar }) => `        <p class="entradilla">Pintxos de barra, raciones para compartir y platos de cocina, hechos al momento en nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
-    barra: htmlBarra,
+    metadatos: METADATOS['carta.html'],
+    entradilla: entradilla('        ', 'carta.entradilla'),
+    barra: solo(htmlBarra),
   },
   'galeria.html': {
-    ...comunes('galeria.html'),
-    entradilla: ({ bar }) => `      <p class="entradilla">Pintxos, raciones y platos de nuestro gastrobar de ${escapar(bar.localidad)}.</p>`,
+    metadatos: METADATOS['galeria.html'],
+    entradilla: entradilla('      ', 'galeria.entradilla'),
     galeria: htmlGaleria,
-    barra: htmlBarra,
+    barra: solo(htmlBarra),
   },
   'sobre-nosotros.html': {
-    ...comunes('sobre-nosotros.html'),
+    metadatos: METADATOS['sobre-nosotros.html'],
     presentacion: htmlPresentacion,
     historias: htmlHistorias,
-    llamar: htmlLlamar,
-    barra: htmlBarra,
+    llamar: solo(htmlLlamar),
+    barra: solo(htmlBarra),
   },
   'reservar.html': {
-    ...comunes('reservar.html'),
-    'sin-javascript': htmlSinJavaScript,
-    cerradas: htmlCerradas,
-    'aviso-cumple': htmlAvisoCumple,
-    consentimiento: htmlConsentimiento,
-    'sin-servicio': htmlSinServicio,
-    donde: htmlDonde,
+    metadatos: METADATOS['reservar.html'],
+    'sin-javascript': solo((ajustes, i) => htmlSinJavaScript(ajustes, 'reservar.sin_javascript', i)),
+    cerradas: solo(htmlCerradas),
+    'aviso-cumple': solo(htmlAvisoCumple),
+    consentimiento: solo(htmlConsentimiento),
+    'sin-servicio': solo(htmlSinServicio),
+    donde: solo(htmlDonde),
   },
   'cancelar.html': {
-    metadatos: soloTitulo('Cancelar la reserva'),
-    marca: (a) => htmlMarca(a),
-    'sin-javascript': htmlSinJavaScriptEnlace,
-    llamanos: htmlLlamanos,
-    pie: htmlPie,
+    metadatos: solo(soloTitulo('cancelar.html', 'enlaces.titulo_cancelar')),
+    'sin-javascript': solo(htmlSinJavaScriptEnlace),
+    llamanos: solo(htmlLlamanos),
   },
   'baja.html': {
-    metadatos: soloTitulo('Darse de baja'),
-    marca: (a) => htmlMarca(a),
-    'baja-de': htmlBajaDe,
-    'sin-javascript': htmlSinJavaScriptEnlace,
-    llamanos: htmlLlamanos,
-    pie: htmlPie,
+    metadatos: solo(soloTitulo('baja.html', 'enlaces.titulo_baja')),
+    'baja-de': solo(htmlBajaDe),
+    'sin-javascript': solo(htmlSinJavaScriptEnlace),
+    llamanos: solo(htmlLlamanos),
   },
   'privacidad.html': {
-    metadatos: soloTitulo('Política de privacidad'),
-    marca: (a) => htmlMarca(a),
-    responsable: htmlResponsable,
-    'pedir-borrado': htmlPedirBorrado,
-    pie: htmlPie,
+    metadatos: solo(soloTitulo('privacidad.html', 'privacidad.titulo')),
+    responsable: solo(htmlResponsable),
+    'pedir-borrado': solo(htmlPedirBorrado),
   },
   '404.html': {
-    metadatos: ({ bar }) => `  <title>Página no encontrada | ${escapar(bar.nombre)}</title>`,
-    marca: (a) => htmlMarca(a, '/'),
+    metadatos: solo(({ bar }, i) => `  <title>${i.html('buscadores.no_encontrada')} | ${escapar(bar.nombre)}</title>`),
+    marca: solo((ajustes, i) => htmlMarca(ajustes, i, '/')), // Se sirve desde cualquier dirección: sus rutas empiezan por "/".
   },
 };
 
-const CON_MARCAS = Object.keys(BLOQUES);
-export const paginasDe = (carta) => [...CON_MARCAS, ...paginasImpresion(carta)];
+const CON_PLANTILLA = Object.keys(BLOQUES);
+const paginasDeUnIdioma = (carta) => [...CON_PLANTILLA, ...PAGINAS_PROPIAS, ...paginasImpresion(carta)];
+// Además de las páginas, los dos guiones que llevan los textos que pinta el JavaScript.
+const GUION_COMUN = 'js/comun.js';
+const GUION_EUSKERA = 'eu/js/textos.js';
+// Todas las que puede haber. Las de eu/ solo existen con el euskera encendido; el mapa del sitio es uno para los dos idiomas.
+export const paginasDe = (carta) => [
+  ...paginasDeUnIdioma(carta), GUION_COMUN,
+  ...paginasDeUnIdioma(carta).filter((p) => p.endsWith('.html')).map((p) => `${EN_EUSKERA}${p}`), GUION_EUSKERA,
+];
 
-// "originales" es { 'index.html': texto, ... }, con las páginas de paginasDe(carta); las de imprimir/ pueden faltar (null).
-// Devuelve lo mismo con las páginas actualizadas, sin escribirlas.
-export function generarPaginas({ carta, ajustes, textos, galeria }, originales) {
-  const publicos = validarPublicos(ajustes);
-  const publicados = validarTextos(textos);
-  const fotos = validarGaleria(galeria);
-  const visible = soloVisibles(carta);
-  const conMarcas = CON_MARCAS.map((pagina) => {
-    let html = originales[pagina].replaceAll('\r\n', '\n');
-    for (const [bloque, escribir] of Object.entries(BLOQUES[pagina])) {
-      html = reemplazar(html, bloque, escribir(publicos, visible, publicados, fotos), pagina);
-    }
-    // El nombre del bar sale siempre de los ajustes.
-    if (pagina === 'carta.html') html = generarCarta({ ...carta, bar: publicos.bar.nombre }, html);
-    return [pagina, html];
+const leerPlantilla = (pagina) => readFileSync(join(TOOLS, 'plantillas', pagina), 'utf8').replaceAll('\r\n', '\n');
+
+function escribirPlantilla(pagina, { publicos, carta, visible, publicados, fotos, propias, sugerencias }, hoy, i) {
+  let html = leerPlantilla(pagina).replace(/\{\{([\w.-]+)\}\}/g, (_, nombre) => {
+    if (nombre.includes('.')) return i.html(nombre);
+    if (!Object.hasOwn(PIEZAS, nombre)) throw new Error(`tools/plantillas/${pagina}: no existe la pieza {{${nombre}}}.`);
+    return PIEZAS[nombre](publicos, pagina, i);
   });
-  const paginas = [...conMarcas, ...Object.entries(generarImpresion(carta, publicos))];
+  for (const [bloque, escribir] of Object.entries(BLOQUES[pagina])) {
+    html = reemplazar(html, bloque, escribir(publicos, visible, publicados, fotos, i), pagina);
+  }
+  // El nombre del bar sale siempre de los ajustes.
+  if (pagina === 'carta.html') html = generarCarta({ ...carta, bar: publicos.bar.nombre }, html, i);
+  return conEnlaces(conSugerencias(html, pagina, sugerencias, hoy, i), pagina, propias, i);
+}
+
+const enUnIdioma = (datos, hoy, i) => ({
+  ...Object.fromEntries(CON_PLANTILLA.map((pagina) => [pagina, escribirPlantilla(pagina, datos, hoy, i)])),
+  ...generarPropias(datos.propias, datos.publicos, hoy, i),
+  ...generarImpresion(datos.carta, datos.publicos, i),
+});
+
+// El JavaScript de todas las páginas lleva los textos en castellano dentro de js/comun.js, entre estas dos marcas.
+const textosEnGuion = (i, asignar) => `window.TEXTOS ${asignar} ${JSON.stringify(textosDelNavegador(i), null, 2)};`;
+function ponerTextos(guion) {
+  const marcas = /\/\* textos:inicio[^]*?\*\/\n[^]*?\/\* textos:fin \*\//;
+  if (!marcas.test(guion ?? '')) throw new Error('Faltan las marcas de los textos en web/js/comun.js.');
+  const [inicio] = guion.match(/\/\* textos:inicio[^]*?\*\//);
+  return guion.replace(marcas, () => `${inicio}\n${textosEnGuion(CASTELLANO, '??=')}\n/* textos:fin */`);
+}
+
+// "originales" es { 'index.html': texto o null, ... }, con lo que hay ahora en las páginas de paginasDe(carta): de ahí sale
+// js/comun.js, y si los saltos de línea son los de Windows. "hoy" es la fecha en el bar: de ella depende qué se ve en la agenda y fuera de carta.
+// Devuelve las páginas nuevas, sin escribirlas. Las que no tienen que existir van con null.
+export function generarPaginas({ carta, ajustes, textos, galeria, paginas: propias, euskera, sugerencias = [] }, originales, hoy = ahoraEnElBar().fecha) {
+  const publicos = validarPublicos(ajustes);
+  const datos = {
+    publicos, carta, visible: soloVisibles(carta), publicados: validarTextos(textos), fotos: validarGaleria(galeria), propias: validarPaginas(propias), sugerencias,
+  };
+  const conOtros = publicos.idiomas.euskera;
+  const eu = conOtros ? crearIdioma('eu', { conOtros, correcciones: euskera.textos }) : null;
+  const nuevas = {
+    ...Object.fromEntries(paginasDe(carta).map((pagina) => [pagina, null])),
+    ...enUnIdioma(datos, hoy, conOtros ? crearIdioma('es', { conOtros }) : CASTELLANO),
+    [GUION_COMUN]: ponerTextos(originales[GUION_COMUN]?.replaceAll('\r\n', '\n')),
+    ...(eu && {
+      ...Object.fromEntries(Object.entries(enUnIdioma(datos, hoy, eu)).filter(([p]) => p.endsWith('.html')).map(([p, html]) => [`${EN_EUSKERA}${p}`, html])),
+      [GUION_EUSKERA]: `// Lo escribe tools/generar-sitio.mjs: no lo cambies a mano.\n${textosEnGuion(eu, '=')}\n`,
+    }),
+  };
   // Cada página conserva sus saltos de línea: en Windows, git puede haberlos puesto como \r\n.
-  return Object.fromEntries(paginas.map(([pagina, html]) =>
-    [pagina, originales[pagina]?.includes('\r\n') ? html.replaceAll('\n', '\r\n') : html]));
+  return Object.fromEntries(Object.entries(nuevas).map(([pagina, html]) =>
+    [pagina, html && originales[pagina]?.includes('\r\n') ? html.replaceAll('\n', '\r\n') : html]));
 }
 
 export function ejecutar() {
@@ -409,11 +352,20 @@ export function ejecutar() {
   const carta = leerDatos('carta.json');
   const paginas = paginasDe(carta);
   const originales = Object.fromEntries(paginas.map((p) => [p, existsSync(join(WEB, p)) ? leer(p) : null]));
-  const datos = { carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json'), galeria: leerDatos('galeria.json') };
+  const datos = {
+    carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json'), galeria: leerDatos('galeria.json'), paginas: leerDatos('paginas.json'),
+    euskera: leerDatos('euskera.json'), sugerencias: existsSync(SUGERENCIAS) ? JSON.parse(readFileSync(SUGERENCIAS, 'utf8')) : [],
+  };
   const nuevas = generarPaginas(datos, originales);
   const cambiadas = paginas.filter((p) => nuevas[p] !== originales[p]);
-  mkdirSync(join(WEB, 'imprimir'), { recursive: true });
-  for (const pagina of cambiadas) writeFileSync(join(WEB, pagina), nuevas[pagina]);
+  for (const pagina of cambiadas) {
+    if (nuevas[pagina] === null) rmSync(join(WEB, pagina));
+    else {
+      mkdirSync(dirname(join(WEB, pagina)), { recursive: true });
+      writeFileSync(join(WEB, pagina), nuevas[pagina]);
+    }
+  }
+  quitarCarpetasVacias(WEB);
   console.log(cambiadas.length ? `Páginas actualizadas: ${cambiadas.join(', ')}.` : 'Sin cambios: las páginas ya están al día.');
 }
 

@@ -10,5 +10,8 @@
     "localidad": "Errenteria",
     "provincia": "Gipuzkoa"
   },
-  "horario": null
+  "horario": null,
+  "idiomas": {
+    "euskera": false
+  }
 }

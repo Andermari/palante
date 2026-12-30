@@ -113,6 +113,14 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .navegacion a:hover, .navegacion a[aria-current] { text-decoration: underline 1px; text-underline-offset: 6px; }
 .navegacion .completa { display: none; }
 
+/* "ES / EU": solo existe con la web en los dos idiomas. En el móvil, junto al botón del menú; en escritorio, detrás del menú. */
+.idiomas { display: flex; align-items: center; margin-left: auto; font-size: 14px; font-weight: 500; color: var(--texto-2); }
+.idiomas > :is(a, [aria-current]) { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 44px; }
+.idiomas > [aria-current] { color: var(--texto); }
+.idiomas a { text-decoration: none; }
+.idiomas a:hover { color: var(--texto); text-decoration: underline 1px; text-underline-offset: 6px; }
+.menu-boton:has(~ .idiomas) { order: 1; }
+
 /* Sin JavaScript el menú se ve siempre. */
 @media (scripting: none) {
   .menu-boton { display: none; }
@@ -337,6 +345,53 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .historia .foto { aspect-ratio: 4 / 5; }
 .historia > div { display: flex; flex-direction: column; gap: 16px; padding-top: 20px; overflow-wrap: anywhere; }
 
+/* ---------- Grupos, Agenda y Bonos ---------- */
+/* Las escribe tools/generar-paginas.mjs. La cabecera es la de "Sobre nosotros", con el titular más pequeño: lo escribe el bar
+   y puede llevar palabras largas. */
+.pagina-cabecera { padding-bottom: 32px; }
+.pagina-cabecera h1 { font-size: clamp(32px, 10.4vw, 48px); overflow-wrap: break-word; }
+.pagina-foto .foto { aspect-ratio: 4 / 3; }
+
+.ofertas { padding-top: 56px; }
+.ofertas > ul { margin-top: 20px; border-top: 1px solid var(--texto); }
+.oferta { display: flex; flex-direction: column; gap: 12px; padding-block: 24px; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+.oferta h3 { font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+.oferta-nombre p, .oferta-incluye p, .oferta-precio span { font-size: 14px; line-height: 1.45; color: var(--texto-2); }
+.oferta-nombre p { margin-top: 6px; }
+.oferta-precio strong { font-size: 32px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.oferta-precio span { white-space: nowrap; }
+.oferta-incluye li { padding-block: 4px; line-height: 1.5; }
+.oferta-incluye p { margin-top: 10px; }
+
+.apartado { display: flex; flex-direction: column; gap: 16px; padding-top: 56px; overflow-wrap: anywhere; }
+.apartado > div { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.apartado .boton { align-self: flex-start; }
+.pagina-contacto { padding-bottom: 56px; }
+
+.pide-presupuesto { padding-top: 24px; }
+.pide-presupuesto .titulo-pagina h2 { font-size: 36px; }
+
+.agenda { padding-bottom: 56px; }
+.agenda > ul { border-top: 1px solid var(--texto); }
+.entrada { display: flex; flex-direction: column; gap: 20px; padding-block: 28px; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+.entrada:last-child { border-bottom: 0; }
+.entrada .foto { aspect-ratio: 4 / 3; }
+.entrada-texto { display: flex; flex-direction: column; gap: 12px; }
+.entrada-fecha { font-size: 16px; line-height: 1.4; color: var(--texto-2); }
+.entrada-fecha strong { display: block; margin-bottom: 8px; font-size: 72px; font-weight: 500; line-height: 0.9; letter-spacing: -0.05em; color: var(--texto); }
+.entrada-fecha span { display: block; }
+.agenda-vacia { padding-block: 24px; border-top: 1px solid var(--texto); font-size: 17px; color: var(--texto-2); }
+
+/* "Hoy, fuera de carta" en la portada: solo los días que hay algo. En la carta usa el estilo de una sección sin foto. */
+.portada-fuera { padding-top: 48px; }
+.portada-fuera .platos { margin-top: 12px; padding: 0; border-top: 1px solid var(--texto); }
+.portada-fuera .enlace { margin-top: 8px; }
+
+/* Los enlaces a Grupos desde la portada y desde Reservar, solo con la página encendida. */
+.portada-grupos { display: flex; flex-direction: column; gap: 14px; padding-block: 40px; }
+.para-grupos { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: 15px; color: var(--texto-2); }
+.para-grupos .enlace { color: var(--texto); }
+
 /* ---------- Reservar ---------- */
 .reserva-lateral { display: flex; flex-direction: column; gap: 40px; padding-block: 40px; }
 .reserva-lateral section { display: flex; flex-direction: column; gap: 8px; }
@@ -443,6 +498,8 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .cabecera > .contenedor { padding: 18px var(--margen); }
   .marca { font-size: 19px; }
   .menu-boton { display: none; }
+  .navegacion:has(+ .idiomas) { margin-left: auto; }
+  .idiomas { margin-left: 24px; margin-right: -12px; font-size: 15px; }
   .navegacion, .abierta .navegacion { display: block; position: static; padding: 0; border: 0; }
   .navegacion ul { display: flex; align-items: center; gap: 36px; }
   .navegacion li + li { border: 0; }
@@ -460,6 +517,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 
   .pie > .contenedor { flex-direction: row; justify-content: space-between; align-items: center; gap: 32px; padding-block: 20px; }
   .pie-enlaces { flex: none; }
+  .pie-enlaces:has(> :nth-child(6)) { flex: 0 1 auto; justify-content: flex-end; } /* Con alguna página más, puede partirse. */
 
   .portada, .la-carta, .premio { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
   .portada { align-items: end; padding-block: 96px 40px; }
@@ -551,6 +609,40 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .historia .antetitulo { font-size: 16px; }
   .historia h2 { font-size: clamp(40px, 4.375vw, 56px); line-height: 1.02; letter-spacing: -0.035em; }
   .historia .parrafo { max-width: 520px; font-size: 19px; }
+
+  .pagina-cabecera, .pagina-cabecera:has(+ .mesa-hoy) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 48px; padding-block: 96px 64px; }
+  .pagina-cabecera h1 { font-size: clamp(48px, 5.6vw, 80px); }
+  .pagina-foto .foto { aspect-ratio: 16 / 7; }
+  .ofertas { padding-top: 120px; }
+  .ofertas > ul { margin-top: 36px; }
+  .oferta, .apartado, .portada-grupos { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
+  .oferta > div, .apartado > h2, .portada-grupos > h2 { grid-column: span 4; }
+  .apartado > div, .portada-grupos > div { grid-column: span 8; }
+  .oferta { align-items: baseline; padding-block: 36px; }
+  .oferta h3 { font-size: 28px; }
+  .oferta > .oferta-incluye { grid-area: 1 / 5 / auto / span 5; }
+  .oferta-incluye li { font-size: 18px; }
+  .oferta-precio { grid-area: 1 / 10 / auto / span 3; text-align: right; }
+  .oferta-precio strong { display: block; font-size: clamp(40px, 4.375vw, 56px); }
+  .oferta-precio span { display: block; margin-top: 8px; font-size: 16px; }
+  .apartado { padding-top: 120px; }
+  .pagina-contacto { padding-bottom: 128px; }
+  .pagina-contacto .boton { height: 52px; padding: 0 30px; }
+  .reserva.pide-presupuesto { padding-top: 120px; }
+  .pide-presupuesto .titulo-pagina h2 { font-size: clamp(40px, 4.375vw, 56px); line-height: 1.02; letter-spacing: -0.035em; }
+  .agenda { padding-bottom: 128px; }
+  .entrada { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr); column-gap: 24px; align-items: start; padding-block: 56px; }
+  .entrada-texto { gap: 20px; max-width: 560px; }
+  .entrada:not(.con-foto) .entrada-texto { grid-column: 2 / 4; }
+  .entrada-fecha strong { margin-bottom: 14px; font-size: clamp(88px, 9.4vw, 120px); }
+  .entrada-fecha { font-size: 18px; }
+  .agenda-vacia { padding-block: 40px; font-size: 20px; }
+  .portada-grupos { padding-block: 120px 0; }
+  .portada-fuera { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; padding-top: 96px; }
+  .portada-fuera > h2 { grid-column: span 4; }
+  .portada-fuera > div { grid-column: span 8; }
+  .portada-fuera .platos { margin: 0; }
+  .portada-grupos .parrafo { margin-bottom: 8px; }
 
   .reserva {
     display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(48px, 7.5vw, 96px);

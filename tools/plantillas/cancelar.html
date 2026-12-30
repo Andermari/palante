@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <!-- La dirección de esta página lleva un código secreto. Por eso no carga nada de otras webs (tampoco la fuente de Google)
+       y no dice de dónde viene quien sale por un enlace. -->
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/enlace.js" defer></script>
+  <script src="{{raiz}}js/cancelar.js" defer></script>
+</head>
+<body class="fuente-propia">
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <div class="gestion contenedor">
+        <h1>{{enlaces.titulo_cancelar}}</h1>
+        <!-- sin-javascript:inicio -->
+        <!-- sin-javascript:fin -->
+        <p class="entradilla" id="estado" role="status" tabindex="-1"></p>
+        <dl class="ficha" id="ficha" hidden>
+          <div><dt>{{enlaces.nombre}}</dt><dd id="f-nombre"></dd></div>
+          <div><dt>{{enlaces.dia}}</dt><dd id="f-dia"></dd></div>
+          <div><dt>{{enlaces.hora}}</dt><dd id="f-hora"></dd></div>
+          <div><dt>{{enlaces.comensales}}</dt><dd id="f-comensales"></dd></div>
+        </dl>
+        <a class="enlace" id="calendario" href="{{raiz}}calendario.ics" hidden>{{enlaces.al_calendario}}</a>
+        <button class="boton boton-negro" type="button" id="accion" hidden>{{enlaces.cancelar}}</button>
+        <!-- llamanos:inicio -->
+        <!-- llamanos:fin -->
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

@@ -1,28 +1,80 @@
 {
-  "presentacion": "Somos un equipo joven, con experiencia en cocina y mucha ilusión puesta en este proyecto. Cuidamos cada detalle, desde el producto hasta el ambiente de la barra, y el trato cercano es parte de la casa.",
+  "presentacion": {
+    "es": "Somos un equipo joven, con experiencia en cocina y mucha ilusión puesta en este proyecto. Cuidamos cada detalle, desde el producto hasta el ambiente de la barra, y el trato cercano es parte de la casa.",
+    "eu": "Talde gaztea gara, sukaldaritzan esperientzia duena eta proiektu hau ilusio handiz hartu duena. Xehetasun guztiak zaintzen ditugu, produktutik hasi eta barrako giroraino, eta tratu hurbila etxearen parte da.",
+    "de": "7dd6e755"
+  },
   "bloques": [
     {
       "imagen": "img/equipo/premio-bacalao.webp",
-      "imagen_alt": "Dos personas posan con un diploma ante un panel de patrocinadores",
-      "antetitulo": "Premio José Corcuera 2023",
-      "titulo": "El bacalao más tradicional",
-      "texto": "En 2023 recibimos el Premio José Corcuera al bacalao más tradicional. Lo cocinamos con la técnica de siempre y un toque propio, y sigue en la carta.",
+      "imagen_alt": {
+        "es": "Dos personas posan con un diploma ante un panel de patrocinadores",
+        "eu": "Bi pertsona, diploma batekin, babesleen panel baten aurrean",
+        "de": "8d963c34"
+      },
+      "antetitulo": {
+        "es": "Premio José Corcuera 2023",
+        "eu": "2023ko José Corcuera Saria",
+        "de": "4086bfae"
+      },
+      "titulo": {
+        "es": "El bacalao más tradicional",
+        "eu": "Bakailaorik tradizionalena",
+        "de": "4a369b6c"
+      },
+      "texto": {
+        "es": "En 2023 recibimos el Premio José Corcuera al bacalao más tradicional. Lo cocinamos con la técnica de siempre y un toque propio, y sigue en la carta.",
+        "eu": "2023an, bakailaorik tradizionalenaren José Corcuera Saria jaso genuen. Betiko teknikarekin eta gure ukituarekin prestatzen dugu, eta kartan jarraitzen du.",
+        "de": "b3b3f2ea"
+      },
       "visible": true
     },
     {
       "imagen": "img/equipo/apm-meme.webp",
-      "imagen_alt": "Un hombre sonríe con un ramo de flores y un trofeo con el número 2",
-      "antetitulo": "En la tele",
-      "titulo": "Una frase que se hizo meme",
-      "texto": "Una frase nuestra salió en el programa APM y acabó entre sus memes más repetidos. Sin buscarlo, El Palante se dio a conocer en toda España.",
+      "imagen_alt": {
+        "es": "Un hombre sonríe con un ramo de flores y un trofeo con el número 2",
+        "eu": "Gizon bat irribarrez, lore sorta batekin eta 2 zenbakia duen garaikur batekin",
+        "de": "0646e534"
+      },
+      "antetitulo": {
+        "es": "En la tele",
+        "eu": "Telebistan",
+        "de": "34be39c0"
+      },
+      "titulo": {
+        "es": "Una frase que se hizo meme",
+        "eu": "Meme bihurtu zen esaldia",
+        "de": "e7a16c66"
+      },
+      "texto": {
+        "es": "Una frase nuestra salió en el programa APM y acabó entre sus memes más repetidos. Sin buscarlo, El Palante se dio a conocer en toda España.",
+        "eu": "Gure esaldi bat APM saioan atera zen, eta programako meme errepikatuenen artean amaitu zuen. Nahi gabe, El Palante Espainia osoan egin zen ezagun.",
+        "de": "4f61b18a"
+      },
       "visible": true
     },
     {
       "imagen": "img/equipo/relaciones-profesionales.webp",
-      "imagen_alt": "Dos hombres posan sonrientes en un aeropuerto",
-      "antetitulo": "De dónde venimos",
-      "titulo": "Cocinas de Europa",
-      "texto": "Antes de abrir El Palante trabajamos en restaurantes de varios países de Europa y junto a cocineros con estrella Michelin. Esa experiencia está en cada plato.",
+      "imagen_alt": {
+        "es": "Dos hombres posan sonrientes en un aeropuerto",
+        "eu": "Bi gizon irribarrez aireportu batean",
+        "de": "98bd63c4"
+      },
+      "antetitulo": {
+        "es": "De dónde venimos",
+        "eu": "Nondik gatozen",
+        "de": "e54e0be0"
+      },
+      "titulo": {
+        "es": "Cocinas de Europa",
+        "eu": "Europako sukaldeak",
+        "de": "156ea673"
+      },
+      "texto": {
+        "es": "Antes de abrir El Palante trabajamos en restaurantes de varios países de Europa y junto a cocineros con estrella Michelin. Esa experiencia está en cada plato.",
+        "eu": "El Palante ireki aurretik, Europako hainbat herrialdetako jatetxeetan lan egin genuen, Michelin izarra duten sukaldariekin batera. Esperientzia hori plater bakoitzean dago.",
+        "de": "b1283277"
+      },
       "visible": true
     }
   ]

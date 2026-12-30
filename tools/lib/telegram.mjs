@@ -4,7 +4,8 @@
 // original de la red puede llevar la dirección entera y no se registra ni se devuelve.
 import { PRIVADOS_INICIALES } from './ajustes.mjs';
 import {
-  avisoCancelacion, avisoHaySitio, avisoPrueba, avisoReservaNueva, esChat, esToken, quiereAviso,
+  avisoCancelacion, avisoHaySitio, avisoPrueba, avisoReservaNueva, avisoSolicitudGrupo, esChat, esToken,
+  quiereAviso,
 } from './avisos.mjs';
 
 export const API_OFICIAL = 'https://api.telegram.org';
@@ -75,6 +76,7 @@ export function crearAvisos({ almacen, base = API_OFICIAL }) {
   return {
     quiere: (tipo) => quiereAviso(leer(), tipo),
     reservaNueva: (reserva) => avisar('reserva_nueva', () => avisoReservaNueva(reserva)),
+    solicitudGrupo: (solicitud) => avisar('solicitud_grupo', () => avisoSolicitudGrupo(solicitud)),
     cancelacion: (reserva) => avisar('cancelacion', () => avisoCancelacion(reserva)),
     haySitio: (reservas) => avisar('hay_sitio', () => avisoHaySitio(reservas)),
     prueba: (bar) => enviar(avisoPrueba(bar)), // La única que avisa del fallo: quien la pide quiere saber si ha llegado.

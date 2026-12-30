@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/barra.js" defer></script>
+  <script src="{{raiz}}js/carta.js" defer></script>
+  <!-- menu-jsonld:inicio -->
+  <!-- menu-jsonld:fin -->
+</head>
+<body class="con-barra">
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <div class="carta-cabecera contenedor">
+      <div>
+        <p class="antetitulo" id="mesa" hidden></p>
+        <h1>{{comun.carta}}</h1>
+        <!-- entradilla:inicio -->
+        <!-- entradilla:fin -->
+        <p><a class="enlace" href="imprimir/carta.html">{{carta.en_pdf}}</a></p>
+      </div>
+      <img class="foto" src="{{raiz}}img/carta/raciones.webp" srcset="{{raiz}}img/carta/raciones-min.webp 480w, {{raiz}}img/carta/raciones.webp 1600w" sizes="(min-width: 900px) 45vw, 100vw" alt="{{portada.foto_rebozados}}" width="1600" height="1200" fetchpriority="high" decoding="async">
+    </div>
+
+    <!-- indice:inicio -->
+    <!-- indice:fin -->
+
+    <div class="categorias-carta contenedor">
+      <!-- Este bloque lo escribe tools/generar-carta.mjs a partir de data/carta.json. No editar a mano. -->
+      <!-- carta:inicio -->
+      <!-- carta:fin -->
+    </div>
+    <p class="alergenos contenedor">{{carta.consulta_alergenos}}</p>
+  </main>
+
+{{pie}}
+
+  <!-- barra:inicio -->
+  <!-- barra:fin -->
+</body>
+</html>

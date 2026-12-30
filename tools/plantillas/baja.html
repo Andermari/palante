@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <!-- La dirección de esta página lleva un código secreto. Por eso no carga nada de otras webs (tampoco la fuente de Google)
+       y no dice de dónde viene quien sale por un enlace. -->
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/enlace.js" defer></script>
+  <script src="{{raiz}}js/baja.js" defer></script>
+</head>
+<body class="fuente-propia">
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <div class="gestion contenedor">
+        <h1>{{enlaces.titulo_baja}}</h1>
+        <div id="explicacion" hidden>
+        <!-- baja-de:inicio -->
+        <!-- baja-de:fin -->
+        </div>
+        <!-- sin-javascript:inicio -->
+        <!-- sin-javascript:fin -->
+        <p class="entradilla" id="estado" role="status" tabindex="-1"></p>
+        <button class="boton boton-negro" type="button" id="accion" hidden>{{enlaces.baja}}</button>
+        <!-- llamanos:inicio -->
+        <!-- llamanos:fin -->
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

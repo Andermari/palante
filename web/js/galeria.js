@@ -4,18 +4,21 @@
   const enlaces = [...document.querySelectorAll('.galeria a')];
   if (!enlaces.length || !window.HTMLDialogElement?.prototype.showModal) return;
 
+  const { decir } = window; // De js/comun.js.
   const icono = (trazos) =>
     `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${trazos}</svg>`;
   const visor = document.createElement('dialog');
   visor.className = 'visor';
-  visor.setAttribute('aria-label', 'Foto en grande');
+  visor.setAttribute('aria-label', decir('visor.titulo'));
+  const boton = (clase, trazos) => `<button class="${clase}" type="button">${icono(trazos)}</button>`;
   visor.innerHTML = `
     <p class="visor-contador" role="status"></p>
-    <button class="cerrar" type="button" aria-label="Cerrar">${icono('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
-    <button class="anterior" type="button" aria-label="Foto anterior">${icono('<path d="M15 5l-7 7 7 7"/>')}</button>
+    ${boton('cerrar', '<path d="M6 6l12 12M18 6L6 18"/>')}
+    ${boton('anterior', '<path d="M15 5l-7 7 7 7"/>')}
     <div class="visor-foto"></div>
-    <button class="siguiente" type="button" aria-label="Foto siguiente">${icono('<path d="M9 5l7 7-7 7"/>')}</button>
+    ${boton('siguiente', '<path d="M9 5l7 7-7 7"/>')}
     <p class="visor-pie"></p>`;
+  for (const clase of ['cerrar', 'anterior', 'siguiente']) visor.querySelector(`.${clase}`).setAttribute('aria-label', decir(`visor.${clase}`));
   document.body.append(visor);
 
   const $ = (clase) => visor.querySelector(`.${clase}`);
@@ -69,7 +72,8 @@
     const grande = pedirGrande(i);
     // Las medidas salen de la miniatura: al llegar la grande, ocupa el mismo hueco.
     const foto = new Image();
-    foto.alt = miniatura.alt || `Foto ${i + 1}`;
+    foto.alt = miniatura.alt || decir('visor.foto', { numero: i + 1 });
+    if (miniatura.lang) foto.lang = miniatura.lang; // Una descripción sin traducir está en castellano.
     foto.style.setProperty('--proporcion', miniatura.getAttribute('width') / miniatura.getAttribute('height'));
     foto.src = grande.complete && grande.naturalWidth ? grande.src : miniatura.currentSrc || miniatura.src;
     if (foto.src !== grande.src) grande.decode().then(() => { foto.src = grande.src; }, () => {}); // Si falla, se queda la miniatura.
@@ -81,8 +85,9 @@
     const foto = crearFoto(i);
     const anterior = $('visor-foto').lastElementChild;
     $('visor-foto').replaceChildren(...[anterior, foto].filter(Boolean));
-    $('visor-contador').textContent = `${i + 1} de ${enlaces.length}`;
+    $('visor-contador').textContent = decir('visor.contador', { numero: i + 1, total: enlaces.length });
     $('visor-pie').textContent = enlaces[i].querySelector('img').alt;
+    $('visor-pie').lang = foto.lang || document.documentElement.lang;
     pedirGrande(vecina(paso));
     if (!anterior) return foto;
     // La que sale y la que entra se cruzan con un paso corto en el sentido del gesto.

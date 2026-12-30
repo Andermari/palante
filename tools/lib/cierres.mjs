@@ -2,7 +2,8 @@
 // Solo recibe y devuelve datos.
 import { DIAS } from './ajustes.mjs';
 import { ErrorDatos } from './errores.mjs';
-import { ahoraEnElBar, diaDeLaSemana, fechaLarga, sumarDias } from './fechas.mjs';
+import { ahoraEnElBar, diaDeLaSemana, sumarDias } from './fechas.mjs';
+import { errorWeb } from './idiomas.mjs';
 import { comprobarFecha, servicioPasado, SERVICIOS } from './reservas.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
@@ -91,10 +92,7 @@ export function serviciosCerrados(contexto, desde, dias) {
 export function exigirAbiertoParaWeb(contexto, { fecha, servicio }, telefono) {
   if (!cierreDe(contexto, fecha, servicio)) return;
   const todo = SERVICIOS.every((s) => cierreDe(contexto, fecha, s));
-  throw new ErrorDatos(
-    todo
-      ? `El ${fechaLarga(fecha)} cerramos. Elige otro día o llámanos al ${telefono}.`
-      : `El ${fechaLarga(fecha)} no abrimos para ${servicio === 'cena' ? 'cenar' : 'comer'}. Elige otro servicio u otro día, o llámanos al ${telefono}.`,
-    { estado: 409, campo: todo ? 'fecha' : 'servicio' },
-  );
+  throw errorWeb(todo ? 'dia_cerrado' : 'servicio_cerrado', { estado: 409, campo: todo ? 'fecha' : 'servicio' }, (i) => ({
+    dia: i.fecha(fecha, { en: true }), servicio: i.t(`formularios.para_${servicio}`), telefono,
+  }));
 }

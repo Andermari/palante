@@ -92,9 +92,10 @@
     }
   }
 
+  const decir = (clave, valores) => window.decir(`filtro.${clave}`, valores); // De js/comun.js.
   const nombreDe = (casilla) => casilla.parentElement.textContent.trim();
-  const juntar = (nombres) => (nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0]);
-  const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const juntar = (nombres) => (nombres.length > 1 ? decir('lista', { primeros: nombres.slice(0, -1).join(', '), ultimo: nombres.at(-1) }) : nombres[0]);
+  const contar = (n, uno, varios) => decir(n === 1 ? uno : varios, { n });
 
   function etiquetar(plato, texto) {
     let nota = plato.querySelector('.nota-filtro');
@@ -122,7 +123,7 @@
       evitados += tiene.length ? 1 : 0;
       sinRevisar += dudoso ? 1 : 0;
       plato.classList.toggle('evitado', tiene.length > 0);
-      etiquetar(plato, tiene.length ? `Contiene ${juntar(tiene)}` : dudoso ? 'Sin revisar: pregunta al personal' : '');
+      etiquetar(plato, tiene.length ? decir('contiene', { cuales: juntar(tiene) }) : dudoso ? decir('sin_revisar') : '');
     }
     recordar(elegidas.map((c) => c.value));
     if (!elegidas.length) {
@@ -130,17 +131,18 @@
       return;
     }
     const quedan = platos.length - evitados - sinRevisar;
+    const losQueTienen = elegidas.length > 1 ? contar(evitados, 'contiene_alguno', 'contienen_alguno') : contar(evitados, 'lo_contiene', 'lo_contienen');
     const quitar = document.createElement('button');
     quitar.type = 'button';
-    quitar.textContent = 'Quitar el filtro';
+    quitar.textContent = decir('quitar');
     quitar.addEventListener('click', () => {
       for (const casilla of casillas) casilla.checked = false;
       aplicar();
       filtro.querySelector('summary').focus();
     });
     resumen.replaceChildren(
-      `Evitando ${juntar(elegidas.map(nombreDe))}: ${quedan === 1 ? 'queda' : 'quedan'} ${quedan} de ${contar(platos.length, 'plato', 'platos')}. `
-      + `${elegidas.length > 1 ? contar(evitados, 'contiene alguno', 'contienen alguno') : contar(evitados, 'lo contiene', 'lo contienen')}${sinRevisar ? ` y ${contar(sinRevisar, 'está', 'están')} sin revisar: pregunta al personal` : ''}. `,
+      `${decir(quedan === 1 ? 'queda' : 'quedan', { cuales: juntar(elegidas.map(nombreDe)), quedan, total: contar(platos.length, 'plato', 'platos') })} `
+      + `${decir(sinRevisar ? 'resumen_con_dudas' : 'resumen', { evitados: losQueTienen, dudosos: contar(sinRevisar, 'esta', 'estan') })} `,
       quitar,
     );
   }
