@@ -123,6 +123,8 @@ window.TEXTOS ??= {
   "formularios.revisa": "Revisa este dato.",
   "formularios.sin_reservas": "Ahora mismo no admitimos reservas por la web. Llámanos al {telefono}.",
   "formularios.muchas_peticiones": "Hay demasiadas peticiones seguidas. Espera un minuto o llámanos.",
+  "formularios.falta_contacto": "Deja tu email o tu teléfono, para poder responderte.",
+  "formularios.falta_mensaje": "Escribe tu mensaje.",
   "formularios.grupo_pequeno": "Los grupos son a partir de {minimo} personas. Si sois menos, pide una reserva normal.",
   "formularios.elige_celebracion": "Elige qué celebráis.",
   "formularios.menu_no_esta": "Ese menú ya no está. Elige otro o \"Aún no lo sé\".",
@@ -168,6 +170,9 @@ window.decirFecha = (fecha) => {
 };
 // Las direcciones de la API. En euskera se le dice al servidor, que contesta y guarda la petición en ese idioma.
 window.api = (ruta) => `/api/${ruta}${window.TEXTOS.idioma === 'es' ? '' : `?idioma=${window.TEXTOS.idioma}`}`;
+
+// Lo que va con cada envío para frenar a los robots: el campo que nadie ve y cuánto hace que se abrió la página (tools/lib/trampas.mjs).
+window.trampas = (form) => ({ web: form.elements.web.value, tardanza: Math.round(performance.now()) });
 
 (() => {
   const cabecera = document.querySelector('.cabecera');

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+{{fuente}}
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+</head>
+<body>
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <!-- BORRADOR. Este texto no es un aviso legal definitivo: solo lleva los datos que el bar ha puesto en Ajustes. Antes de publicarlo
+       tiene que revisarlo y completarlo un profesional. Sin titular, NIF o domicilio, esta página no existe. -->
+  <main id="contenido" tabindex="-1">
+    <div class="gestion legal contenedor">
+        <h1>{{aviso_legal.titulo}}</h1>
+        <div class="aviso">
+          <p><strong>{{aviso_legal.borrador}}</strong> {{aviso_legal.borrador_texto}}</p>
+          <ul>
+            <li>{{aviso_legal.pendiente}}</li>
+          </ul>
+        </div>
+        <h2>{{aviso_legal.quien}}</h2>
+        <!-- titular:inicio -->
+        <!-- titular:fin -->
+        <h2>{{aviso_legal.para_que}}</h2>
+        <!-- para-que:inicio -->
+        <!-- para-que:fin -->
+        <h2>{{aviso_legal.otras_webs}}</h2>
+        <!-- otras-webs:inicio -->
+        <!-- otras-webs:fin -->
+        <h2>{{aviso_legal.datos}}</h2>
+        <ul>
+          <li><a href="privacidad.html">{{privacidad.titulo}}</a></li>
+          <li><a href="cookies.html">{{cookies.titulo}}</a></li>
+        </ul>
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

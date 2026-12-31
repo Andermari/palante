@@ -1,0 +1,41 @@
+/* Hoja con los QR de las mesas (/api/mesas/hoja). La escribe tools/generar-mesas.mjs, que cuenta con estas medidas: si cambias
+   una, revisa allí. En papel A4 caben 3 x 3 tarjetas de 63 x 90 mm. Usa las variables y los botones de ../css/styles.css. */
+
+@page { size: A4; margin: 13mm 10mm; }
+
+.hoja-mesas { display: block; min-height: 0; background: #ececec; }
+.hoja-mesas .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; border-bottom: 1px solid var(--linea); background: var(--fondo); }
+.hoja-mesas .barra > div { flex: 1 1 320px; min-width: 0; }
+.hoja-mesas h1 { font-size: 20px; font-weight: 600; line-height: 1.5; letter-spacing: -0.01em; }
+.hoja-mesas .barra p { max-width: 720px; font-size: 14px; line-height: 1.45; color: var(--texto-2); overflow-wrap: anywhere; }
+.hoja-mesas .barra .boton { height: 44px; font-size: 15px; }
+
+.hoja-mesas .hoja { position: relative; width: 189mm; height: 270mm; background: var(--fondo); }
+.hoja-mesas ul { display: grid; grid-template-columns: repeat(3, 63mm); grid-auto-rows: 90mm; }
+.tarjeta { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 4mm; text-align: center; break-inside: avoid; }
+.tarjeta p { max-width: 100%; overflow-wrap: anywhere; }
+.tarjeta .bar { font-size: 4mm; font-weight: 600; line-height: 1.2; letter-spacing: 0.14em; }
+.qr { width: 50mm; height: 50mm; margin-block: 1.5mm 1mm; } /* Con su margen blanco: el dibujo pasa de 3 cm en todos los tamaños. */
+.tarjeta .rotulo { font-size: 3.6mm; line-height: 1.3; color: var(--texto-2); }
+.tarjeta .mesa { margin-top: 1mm; font-size: 4.8mm; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; }
+.corte { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.corte path { fill: none; stroke: #9a9a9a; stroke-width: 0.2; }
+
+@media screen {
+  .hoja-mesas main { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 32px 16px 48px; }
+  .hoja-mesas .hoja { box-sizing: content-box; padding: 13mm 10mm; box-shadow: 0 1px 4px rgb(0 0 0 / 14%); }
+  .corte { inset: 13mm 10mm; width: 189mm; height: 270mm; }
+}
+/* En el móvil no cabe un A4: las mismas tarjetas, una debajo de otra. Al imprimir sigue saliendo en A4. */
+@media screen and (max-width: 849px) {
+  .hoja-mesas .barra .boton { flex: 1 1 100%; }
+  .hoja-mesas main { gap: 12px; padding: 12px 12px 32px; }
+  .hoja-mesas .hoja { box-sizing: border-box; width: 100%; height: auto; padding: 0; }
+  .hoja-mesas ul { grid-template-columns: repeat(auto-fill, minmax(63mm, 1fr)); }
+  .corte { display: none; }
+}
+@media print {
+  .hoja-mesas { background: none; }
+  .hoja-mesas .barra { display: none; }
+  .hoja-mesas .hoja + .hoja { break-before: page; }
+}

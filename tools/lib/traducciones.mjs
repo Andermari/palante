@@ -18,7 +18,7 @@ const SECCIONES_FIJAS = {
   filtro: 'Filtro de alérgenos', mesa: 'Código QR de la mesa', galeria: 'Galería', visor: 'Foto en grande', nosotros: 'Título de Sobre nosotros',
   reservar: 'Reservar', formularios: 'Mensajes de los formularios', grupos: 'Página de Grupos', celebraciones: 'Qué se celebra',
   agenda: 'Página de Agenda', bonos: 'Página de Bonos regalo', enlaces: 'Cancelar y darse de baja',
-  enlaces_avisos: 'Cancelar y darse de baja: mensajes', privacidad: 'Privacidad', no_encontrada: 'Página no encontrada',
+  enlaces_avisos: 'Cancelar y darse de baja: mensajes', contacto: 'Página de Contacto', aviso_legal: 'Aviso legal', cookies: 'Cookies', privacidad: 'Privacidad', no_encontrada: 'Página no encontrada',
   imprimir: 'Cartas para imprimir', emails: 'Botones y datos de los emails', buscadores: 'Títulos y descripciones para Google',
 };
 

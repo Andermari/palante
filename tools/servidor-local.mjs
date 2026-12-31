@@ -13,20 +13,18 @@ import { dirname, extname, join, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { htmlHojaMesas } from './generar-mesas.mjs';
 import { ponerAgendaAlDia } from './generar-paginas.mjs';
-import { generarPaginas, paginasDe } from './generar-sitio.mjs';
 import { ponerSugerenciasAlDia } from './generar-sugerencias.mjs';
 import {
-  ajustesCambiados, cambiarPrivados, cambiarPublicos, contactoAvisos, enmascararEmail, esPublico, PRIVADOS_INICIALES,
-  resumirAjustes, validarPublicos,
+  ajustesCambiados, cambiarPrivados, cambiarPublicos, contactoAvisos, enmascararEmail, esPublico, faltaEnLegal, PRIVADOS_INICIALES,
 } from './lib/ajustes.mjs';
 import { crearAlmacen } from './lib/almacen.mjs';
 import { conSitioNuevo, vistaTelegram } from './lib/avisos.mjs';
 import { soloEs } from './lib/bilingue.mjs';
-import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import {
-  anadirPlato, cambiarAlergenos, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto, resumirCarta,
-  seccionesDistintas, serializarCarta, usaFoto, vistaPanel,
+  anadirPlato, cambiarAlergenos, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto,
+  seccionesDistintas, usaFoto, vistaPanel,
 } from './lib/carta.mjs';
 import {
   afectadasPor, cierreDe, contarAfectadas, exigirAbiertoParaWeb, nuevoCierre, reabrir, serviciosCerrados, verCierres,
@@ -48,16 +46,18 @@ import { calcularEstadisticas, leerPeriodo, reservasEnCsv } from './lib/estadist
 import { ahoraEnElBar, fechaLarga } from './lib/fechas.mjs';
 import {
   anadirFoto, buscarFoto, comprobarHueco, contarCambiosGaleria, describirFoto, fotoDeImagen, fotosDeBloques, GRANDE, MAXIMO_FOTOS,
-  MINIATURA, ordenarFotos, quitarFoto, repartirSubidas, resumirGaleria, revisarFichero, serializarGaleria, subidasSinPublicar, validarGaleria,
-  vistaGaleria,
+  MINIATURA, ordenarFotos, quitarFoto, revisarFichero, subidasSinPublicar, vistaGaleria,
 } from './lib/galeria.mjs';
 import { comprobarMes, loPendiente, resumenMes, verEsperas, verServicio } from './lib/hoy.mjs';
 import { CASTELLANO, crearIdioma, errorWeb, mensajeEn } from './lib/idiomas.mjs';
+import { buscarMensaje, contarSinLeer, marcarMensaje, nuevoMensaje, verMensajes } from './lib/mensajes.mjs';
+import { faltaParaQr } from './lib/mesas.mjs';
 import {
   cambiarPagina, estaEncendida, loQueFalta, MAXIMO_ENTRADAS, MAXIMO_OFERTAS, PAGINAS, paginasCambiadas, paginasConFoto,
-  paginasSinFotos, resumirPaginas, seVe, validarPaginas,
+  paginasSinFotos, seVe,
 } from './lib/paginas.mjs';
 import { marcaRecordatorio } from './lib/pendientes.mjs';
+import { cancelarProgramada, momentoDe, programar } from './lib/programacion.mjs';
 import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio,
   decidirReserva, editarReserva, enEspera, fijarLimite, haySitio, marcarAsistencia, nuevaReserva, plazasQueFaltan, SERVICIOS,
@@ -67,14 +67,16 @@ import {
   buscarSolicitud, cambiarSolicitud, contarNuevas, convertirSolicitud, exigirSinConvertir, nuevaSolicitud, verSolicitudes,
 } from './lib/solicitudes.mjs';
 import {
-  activas, anadirSugerencia, borrarSugerencia, cambiarSugerencia, repetirSugerencia, retirarSugerencia, verSugerencias,
+  anadirSugerencia, borrarSugerencia, cambiarSugerencia, repetirSugerencia, retirarSugerencia, verSugerencias,
 } from './lib/sugerencias.mjs';
 import { API_OFICIAL, crearAvisos } from './lib/telegram.mjs';
 import {
-  cambiarBloque, cambiarPresentacion, resumirTextos, textosCambiados, textosSinFotos, textosUsanFoto, validarTextos,
+  cambiarBloque, cambiarPresentacion, textosCambiados, textosSinFotos, textosUsanFoto,
 } from './lib/textos.mjs';
-import { contarPendientes, contarTraducciones, otroEuskera, resumirEuskera, traducir, validarEuskera, verTraducciones } from './lib/traducciones.mjs';
+import { contarPendientes, otroEuskera, traducir, verTraducciones } from './lib/traducciones.mjs';
+import { separarTrampas } from './lib/trampas.mjs';
 import { exigirCampos } from './lib/validar.mjs';
+import { crearPublicacion } from './publicar.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = realpathSync(join(RAIZ, 'web'));
@@ -83,7 +85,7 @@ const CUERPO_MAXIMO = 100 * 1024;
 const SESION_MS = 8 * 60 * 60 * 1000;
 const FALLOS_MAXIMOS = 5;
 const ESPERA_MS = 30 * 1000;
-const RESERVAS_POR_MINUTO = 20; // Por dirección IP.
+const RESERVAS_POR_MINUTO = 20; // Por dirección IP, contando también las solicitudes de grupo y los mensajes.
 const ENLACES_POR_MINUTO = 20; // Consultas y pulsaciones de los enlaces de los emails, por dirección IP.
 const CADA_HORA = 60 * 60 * 1000;
 const DIAS_CERRADOS = 90; // Los que se dicen a la web, contando hoy.
@@ -164,55 +166,10 @@ function cerrarSesion({ req, res }) {
 }
 
 // ---------- Lo publicado y su borrador ----------
-// Las seis partes de la web que pasan por Publicar. "resumir" cuenta con nombres qué cambiaría un borrador.
-const PARTES = {
-  carta: { nombre: 'la carta', leer: almacen.leerPublicada, validar: (carta) => carta, resumir: resumirCarta },
-  galeria: { nombre: 'la galería', leer: almacen.leerGaleria, validar: validarGaleria, resumir: resumirGaleria },
-  textos: { nombre: 'los textos', leer: almacen.leerTextos, validar: validarTextos, resumir: resumirTextos },
-  ajustes: { nombre: 'los ajustes', leer: almacen.leerAjustes, validar: validarPublicos, resumir: resumirAjustes },
-  paginas: { nombre: 'las páginas', leer: almacen.leerPropias, validar: validarPaginas, resumir: resumirPaginas },
-  // Solo los textos fijos y los emails: el euskera de los platos, las fotos... va en la parte de cada uno.
-  euskera: { nombre: 'los textos en euskera', leer: almacen.leerEuskera, validar: validarEuskera, resumir: resumirEuskera },
-};
-const TODAS = Object.keys(PARTES);
-
-// "borrador" es lo que se ve y se cambia en el panel: con los cambios sin publicar, si los hay. Un borrador desfasado
-// (hecho sobre otra versión de lo publicado; borradores.mjs) no cuenta: va aparte, en "desfasado".
-function leerParte(parte) {
-  const original = PARTES[parte].leer();
-  const publicado = PARTES[parte].validar(original);
-  const { vigente, desfasado } = abrirBorrador(almacen.leerBorrador(parte), original);
-  return { publicado, borrador: vigente ?? publicado, desfasado };
-}
-
-const partesDesfasadas = () => TODAS.filter((parte) => leerParte(parte).desfasado);
-
-const deParte = (parte) => `de ${PARTES[parte].nombre}`;
-
-function exigirVigente(parte) {
-  if (!leerParte(parte).desfasado) return;
-  throw new ErrorDatos(
-    `Hay cambios guardados sobre una versión antigua ${deParte(parte)}. Descártalos antes de cambiar nada más.`,
-    { estado: 409 },
-  );
-}
-
-// El único sitio que escribe o quita un borrador al cambiar algo. "contenido" null: ya no hay diferencias.
-function guardarParte(parte, contenido) {
-  exigirVigente(parte);
-  if (contenido) almacen.guardarBorrador(parte, cerrarBorrador(contenido, PARTES[parte].leer()));
-  else almacen.borrarBorrador(parte);
-}
-
-function resumirDesfasado(parte) {
-  const { publicado, desfasado } = leerParte(parte);
-  try {
-    const cambios = PARTES[parte].resumir(desfasado, publicado).filter(Boolean);
-    return cambios.length ? cambios : ['No cambiaría nada de lo que se ve ahora.'];
-  } catch {
-    return ['Está guardado con un formato antiguo y no se puede saber qué cambiaría.'];
-  }
-}
+// Las seis partes de la web que pasan por Publicar, cada una con su borrador: publicar.mjs.
+const {
+  TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoEuskera, verPendientes, publicar, publicarSiToca,
+} = crearPublicacion(almacen);
 
 // ---------- Ajustes ----------
 const leerAjustes = () => leerParte('ajustes');
@@ -223,6 +180,8 @@ const verAjustes = () => {
   return {
     ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...verPrivados(),
     euskera_pendientes: contarPendientes(paraTraducir(), contextoEuskera()), // Para avisar al encenderlo.
+    falta_legal: faltaEnLegal(borrador.legal), // Sin eso no hay página de aviso legal.
+    falta_qr: faltaParaQr(leerPrivados().mesas),
   };
 };
 // Al panel, los ajustes privados van siempre por aquí: el token de Telegram no sale del servidor.
@@ -415,55 +374,11 @@ function elegirFoto({ id, datos }) {
   return verGaleria();
 }
 
-// ---------- Publicar: la carta, la galería, los textos, los ajustes públicos, las páginas y el euskera van juntos ----------
-function verPendientes() {
-  const partes = Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte)]));
-  const { carta, galeria, textos, ajustes, paginas } = partes;
-  const { total: deCarta, ...platos } = contarCambios(carta.borrador, carta.publicado);
-  const { total: deGaleria, ...fotos } = contarCambiosGaleria(galeria.borrador, galeria.publicado);
-  const deAjustes = ajustesCambiados(ajustes.borrador, ajustes.publicado).length;
-  const deTextos = textosCambiados(textos.borrador, textos.publicado).length;
-  const dePaginas = paginasCambiadas(paginas.borrador, paginas.publicado).length;
-  const deCada = (cual) => Object.fromEntries(TODAS.map((parte) => [parte, partes[parte][cual]]));
-  const deEuskera = contarTraducciones(deCada('borrador'), deCada('publicado'), contextoEuskera());
-  return {
-    cambios: deCarta + deGaleria + deAjustes + deTextos + dePaginas + deEuskera,
-    detalle: { ...platos, ...fotos, ajustes: deAjustes, textos: deTextos, paginas: dePaginas, euskera: deEuskera },
-    desfasados: partesDesfasadas().map((parte) => ({ parte, de: deParte(parte), resumen: resumirDesfasado(parte) })),
-  };
-}
-
-function publicar() {
-  const desfasadas = partesDesfasadas();
-  if (desfasadas.length) {
-    throw new ErrorDatos(
-      `No se ha publicado nada: hay cambios guardados sobre una versión antigua ${desfasadas.map(deParte).join(' y ')}. Descártalos antes de publicar.`,
-      { estado: 409 },
-    );
-  }
-  const { cambios } = verPendientes();
-  if (cambios) {
-    const ajustes = leerAjustes().borrador;
-    const textos = leerTextos().borrador;
-    const propias = leerPropias().borrador;
-    const euskera = leerParte('euskera').borrador;
-    const carta = { ...leerCarta().borrador, bar: ajustes.bar.nombre };
-    const borrador = leerGaleria().borrador;
-    // Las páginas se generan antes de escribir nada: si algo falla, la web se queda como estaba.
-    const paginas = generarPaginas(
-      { carta, ajustes, textos, galeria: borrador, paginas: propias, euskera, sugerencias: almacen.leerSugerencias() },
-      almacen.leerPaginas(paginasDe(carta)), ahoraEnElBar().fecha,
-    );
-    // Los textos y las páginas propias se miran aparte de lo escrito: un bloque oculto o una página apagada conservan su foto.
-    const { galeria, sobran } = repartirSubidas(borrador, (ruta) =>
-      usaFoto(carta, ruta) || textosUsanFoto(textos, ruta) || paginasConFoto(propias, ruta).length > 0
-      || Object.values(paginas).some((html) => html?.includes(ruta)));
-    almacen.publicar({ textoCarta: serializarCarta(carta), textoGaleria: serializarGaleria(galeria), ajustes, textos, propias, euskera, paginas });
-    TODAS.forEach(almacen.borrarBorrador);
-    almacen.borrarFotos(sobran);
-    console.log(`Web publicada: ${cambios} ${cambios === 1 ? 'cambio' : 'cambios'}.`);
-  }
-  return { publicados: cambios, ...verCarta() };
+// ---------- Publicar y descartar ----------
+function publicarAhora() {
+  const publicados = publicar();
+  armarReloj();
+  return { publicados, ...verCarta() };
 }
 
 // Los cambios de ahora. Los desfasados no los ha visto quien pulsa este botón: tienen el suyo.
@@ -474,7 +389,48 @@ function descartar() {
     almacen.borrarBorrador(parte);
     if (parte === 'galeria') almacen.borrarFotos(subidasSinPublicar(borrador, publicado));
   }
+  const estado = almacen.leerProgramacion();
+  if (estado.programada) almacen.guardarProgramacion(cancelarProgramada(estado)); // Ya no queda nada que publicar a esa hora.
+  armarReloj();
   return verCarta();
+}
+
+// ---------- Publicación programada ----------
+// La tarea de cada hora publica lo que toque. Con el servidor encendido se afina: si falta menos, un temporizador lo hace a su hora.
+let reloj;
+function armarReloj() {
+  clearTimeout(reloj);
+  const { programada } = almacen.leerProgramacion();
+  const falta = programada && momentoDe(programada) - Date.now();
+  if (programada && falta <= CADA_HORA) reloj = setTimeout(publicarProgramada, Math.max(0, falta));
+}
+
+function publicarProgramada() {
+  try {
+    publicarSiToca();
+  } catch (error) {
+    console.error(`No se ha podido mirar la publicación programada: ${error.message}`);
+  }
+  armarReloj();
+}
+
+function programarPublicacion({ res, datos }) {
+  almacen.guardarProgramacion(programar(almacen.leerProgramacion(), datos, { instante: new Date(), cambios: verPendientes().cambios }));
+  armarReloj();
+  res.statusCode = 201;
+  return verPendientes();
+}
+
+function cancelarPublicacion() {
+  almacen.guardarProgramacion(cancelarProgramada(almacen.leerProgramacion()));
+  armarReloj();
+  return verPendientes();
+}
+
+// El panel ya ha enseñado cómo acabó la última.
+function olvidarUltima() {
+  almacen.guardarProgramacion({ ...almacen.leerProgramacion(), ultima: null });
+  return verPendientes();
 }
 
 function descartarDesfasado({ id: parte }) {
@@ -560,12 +516,6 @@ const dejarDeOfrecer = ({ id }) => guardarSugerencias(retirarSugerencia(almacen.
 const olvidarSugerencia = ({ id }) => guardarSugerencias(borrarSugerencia(almacen.leerSugerencias(), id));
 
 // ---------- Euskera ----------
-const borradores = () => Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte).borrador]));
-// Y además las sugerencias que siguen en pie, que no pasan por ningún borrador.
-const paraTraducir = () => ({ ...borradores(), sugerencias: activas(almacen.leerSugerencias(), ahoraEnElBar().fecha) });
-// Los emails en castellano valen al guardar, así que no están en ningún borrador; su euskera sí.
-const contextoEuskera = () => ({ emails: almacen.leerEmails(), ajustes: ajustesPublicados() });
-
 const verEuskera = () => ({
   ...verPendientes(),
   encendido: ajustesPublicados().idiomas.euskera,
@@ -658,13 +608,23 @@ const verEstado = () => ({
   cerrados: serviciosCerrados(leerContexto(), ahoraEnElBar().fecha, DIAS_CERRADOS),
 });
 
+// Lo que atrapan las trampas (trampas.mjs) recibe la misma respuesta que lo bueno. En la ventana queda dicho, por si alguna vez
+// cayera una persona, pero sin sus datos.
+function fingirRecibido(res, que, datos) {
+  console.log(`Descartado: ${que} que parece de un robot.`);
+  res.statusCode = 201;
+  return { recibida: true, ...datos };
+}
+
 function pedirReserva({ res, consulta, datos }) {
   const { publicado } = leerAjustes();
   if (!admiteReservas()) {
     throw errorWeb('sin_reservas', { estado: 503 }, () => ({ telefono: publicado.contacto.telefono }));
   }
+  const { datos: sinTrampas, atrapado } = separarTrampas(datos);
+  if (atrapado) return fingirRecibido(res, 'una reserva', { en_espera: false });
   const instante = new Date();
-  const { lista_espera: quiereEsperar = false, ...pedida } = datos ?? {};
+  const { lista_espera: quiereEsperar = false, ...pedida } = sinTrampas ?? {};
   if (typeof quiereEsperar !== 'boolean') throw new ErrorDatos('Lista de espera: tiene que ser sí o no.');
   const idioma = idiomaDeLaWeb(consulta).codigo;
   const peticion = nuevaReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante, idioma });
@@ -800,7 +760,9 @@ function pedirPresupuesto({ res, consulta, datos }) {
   if (!estaEncendida(publicado, 'grupos')) {
     throw errorWeb('sin_grupos', { estado: 503 });
   }
-  const solicitud = nuevaSolicitud(datos, {
+  const { datos: sinTrampas, atrapado } = separarTrampas(datos);
+  if (atrapado) return fingirRecibido(res, 'una solicitud de grupo', { cerrado: false });
+  const solicitud = nuevaSolicitud(sinTrampas, {
     id: randomUUID(), instante: new Date(), grupos: publicado.grupos, idioma: idiomaDeLaWeb(consulta).codigo,
   });
   almacen.guardarSolicitudes([...almacen.leerSolicitudes(), solicitud]);
@@ -827,6 +789,46 @@ function borrarSolicitud({ id }) {
   return listarSolicitudes();
 }
 
+// ---------- Mensajes de la página Contacto ----------
+// El bar contesta por su cuenta, por email o por teléfono: desde aquí no se responde.
+const listarMensajes = () => ({ mensajes: verMensajes(almacen.leerMensajes()) });
+
+function escribirMensaje({ res, consulta, datos }) {
+  const { datos: sinTrampas, atrapado } = separarTrampas(datos);
+  if (atrapado) return fingirRecibido(res, 'un mensaje', {});
+  const mensaje = nuevoMensaje(sinTrampas, { id: randomUUID(), instante: new Date(), idioma: idiomaDeLaWeb(consulta).codigo });
+  almacen.guardarMensajes([...almacen.leerMensajes(), mensaje]);
+  console.log(`Nuevo mensaje de ${mensaje.nombre} desde la página Contacto.`);
+  correo.mensajeDeContacto(mensaje);
+  res.statusCode = 201;
+  return { recibida: true };
+}
+
+function cambiarMensaje({ id, datos }) {
+  const nuevo = marcarMensaje(buscarMensaje(almacen.leerMensajes(), id), datos);
+  almacen.guardarMensajes(almacen.leerMensajes().map((m) => (m.id === id ? nuevo : m)));
+  return listarMensajes();
+}
+
+// Con sus emails guardados, como las solicitudes.
+function borrarMensajes(ids) {
+  almacen.borrarCorreos(({ referencia }) => ids.includes(referencia));
+  almacen.guardarMensajes(almacen.leerMensajes().filter((m) => !ids.includes(m.id)));
+}
+function borrarMensaje({ id }) {
+  borrarMensajes([buscarMensaje(almacen.leerMensajes(), id).id]);
+  return listarMensajes();
+}
+
+// ---------- QR de las mesas ----------
+// Con la sesión abierta y sin guardarla en web/: no es una página pública.
+function verHojaMesas({ res }) {
+  const html = htmlHojaMesas(leerPrivados().mesas, ajustesPublicados(), leerParte('euskera').publicado.textos);
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Security-Policy', POLITICA_PANEL);
+  res.end(html);
+}
+
 // ---------- Aviso de que hay sitio para quien espera ----------
 // El sitio puede salir de muchas acciones (cancelar, rechazar, ampliar el aforo, reabrir un día...). En vez de avisar en cada
 // una, se mira la lista de espera antes y después de cualquiera de ellas: ver atenderApi.
@@ -850,13 +852,15 @@ function verHoy() {
   const { fecha } = ahoraEnElBar(instante);
   const reservas = leerReservas();
   const contexto = leerContexto();
-  const { cambios, desfasados } = verPendientes();
+  const { cambios, desfasados, programacion } = verPendientes();
   return {
     fecha,
     servicios: SERVICIOS.map((s) => servicioConNotas(reservas, contexto, fecha, s)),
     pendiente: {
       ...loPendiente(reservas, contexto, instante),
       solicitudes: contarNuevas(almacen.leerSolicitudes(), instante),
+      mensajes: contarSinLeer(almacen.leerMensajes()),
+      programacion,
       cambios,
       desfasados: desfasados.length,
       // A qué pestaña ir en cada caso.
@@ -908,6 +912,8 @@ function borrarCliente({ id }) {
   for (const marca of almacen.leerEnviados()) if (suyos.some((suyo) => marca.includes(suyo))) almacen.soltarEnvio(marca);
   const deGrupo = almacen.leerSolicitudes().filter((s) => esDe(s, borrado)).map((s) => s.id);
   if (deGrupo.length) borrarSolicitudes(deGrupo);
+  const mensajes = almacen.leerMensajes().filter((m) => esDe(m, borrado)).map((m) => m.id);
+  if (mensajes.length) borrarMensajes(mensajes);
   almacen.guardarNotas(quitarNota(almacen.leerNotas(), borrado.clave));
   almacen.guardarContactos(contactos.filter((c) => !borrado.contactos.includes(c.id)));
   almacen.guardarReservas(reservas.filter((r) => !borrado.reservas.includes(r.id))); // Lo último: si algo falla, se puede repetir.
@@ -1086,8 +1092,9 @@ function verCorreoHtml({ id, res }) {
   res.end(html);
 }
 
-// Al arrancar y cada hora: los emails programados, lo que ha caducado de la agenda y lo que hoy va fuera de carta.
+// Al arrancar y cada hora: la publicación programada, los emails, lo que ha caducado de la agenda y lo que hoy va fuera de carta.
 function tareaHoraria() {
+  publicarProgramada();
   try {
     if (ponerAgendaAlDia(almacen)) console.log('Agenda puesta al día: lo que ha caducado ya no se ve.');
   } catch (error) {
@@ -1110,7 +1117,10 @@ const RUTAS = [
   ['POST', /^\/api\/sesion$/, abrirSesion, { publica: true }],
   ['DELETE', /^\/api\/sesion$/, cerrarSesion, { publica: true }],
   ['GET', /^\/api\/carta$/, verCarta],
-  ['POST', /^\/api\/carta\/publicar$/, publicar, { sinCuerpo: true }],
+  ['POST', /^\/api\/carta\/publicar$/, publicarAhora, { sinCuerpo: true }],
+  ['POST', /^\/api\/publicacion$/, programarPublicacion],
+  ['DELETE', /^\/api\/publicacion$/, cancelarPublicacion],
+  ['DELETE', /^\/api\/publicacion\/ultima$/, olvidarUltima],
   ['POST', /^\/api\/carta\/descartar$/, descartar, { sinCuerpo: true }],
   ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|euskera)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
   ['POST', /^\/api\/platos$/, crearPlato],
@@ -1132,7 +1142,8 @@ const RUTAS = [
   ['GET', /^\/api\/ajustes$/, verAjustes],
   ['GET', /^\/api\/euskera$/, verEuskera],
   ['PUT', /^\/api\/euskera$/, guardarTraducciones],
-  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|avisos|reservas|telegram)$/, cambiarAjustes],
+  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|legal|avisos|reservas|telegram|mesas)$/, cambiarAjustes],
+  ['GET', /^\/api\/mesas\/hoja$/, verHojaMesas],
   ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { sinCuerpo: true }],
   ['GET', /^\/api\/textos$/, verTextos],
   ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion],
@@ -1160,11 +1171,15 @@ const RUTAS = [
   ['PUT', /^\/api\/reservas\/([^/]+)\/datos$/, corregirReserva],
   ['PUT', /^\/api\/reservas\/([^/]+)\/asistencia$/, cambiarAsistencia],
   ['POST', /^\/api\/reservas\/([^/]+)\/cancelar$/, cancelarDesdePanel],
-  // El mismo límite por dirección IP que las reservas: cuentan juntas.
+  // El mismo límite por dirección IP que las reservas: cuentan juntas, también los mensajes.
   ['POST', /^\/api\/solicitudes$/, pedirPresupuesto, { publica: true, antes: limitarPeticiones }],
   ['GET', /^\/api\/solicitudes$/, listarSolicitudes],
   ['PUT', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, cambiarEstadoSolicitud],
   ['DELETE', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, borrarSolicitud],
+  ['POST', /^\/api\/mensajes$/, escribirMensaje, { publica: true, antes: limitarPeticiones }],
+  ['GET', /^\/api\/mensajes$/, listarMensajes],
+  ['PUT', /^\/api\/mensajes\/([0-9a-f-]{36})$/, cambiarMensaje],
+  ['DELETE', /^\/api\/mensajes\/([0-9a-f-]{36})$/, borrarMensaje],
   ['GET', /^\/api\/hoy$/, verHoy],
   ['GET', /^\/api\/mes$/, verMes],
   ['GET', /^\/api\/cierres$/, listarCierres],
@@ -1292,8 +1307,6 @@ const TIPOS = {
 const POLITICA_PANEL = [
   "default-src 'self'",
   "img-src 'self' blob:",
-  "style-src 'self' https://fonts.googleapis.com",
-  'font-src https://fonts.gstatic.com',
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",

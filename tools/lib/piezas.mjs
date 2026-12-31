@@ -1,6 +1,6 @@
 // Trozos de página que comparten generar-sitio.mjs y generar-paginas.mjs. Solo reciben datos y devuelven texto.
 // En todos, "i" es el idioma de la página (idiomas.mjs).
-import { agruparHorario, direccionCompleta, direccionCorta } from './ajustes.mjs';
+import { agruparHorario, direccionCompleta, direccionCorta, faltaEnLegal } from './ajustes.mjs';
 import { DOMINIO, escapar } from './html.mjs';
 import { crearIdioma, porAncho } from './idiomas.mjs';
 
@@ -57,6 +57,10 @@ export const direccionPostal = (bar) => ({
   addressCountry: 'ES',
 });
 
+// ---------- Tipografía ----------
+// Por adelantado, solo el fichero que usa lo primero que se ve; css/styles.css dice cuándo hace falta el otro. "raiz" es el camino a web/.
+export const htmlFuente = (raiz) => `  <link rel="preload" href="${raiz}fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>`;
+
 // ---------- Cabecera, pie y contacto ----------
 // La página 404 se sirve desde cualquier dirección: sus rutas empiezan por "/".
 export const htmlMarca = ({ bar }, i, raiz = '') =>
@@ -96,8 +100,11 @@ export function htmlSelector(i, pagina) {
 const entreMarcas = (conMarcas, nombre, html) => (conMarcas ? `      <!-- ${nombre}:inicio -->\n${html}\n      <!-- ${nombre}:fin -->` : html);
 const MENU = [
   ['index.html', 'comun.portada', ' class="solo-movil"'], ['carta.html', 'comun.carta', ''], ['galeria.html', 'comun.galeria', ''],
-  ['sobre-nosotros.html', 'comun.nosotros', ''],
+  ['sobre-nosotros.html', 'comun.nosotros', ''], ['contacto.html', 'comun.contacto', ' class="solo-movil"'],
 ];
+// Las que solo van al pie. La del aviso legal no existe mientras falten los datos del titular.
+export const hayAvisoLegal = ({ legal }) => !faltaEnLegal(legal).length;
+const legales = (ajustes) => [...(hayAvisoLegal(ajustes) ? [['aviso-legal.html', 'aviso_legal.titulo']] : []), ['cookies.html', 'cookies.titulo']];
 
 export function htmlCabecera(ajustes, pagina, i, { conMarcas = false } = {}) {
   const aqui = (fichero) => (fichero === pagina ? ' aria-current="page"' : '');
@@ -128,6 +135,7 @@ export const htmlPie = (ajustes, i, { conMarcas = false } = {}) => [
   entreMarcas(conMarcas, 'pie', htmlDireccion(ajustes)),
   `      <nav class="pie-enlaces" aria-label="${i.html('comun.pie')}">`,
   ...[...MENU, ['reservar.html', 'comun.reservar']].map(([fichero, clave]) => `        <a href="${fichero}">${i.html(clave)}</a>`),
+  `        <span class="pie-legal">${legales(ajustes).map(([fichero, clave]) => `<a href="${fichero}">${i.html(clave)}</a>`).join(' ')}</span>`,
   '      </nav>',
   '    </div>',
   '  </footer>',
@@ -194,3 +202,8 @@ export const htmlSinJavaScript = ({ contacto }, clave, i) =>
   `        <noscript><p class="aviso">${i.html(clave, { telefono: htmlTelefono(contacto.telefono) })}</p></noscript>`;
 export const htmlConsentimiento = ({ bar }, i) =>
   `            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>${i.html('reservar.consentimiento', { bar: escapar(bar.nombre) })}</span></label>`;
+
+// Un campo que nadie ve ni alcanza con el teclado, para los robots: tools/lib/trampas.mjs. No se llama como nada que el navegador
+// sepa rellenar solo.
+export const htmlTrampa = (i) =>
+  `          <div class="trampa" aria-hidden="true"><label for="web">${i.html('comun.trampa')}</label><input type="text" id="web" name="web" tabindex="-1" autocomplete="off"></div>`;

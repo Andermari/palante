@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+{{fuente}}
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+  <script src="{{raiz}}js/barra.js" defer></script>
+  <script src="{{raiz}}js/contacto.js" defer></script>
+  <!-- contacto-jsonld:inicio -->
+  <!-- contacto-jsonld:fin -->
+</head>
+<body class="con-barra">
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <main id="contenido" tabindex="-1">
+    <div class="reserva escribenos contenedor">
+      <div>
+        <div class="titulo-pagina">
+          <h1>{{contacto.titulo}}</h1>
+          <p class="entradilla">{{contacto.entradilla}}</p>
+        </div>
+        <section aria-labelledby="titulo-donde">
+          <h2 id="titulo-donde">{{comun.donde}}</h2>
+        <!-- donde:inicio -->
+        <!-- donde:fin -->
+        </section>
+      </div>
+
+      <section aria-labelledby="titulo-escribenos">
+        <h2 id="titulo-escribenos">{{contacto.escribenos}}</h2>
+        <p class="nota">{{contacto.para_reservar}} <a href="reservar.html">{{contacto.para_reservar_enlace}}</a>.</p>
+        <!-- sin-javascript:inicio -->
+        <!-- sin-javascript:fin -->
+        <!-- method="dialog" evita que, sin JavaScript, el navegador ponga los datos en la dirección. -->
+        <form class="formulario" id="form-contacto" method="dialog">
+          <div class="campo">
+            <label for="nombre">{{reservar.nombre}}</label>
+            <input type="text" autocomplete="name" maxlength="80" id="nombre" name="nombre" required aria-describedby="error-nombre">
+            <p class="error" id="error-nombre" hidden></p>
+          </div>
+          <div role="group" aria-describedby="nota-contacto">
+          <div class="fila">
+          <div class="campo">
+            <label for="email">{{contacto.email}}</label>
+            <input type="email" autocomplete="email" maxlength="120" id="email" name="email" aria-describedby="error-email">
+            <p class="error" id="error-email" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="telefono">{{reservar.telefono}}</label>
+            <input type="tel" autocomplete="tel" maxlength="25" id="telefono" name="telefono" aria-describedby="error-telefono">
+            <p class="error" id="error-telefono" hidden></p>
+          </div>
+          </div>
+          <p class="nota" id="nota-contacto">{{contacto.uno_de_los_dos}}</p>
+          </div>
+          <div class="campo">
+            <label for="mensaje">{{contacto.mensaje}}</label>
+            <textarea id="mensaje" name="mensaje" rows="6" maxlength="1000" required aria-describedby="error-mensaje"></textarea>
+            <p class="error" id="error-mensaje" hidden></p>
+          </div>
+          <div>
+            <!-- consentimiento:inicio -->
+            <!-- consentimiento:fin -->
+            <p class="error" id="error-consentimiento" hidden></p>
+          </div>
+{{trampa}}
+          <button class="boton boton-principal" type="submit">{{contacto.enviar}}</button>
+          <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>{{contacto.recibida}}</p>
+          <!-- fallo:inicio -->
+          <!-- fallo:fin -->
+        </form>
+      </section>
+    </div>
+  </main>
+
+{{pie}}
+
+  <!-- barra:inicio -->
+  <!-- barra:fin -->
+</body>
+</html>

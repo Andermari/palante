@@ -1,6 +1,6 @@
 # Euskera para revisar
 
-514 textos, 0 revisados. El euskera es un borrador escrito por una IA: tiene que repasarlo alguien nativo.
+574 textos, 0 revisados. El euskera es un borrador escrito por una IA: tiene que repasarlo alguien nativo.
 
 - Lo que va entre llaves, como `{telefono}`, lo rellena la web: tiene que seguir en la frase.
 - `(a|b)` es un trozo que cambia con el ancho: `a` en el móvil, `b` en pantallas grandes.
@@ -18,7 +18,12 @@
 | Acepto que {bar} guarde mi nombre, mi teléfono y mi email, si lo dejo, para gestionar esta reserva. | Onartzen dut {bar} tabernak nire izena, telefonoa eta, uzten badut, emaila gordetzea, erreserba hau kudeatzeko. | Texto legal de la casilla: que lo mire también quien lleve la protección de datos. |
 | Cuadrilla | Kuadrilla | "Kuadrilla" o "koadrila". |
 | Cancelar la reserva | Erreserba bertan behera utzi | "Cancelar": "bertan behera utzi" (más natural) o "ezeztatu" (más corto). |
+| {bar} guarda tu nombre, tu email o tu teléfono y lo que escribas solo para responder a tu mensaje. Lo acepto. | {bar} tabernak zure izena, zure emaila edo telefonoa eta idazten duzuna gordetzen ditu, zure mezuari erantzuteko bakarrik. Onartzen dut. | Texto legal de la casilla: que lo mire también quien lleve la protección de datos. |
+| Aviso legal | Lege-oharra | Toda la página: el texto castellano también es un borrador legal. "Lege-oharra" es lo habitual en las webs públicas. |
+| NIF | IFZ | "IFZ" (identifikazio fiskaleko zenbakia) o "IFK" (kodea). |
+| Cookies | Cookieak | "Cookieak" o "Cookie-ak". Toda la página es un borrador legal: revisarla con el castellano. |
 | Política de privacidad | Pribatutasun-politika | Toda la página: el texto castellano también es un borrador legal. Revisarlos juntos. |
+| El bar puede apuntar una nota sobre cómo atenderte, si eres cliente habitual y si viniste o no a tu reserva. Puedes pedir verlo. | Tabernak ohar bat idatz dezake zu nola artatu gogoratzeko, eta apunta dezake ohiko bezeroa zaren eta zure erreserbara etorri zinen ala ez. Ikusteko eska dezakezu. | "Atenderte": "zu nola artatu" o "zuri arreta nola eman". |
 | Mejillón tigre | Tigrea (muskuilu betea) | "Tigrea (muskuilu betea)" explica qué es; en muchas barras se escribe solo "Tigreak". |
 | Bolón picante | Bolón pikantea | "Bolón" se ha dejado como nombre propio de la casa. Si es una bola o albóndiga, habría que decirlo. |
 | Gambas gabardina | Ganbak gabardinan | "Ganbak gabardinan" o "ganba arrautza-irineztatuak". |
@@ -81,6 +86,7 @@
 | Carta | Karta | Pendiente |
 | Galería | Galeria | Pendiente |
 | Nosotros | Nor gara | Pendiente |
+| Contacto | Kontaktua | Pendiente |
 | Reservar(\| mesa) | Erreserbatu(\| mahaia) | Pendiente |
 | Reservar | Erreserbatu | Pendiente |
 | Pie de página | Orri-oina | Pendiente |
@@ -99,6 +105,7 @@
 | ¿Mesa para hoy? | Mahaia gaurko? **(duda)** | Pendiente |
 | Pídela en un minuto. El bar te la confirma por teléfono. | Eskatu minutu batean. Tabernak telefonoz baieztatuko dizu. | Pendiente |
 | Idioma | Hizkuntza | Pendiente |
+| Deja este campo vacío | Utzi eremu hau hutsik | Pendiente |
 
 ### Portada
 
@@ -300,6 +307,8 @@
 | Revisa este dato. | Begiratu datu hau. | Pendiente |
 | Ahora mismo no admitimos reservas por la web. Llámanos al {telefono}. | Une honetan ez dugu webetik erreserbarik hartzen. Deitu {telefono} zenbakira. | Pendiente |
 | Hay demasiadas peticiones seguidas. Espera un minuto o llámanos. | Eskaera gehiegi iritsi dira jarraian. Itxaron minutu bat, edo deitu. | Pendiente |
+| Deja tu email o tu teléfono, para poder responderte. | Utzi zure emaila edo telefonoa, erantzun ahal izateko. | Pendiente |
+| Escribe tu mensaje. | Idatzi zure mezua. | Pendiente |
 | Los grupos son a partir de {minimo} personas. Si sois menos, pide una reserva normal. | Taldeak {minimo} lagunetik gorakoak dira. Gutxiago bazarete, eskatu erreserba arrunta. | Pendiente |
 | Elige qué celebráis. | Aukeratu zer ospatzen duzuen. | Pendiente |
 | Ese menú ya no está. Elige otro o "Aún no lo sé". | Menu hori jada ez dago. Aukeratu beste bat edo "Oraindik ez dakit". | Pendiente |
@@ -409,6 +418,58 @@
 | Esta reserva ya no se puede cancelar por la web. | Erreserba hau jada ezin da webetik bertan behera utzi. | Pendiente |
 | Este enlace no es válido o la reserva ya no está activa. Si tienes dudas, llámanos al {telefono}. | Esteka honek ez du balio, edo erreserba jada ez dago aktibo. Zalantzarik baduzu, deitu {telefono} zenbakira. | Pendiente |
 
+### Página de Contacto
+
+| Castellano | Euskera | Estado |
+|---|---|---|
+| Contacto | Kontaktua | Pendiente |
+| Ven, llámanos o escríbenos. | Etorri, deitu edo idatzi. | Pendiente |
+| Escríbenos | Idatzi guri | Pendiente |
+| Para pedir mesa, | Mahaia eskatzeko, | Pendiente |
+| usa el formulario de reserva | erabili erreserba-formularioa | Pendiente |
+| El formulario necesita JavaScript. Llámanos al {telefono} o escríbenos a nuestro email. | Formularioak JavaScript behar du. Deitu {telefono} zenbakira, edo idatzi gure emailera. | Pendiente |
+| Email | Emaila | Pendiente |
+| Con uno de los dos basta: email o teléfono. | Bietako bat nahikoa da: emaila edo telefonoa. | Pendiente |
+| Mensaje | Mezua | Pendiente |
+| {bar} guarda tu nombre, tu email o tu teléfono y lo que escribas solo para responder a tu mensaje. Lo acepto. | {bar} tabernak zure izena, zure emaila edo telefonoa eta idazten duzuna gordetzen ditu, zure mezuari erantzuteko bakarrik. Onartzen dut. **(duda)** | Pendiente |
+| Enviar mensaje | Bidali mezua | Pendiente |
+| Hemos recibido tu mensaje. El bar te contestará por email o por teléfono. | Zure mezua jaso dugu. Tabernak emailez edo telefonoz erantzungo dizu. | Pendiente |
+
+### Aviso legal
+
+| Castellano | Euskera | Estado |
+|---|---|---|
+| Aviso legal | Lege-oharra **(duda)** | Pendiente |
+| Borrador. | Zirriborroa. | Pendiente |
+| Este texto está pendiente de revisar por un profesional. No es todavía la versión definitiva. | Testu hau profesional batek berrikusteko dago. Oraindik ez da behin betiko bertsioa. | Pendiente |
+| [Pendiente: condiciones de uso, propiedad intelectual y responsabilidad] | [Zehazteke: erabilera-baldintzak, jabetza intelektuala eta erantzukizuna] | Pendiente |
+| Quién está detrás de esta web | Nor dagoen webgune honen atzean | Pendiente |
+| Titular | Titularra | Pendiente |
+| NIF | IFZ **(duda)** | Pendiente |
+| Domicilio | Helbidea | Pendiente |
+| Email | Emaila | Pendiente |
+| Teléfono | Telefonoa | Pendiente |
+| Datos registrales | Erregistro-datuak | Pendiente |
+| Para qué es esta web | Zertarako den webgune hau | Pendiente |
+| En esta web {bar} enseña su carta, sus fotos y cómo encontrarlo, y recibe peticiones de reserva y mensajes. Una petición no es una reserva hasta que el bar la confirma. | Webgune honetan, {bar} tabernak bere karta, argazkiak eta nola iritsi erakusten ditu, eta erreserba-eskaerak eta mezuak jasotzen ditu. Eskaera bat ez da erreserba izango tabernak baieztatu arte. | Pendiente |
+| Enlaces a otras webs | Beste webgune batzuetarako estekak | Pendiente |
+| El enlace para llegar al bar abre Google Maps, que no depende de {bar}. | Tabernara iristeko estekak Google Maps irekitzen du, eta hori ez dago {bar} tabernaren mende. | Pendiente |
+| Tus datos | Zure datuak | Pendiente |
+
+### Cookies
+
+| Castellano | Euskera | Estado |
+|---|---|---|
+| Cookies | Cookieak **(duda)** | Pendiente |
+| Este texto describe lo que hace la web, pero está pendiente de revisar por un profesional. No es todavía la versión definitiva. | Testu honek webguneak egiten duena deskribatzen du, baina profesional batek berrikusteko dago. Oraindik ez da behin betiko bertsioa. | Pendiente |
+| Esta web no usa cookies con quien la visita. Tampoco mide las visitas ni lleva publicidad, y por eso no te pide permiso al entrar. | Webgune honek ez du cookierik erabiltzen bisitariekin. Ez ditu bisitak neurtzen, eta ez du publizitaterik; horregatik ez dizu baimenik eskatzen sartzean. | Pendiente |
+| Lo que recuerda tu navegador | Zure nabigatzaileak gogoratzen duena | Pendiente |
+| Si usas el filtro de alérgenos de la carta, tu navegador recuerda lo que has elegido mientras esa pestaña siga abierta. Se borra al cerrarla y no se envía a nadie. Se guarda con el nombre {nombre}. | Kartako alergenoen iragazkia erabiltzen baduzu, nabigatzaileak aukeratu duzuna gogoratuko du, fitxa hori irekita dagoen bitartean. Ixtean ezabatzen da, eta ez zaio inori bidaltzen. Izen honekin gordetzen da: {nombre}. | Pendiente |
+| La cookie del bar | Tabernaren cookiea | Pendiente |
+| La página en la que entra el personal del bar usa una cookie técnica, {nombre}, para mantener abierta la sesión. Dura como mucho 8 horas. Quien visita la web no la recibe. | Tabernako langileak sartzen diren orriak cookie tekniko bat erabiltzen du, {nombre}, saioa irekita mantentzeko. Gehienez 8 ordu irauten du. Webgunea bisitatzen duenak ez du jasotzen. | Pendiente |
+| Otras webs | Beste webgune batzuk | Pendiente |
+| Las páginas no cargan nada de otras webs: ni la letra, ni mapas, ni estadísticas. El enlace para llegar al bar abre Google Maps, y allí valen sus propias cookies. | Orriek ez dute beste webguneetatik ezer kargatzen: ez letra-tipoa, ez maparik, ez estatistikarik. Tabernara iristeko estekak Google Maps irekitzen du, eta han haren cookieak erabiltzen dira. | Pendiente |
+
 ### Privacidad
 
 | Castellano | Euskera | Estado |
@@ -416,16 +477,33 @@
 | Política de privacidad | Pribatutasun-politika **(duda)** | Pendiente |
 | Borrador. | Zirriborroa. | Pendiente |
 | Este texto está pendiente de revisar por quien lleva la protección de datos del bar. No es todavía la versión definitiva. | Tabernako datuen babesaz arduratzen denak berrikusteko dago testu hau. Oraindik ez da behin betiko bertsioa. | Pendiente |
+| [Pendiente: plazo de conservación] | [Zehazteke: datuak zenbat denboran gordeko diren] | Pendiente |
+| [Pendiente: base legal de cada uso] | [Zehazteke: erabilera bakoitzaren oinarri juridikoa] | Pendiente |
+| [Pendiente: empresas que envían los emails y alojan la web] | [Zehazteke: emailak bidaltzen dituzten eta webgunea ostatatzen duten enpresak] | Pendiente |
 | Los datos los recoge {bar}, en {direccion}. | Datuak {bar} tabernak jasotzen ditu, helbide honetan: {direccion}. | Pendiente |
-| Qué datos pedimos al reservar | Zer datu eskatzen ditugun erreserbatzean | Pendiente |
-| Tu nombre y tu teléfono. | Zure izena eta telefonoa. | Pendiente |
-| Tu email, solo si quieres dejarlo. | Zure emaila, utzi nahi baduzu bakarrik. | Pendiente |
-| El día y el mes de tu cumpleaños, solo si quieres que te escribamos. No pedimos el año. | Zure urtebetetzearen eguna eta hilabetea, idaztea nahi baduzu bakarrik. Urtea ez dugu eskatzen. | Pendiente |
-| Si pides presupuesto para un grupo, también la fecha, cuántos sois, qué celebráis y el menú que os interesa. | Talde baterako aurrekontua eskatzen baduzu, baita eguna, zenbat zareten, zer ospatzen duzuen eta zein menu interesatzen zaizuen ere. | Pendiente |
-| Lo que escribas en el comentario. | Iruzkinean idazten duzuna. | Pendiente |
-| Para qué los usamos | Zertarako erabiltzen ditugun | Pendiente |
-| El nombre, el teléfono, el email y el comentario, para gestionar tu reserva: responderte, confirmarla y recordártela. | Izena, telefonoa, emaila eta iruzkina, zure erreserba kudeatzeko: zuri erantzuteko, baieztatzeko eta gogorarazteko. | Pendiente |
-| El cumpleaños, para escribirte unos días antes. Solo si marcas la casilla, y puedes darte de baja desde el enlace de ese email. | Urtebetetzea, egun batzuk lehenago zuri idazteko. Laukitxoa markatzen baduzu bakarrik, eta email horretako estekatik eman dezakezu baja. | Pendiente |
+| Qué datos recogemos y para qué | Zer datu jasotzen ditugun eta zertarako | Pendiente |
+| Reservas. | Erreserbak. | Pendiente |
+| Tu nombre, tu teléfono, el día, la hora y cuántos sois. Si quieres, también tu email y un comentario. Para responderte, confirmar la reserva y recordártela. | Zure izena, telefonoa, eguna, ordua eta zenbat zareten. Nahi baduzu, baita emaila eta iruzkin bat ere. Zuri erantzuteko, erreserba baieztatzeko eta gogorarazteko. | Pendiente |
+| Lista de espera. | Itxaron-zerrenda. | Pendiente |
+| Los mismos datos, para avisarte si queda sitio. | Datu berberak, lekua geratzen bada zuri abisatzeko. | Pendiente |
+| Solicitudes de grupo. | Taldeen eskaerak. | Pendiente |
+| Tu nombre, tu teléfono, la fecha, cuántos sois, qué celebráis y el menú que os interesa. Si quieres, también tu email y un comentario. Para contestarte con el presupuesto. | Zure izena, telefonoa, eguna, zenbat zareten, zer ospatzen duzuen eta zein menu interesatzen zaizuen. Nahi baduzu, baita emaila eta iruzkin bat ere. Aurrekontuarekin erantzuteko. | Pendiente |
+| Mensajes de contacto. | Kontaktu-mezuak. | Pendiente |
+| Tu nombre, tu email o tu teléfono y lo que escribas. Para responderte. | Zure izena, emaila edo telefonoa eta idazten duzuna. Zuri erantzuteko. | Pendiente |
+| Cumpleaños. | Urtebetetzea. | Pendiente |
+| El día y el mes, sin el año, con tu nombre y tu email. Solo si marcas la casilla, para escribirte unos días antes. Puedes darte de baja desde el enlace de ese email. | Eguna eta hilabetea, urterik gabe, zure izenarekin eta emailarekin. Laukitxoa markatzen baduzu bakarrik, egun batzuk lehenago zuri idazteko. Email horretako estekatik eman dezakezu baja. | Pendiente |
+| Notas del bar. | Tabernaren oharrak. | Pendiente |
+| El bar puede apuntar una nota sobre cómo atenderte, si eres cliente habitual y si viniste o no a tu reserva. Puedes pedir verlo. | Tabernak ohar bat idatz dezake zu nola artatu gogoratzeko, eta apunta dezake ohiko bezeroa zaren eta zure erreserbara etorri zinen ala ez. Ikusteko eska dezakezu. **(duda)** | Pendiente |
+| Por dónde pasan | Nondik igarotzen diren | Pendiente |
+| Email. | Emaila. | Pendiente |
+| Si dejas tu email, te escribimos ahí sobre tu reserva o tu solicitud. El bar recibe por email cada petición y cada mensaje, con los datos que has dado. | Zure emaila uzten baduzu, hara idazten dizugu zure erreserbari edo eskaerari buruz. Tabernak emailez jasotzen ditu eskaera eta mezu guztiak, zuk emandako datuekin. | Pendiente |
+| Telegram. | Telegram. | Pendiente |
+| Si el bar tiene encendidos los avisos al móvil, le llegan por Telegram con el día, el servicio, la hora, cuántos sois y tu nombre de pila. Nunca con tu teléfono, tu email ni lo que escribes. | Tabernak mugikorreko abisuak piztuta baditu, Telegram bidez iristen zaizkio, eguna, otordua, ordua, zenbat zareten eta zure izena adierazita, abizenik gabe. Inoiz ez zure telefonoa, emaila edo idazten duzuna. | Pendiente |
+| Al enviar un formulario. | Formulario bat bidaltzean. | Pendiente |
+| El servidor tiene en cuenta tu dirección IP para frenar los envíos en masa. No la guarda con tus datos. | Zerbitzariak zure IP helbidea kontuan hartzen du, bidalketa masiboak geldiarazteko. Ez du zure datuekin batera gordetzen. | Pendiente |
+| Al ver la web | Webgunea ikustean | Pendiente |
+| La web no usa cookies con quien la visita ni carga nada de otras webs. También la letra sale de aquí: tu dirección IP no llega a ninguna otra empresa. | Webguneak ez du cookierik erabiltzen bisitariekin, eta ez du beste webguneetatik ezer kargatzen. Letra-tipoa ere hemendik ateratzen da: zure IP helbidea ez zaio beste inongo enpresari iristen. | Pendiente |
+| Más sobre las cookies | Cookieei buruzko informazio gehiago | Pendiente |
 | Cómo pedir que los borremos | Nola eskatu ezabatzeko | Pendiente |
 | Puedes pedir que te digamos qué datos tuyos tenemos, que los corrijamos o que los borremos. Llámanos al {telefono} o escríbenos a {email}. | Eska diezagukezu zuri buruz zer datu ditugun esateko, datu horiek zuzentzeko edo ezabatzeko. Deitu {telefono} zenbakira, edo idatzi helbide honetara: {email}. | Pendiente |
 
@@ -485,6 +563,8 @@
 | Comidas y cenas de grupo en {localidad}: cumpleaños, comidas de empresa y cuadrillas en {bar}. Mira los menús con su precio por persona y pide presupuesto. | Taldeko bazkari eta afariak {localidad}n: urtebetetzeak, enpresa-bazkariak eta kuadrillak. {bar}: ikusi menuak, lagun bakoitzeko prezioarekin, eta eskatu aurrekontua. | Pendiente |
 | Agenda y noticias \| {bar}, gastrobar en {localidad} | Agenda eta albisteak \| {bar}, gastrobarra {localidad}n | Pendiente |
 | Próximos eventos y noticias de {bar}, gastrobar en {localidad} ({calle}). Mira qué hay, cuándo es y reserva mesa. | {bar} gastrobarraren hurrengo ekitaldiak eta albisteak, {localidad}n ({calle}). Ikusi zer dagoen eta noiz, eta erreserbatu mahaia. | Pendiente |
+| Contacto y cómo llegar \| {bar}, gastrobar en {localidad} | Kontaktua eta nola iritsi \| {bar}, gastrobarra {localidad}n | Pendiente |
+| Dónde está {bar}, gastrobar en {localidad} ({calle}), y cómo llegar. Escríbenos desde el formulario, por email o llámanos al {telefono}. | Non dagoen {bar}, gastrobarra {localidad}n ({calle}), eta nola iritsi. Idatzi formularioan edo emailez, edo deitu {telefono} zenbakira. | Pendiente |
 | Bonos regalo \| {bar}, gastrobar en {localidad} | Opari-bonuak \| {bar}, gastrobarra {localidad}n | Pendiente |
 | Bonos regalo de {bar}, gastrobar en {localidad}: qué incluye cada uno, cuánto cuesta y cómo conseguirlo. Llámanos al {telefono}. | {bar} gastrobarraren opari-bonuak, {localidad}n: zer duen bakoitzak, zenbat balio duen eta nola lortu. Deitu {telefono} zenbakira. | Pendiente |
 | Página no encontrada | Orria ez da aurkitu | Pendiente |

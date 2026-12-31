@@ -120,6 +120,8 @@ window.TEXTOS = {
   "formularios.revisa": "Begiratu datu hau.",
   "formularios.sin_reservas": "Une honetan ez dugu webetik erreserbarik hartzen. Deitu {telefono} zenbakira.",
   "formularios.muchas_peticiones": "Eskaera gehiegi iritsi dira jarraian. Itxaron minutu bat, edo deitu.",
+  "formularios.falta_contacto": "Utzi zure emaila edo telefonoa, erantzun ahal izateko.",
+  "formularios.falta_mensaje": "Idatzi zure mezua.",
   "formularios.grupo_pequeno": "Taldeak {minimo} lagunetik gorakoak dira. Gutxiago bazarete, eskatu erreserba arrunta.",
   "formularios.elige_celebracion": "Aukeratu zer ospatzen duzuen.",
   "formularios.menu_no_esta": "Menu hori jada ez dago. Aukeratu beste bat edo \"Oraindik ez dakit\".",

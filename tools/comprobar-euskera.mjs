@@ -38,6 +38,8 @@ const DE_MUESTRA = {
   },
 };
 const ajustes = { ...leer('ajustes'), idiomas: { euskera: true } };
+// Datos inventados, para que salga también el aviso legal. El NIF es el de ejemplo de siempre.
+ajustes.legal = { titular: 'Titular De Muestra', nif: '12345678Z', domicilio: 'Zumardia 1', email: 'legal@ejemplo.com', registro: 'Tomo 1' };
 const dia = { cerrado: false, comida: { abre: '13:00', cierra: '16:00' }, cena: { abre: '20:00', cierra: '23:30' } };
 ajustes.horario ??= { lunes: { cerrado: true }, martes: { ...dia, cena: null }, miercoles: dia, jueves: dia, viernes: dia, sabado: dia, domingo: dia };
 const carta = leer('carta');

@@ -8,9 +8,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light only">
   <link rel="icon" href="../icons/favicon.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="preload" href="../fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="panel.css">
   <script src="convertir.js" defer></script>
@@ -136,7 +134,16 @@
           <p id="cambios" role="status"><strong></strong> <span></span></p>
           <div>
             <button class="boton p-borde" type="button" id="descartar">Descartar</button>
+            <button class="boton p-borde" type="button" id="programar">Programar…</button>
             <button class="boton boton-principal" type="button" id="publicar">Publicar</button>
+          </div>
+          <div class="p-programada" id="programada" hidden>
+            <p role="status"></p>
+            <button class="p-ver-mas" type="button" id="cancelar-programada">Cancelar la programación</button>
+          </div>
+          <div class="p-programada" id="ultima-programada" hidden>
+            <p role="status"></p>
+            <button class="p-ver-mas" type="button" id="olvidar-ultima">Entendido</button>
           </div>
         </div>
         <div class="p-ver-carta" id="ver-carta" role="group" aria-label="Qué ver de la carta">
@@ -442,6 +449,12 @@
           <h1>Clientes</h1>
           <button class="boton p-borde" type="button" id="descargar-clientes">Descargar clientes (CSV)</button>
         </div>
+        <!-- Lo que escriben desde la página Contacto. No se contesta desde aquí. -->
+        <section class="p-solicitudes" id="buzon" aria-labelledby="titulo-buzon" hidden>
+          <h2 id="titulo-buzon" tabindex="-1">Mensajes</h2>
+          <p class="p-secundario">Llegan desde la página Contacto. Contesta por tu correo o por teléfono.</p>
+          <ul id="lista-buzon" role="list" aria-labelledby="titulo-buzon"></ul>
+        </section>
         <p class="p-secundario">Datos de las reservas. Úsalos solo para gestionar las reservas; para enviar publicidad hace falta el permiso del cliente.</p>
         <p class="p-estado" id="estado-clientes" role="status"></p>
         <div id="lista-clientes" hidden>
@@ -475,7 +488,7 @@
           <ul class="p-filas" id="historial-cliente" role="list"></ul>
           <div class="p-borrar-cliente">
             <button class="boton p-borde p-peligro" type="button" id="borrar-cliente">Borrar cliente</button>
-            <p class="p-secundario">Quita sus reservas, sus solicitudes de grupo, su nota, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
+            <p class="p-secundario">Quita sus reservas, sus solicitudes de grupo, sus mensajes, su nota, su aviso de cumpleaños y sus emails guardados. Sirve para atender a quien pida que se borren sus datos.</p>
             <p class="error" id="error-cliente" role="alert" hidden></p>
           </div>
         </section>
@@ -783,6 +796,69 @@
               <p class="error" id="error-a-reservas" role="alert" hidden></p>
               <button class="boton p-negro" type="submit">Guardar</button>
             </form>
+            <form class="p-tarjeta" id="form-mesas" data-bloque="mesas" aria-labelledby="titulo-mesas" novalidate>
+              <div>
+                <h2 id="titulo-mesas">QR de las mesas</h2>
+                <p class="p-secundario">Un código para cada mesa que abre la carta. Cambia al guardar; no sale en la web.</p>
+              </div>
+              <div class="campo">
+                <label for="a-mesas-direccion">Dirección pública de la web</label>
+                <input type="url" inputmode="url" maxlength="150" spellcheck="false" placeholder="https://www.ejemplo.com" id="a-mesas-direccion" name="direccion" autocomplete="off" aria-describedby="error-a-mesas-direccion">
+                <p class="error" id="error-a-mesas-direccion" hidden></p>
+              </div>
+              <p class="p-secundario">La que se escribe en el móvil para entrar en la web. Si algún día cambia, los códigos ya impresos dejan de funcionar.</p>
+              <div class="campo">
+                <label for="a-mesas-numero">Número de mesas</label>
+                <input type="number" inputmode="numeric" min="1" max="80" step="1" id="a-mesas-numero" name="numero" autocomplete="off" aria-describedby="error-a-mesas-numero">
+                <p class="error" id="error-a-mesas-numero" hidden></p>
+              </div>
+              <details class="p-guia">
+                <summary>Nombres propios (opcional)</summary>
+                <p class="p-secundario">Para las que no se llaman por su número, como "Terraza 1" o "Barra". La tarjeta lleva ese nombre; al abrir la carta se lee el número de mesa.</p>
+                <div class="p-nombres-mesas" id="nombres-mesas"></div>
+                <p class="error" id="error-a-mesas-nombres" hidden></p>
+              </details>
+              <p class="p-secundario" id="falta-qr" role="status"></p>
+              <p class="error" id="error-a-mesas" role="alert" hidden></p>
+              <div class="p-acciones-email">
+                <button class="boton p-negro" type="submit">Guardar</button>
+                <button class="boton p-borde" type="button" id="ver-hoja-mesas">Ver hoja para imprimir</button>
+              </div>
+            </form>
+            <form class="p-tarjeta" id="form-legal" data-bloque="legal" aria-labelledby="titulo-legal" novalidate>
+              <div>
+                <h2 id="titulo-legal">Datos legales</h2>
+                <p class="p-secundario">Quién está detrás de la web, para su página de aviso legal. Cambia al pulsar Publicar y entonces lo ve cualquiera.</p>
+              </div>
+              <div class="campo">
+                <label for="a-legal-titular">Titular (nombre o razón social)</label>
+                <input type="text" maxlength="120" id="a-legal-titular" name="titular" autocomplete="off" aria-describedby="error-a-legal-titular">
+                <p class="error" id="error-a-legal-titular" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-legal-nif">NIF</label>
+                <input type="text" maxlength="20" spellcheck="false" id="a-legal-nif" name="nif" autocomplete="off" aria-describedby="error-a-legal-nif">
+                <p class="error" id="error-a-legal-nif" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-legal-domicilio">Domicilio</label>
+                <input type="text" maxlength="160" id="a-legal-domicilio" name="domicilio" autocomplete="off" aria-describedby="error-a-legal-domicilio">
+                <p class="error" id="error-a-legal-domicilio" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-legal-email">Email legal (opcional; si no, el de la web)</label>
+                <input type="email" maxlength="120" id="a-legal-email" name="email" autocomplete="off" aria-describedby="error-a-legal-email">
+                <p class="error" id="error-a-legal-email" hidden></p>
+              </div>
+              <div class="campo">
+                <label for="a-legal-registro">Datos registrales (opcional)</label>
+                <input type="text" maxlength="200" id="a-legal-registro" name="registro" autocomplete="off" aria-describedby="error-a-legal-registro">
+                <p class="error" id="error-a-legal-registro" hidden></p>
+              </div>
+              <p class="p-secundario" id="falta-legal" role="status"></p>
+              <p class="error" id="error-a-legal" role="alert" hidden></p>
+              <button class="boton p-negro" type="submit">Guardar</button>
+            </form>
           </div>
           <div>
             <form class="p-tarjeta" id="form-bar" data-bloque="bar" aria-labelledby="titulo-bar" novalidate>
@@ -964,6 +1040,31 @@
       <ul class="p-filas" id="cierres" role="list"></ul>
       <p class="p-secundario">Los días que cierras todas las semanas se cambian en Ajustes, en el horario de apertura.</p>
     </section>
+  </dialog>
+
+  <dialog class="p-dialogo p-programar" id="dialogo-programar" aria-labelledby="titulo-programar">
+    <form id="form-programar" novalidate>
+      <h2 id="titulo-programar">Programar la publicación</h2>
+      <p>Se publicarán todos los cambios que haya sin publicar en ese momento, también los que hagas hasta entonces.</p>
+      <div class="p-dos">
+        <div class="campo">
+          <label for="g-fecha">Día</label>
+          <input type="date" id="g-fecha" name="fecha" aria-describedby="error-g-fecha">
+          <p class="error" id="error-g-fecha" hidden></p>
+        </div>
+        <div class="campo">
+          <label for="g-hora">Hora</label>
+          <input type="time" id="g-hora" name="hora" aria-describedby="error-g-hora">
+          <p class="error" id="error-g-hora" hidden></p>
+        </div>
+      </div>
+      <p class="p-secundario">Hora de Madrid. Se publica a partir de esa hora, en menos de una hora. Si el servidor está apagado, al arrancarlo.</p>
+      <p class="error" id="error-g" role="alert" hidden></p>
+      <div class="p-acciones">
+        <button class="boton p-borde" type="button" id="salir-programar">Volver</button>
+        <button class="boton p-negro" type="submit">Programar</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog class="p-dialogo" id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto">

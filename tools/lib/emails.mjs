@@ -25,6 +25,7 @@ const VARIABLES = {
   telefono: 'Teléfono',
   email: 'Email',
   notas: 'Notas',
+  mensaje: 'Mensaje',
   enlace_cancelar: 'Enlace para cancelar',
   enlace_calendario: 'Enlace al calendario',
   enlace_baja: 'Enlace para darse de baja',
@@ -187,6 +188,24 @@ Todavía no es una reserva: te contestaremos para darte presupuesto y acordar lo
 
 Gracias por contar con nosotros.`,
   },
+  mensaje_contacto: {
+    nombre: 'Mensaje de contacto',
+    cuando: 'Al bar · al escribir desde la página Contacto',
+    descripcion: 'Al email de avisos de Ajustes, cuando alguien escribe desde la página Contacto.',
+    destino: 'bar',
+    activo: true,
+    variables: ['nombre', 'email', 'telefono', 'mensaje', 'enlace_panel'],
+    asunto: () => 'Mensaje desde la web: {nombre}',
+    texto: () => `Han escrito desde la página Contacto.
+
+Nombre: {nombre}
+Email: {email}
+Teléfono: {telefono}
+
+{mensaje}
+
+Contéstale a su email o a su teléfono. El mensaje también está en el panel, en Clientes: {enlace_panel}`,
+  },
   recordatorio: {
     nombre: 'Recordatorio',
     cuando: 'Al cliente · el día anterior, con enlace para cancelar',
@@ -281,7 +300,7 @@ function validarAsunto(valor, admitidas) {
     throw new ErrorDatos('Asunto: tiene que ir en una sola línea.', { campo: 'asunto' });
   }
   const asunto = textoLargo(valor, { ...datos, maximo: ASUNTO_MAXIMO, obligatorio: true });
-  comprobarVariables(asunto, admitidas.filter((v) => !esEnlace(v) && v !== 'notas'), datos);
+  comprobarVariables(asunto, admitidas.filter((v) => !esEnlace(v) && !['notas', 'mensaje'].includes(v)), datos);
   return asunto;
 }
 
@@ -424,15 +443,25 @@ export const valoresSolicitud = (solicitud, base, i = CASTELLANO) => ({
 export const valoresContacto = (contacto, base, i = CASTELLANO) =>
   ({ nombre: contacto.nombre, enlace_baja: `${base}/${i.carpeta}baja.html?c=${contacto.codigo}` });
 
+export const valoresMensaje = (mensaje, base) => ({
+  nombre: mensaje.nombre,
+  email: mensaje.email || 'No lo ha dejado',
+  telefono: mensaje.telefono || 'No lo ha dejado',
+  mensaje: mensaje.mensaje,
+  enlace_panel: `${base}/panel/#clientes`,
+});
+
 export const EMAIL_EJEMPLO = 'maite@ejemplo.com';
 const RESERVA_EJEMPLO = {
   nombre: 'Maite', fecha: '2027-01-09', hora: '21:00', comensales: 4, telefono: '600 000 000', email: EMAIL_EJEMPLO,
   comentario: 'Necesitamos una trona', codigo: 'ejemplo',
 };
 const SOLICITUD_EJEMPLO = { ...RESERVA_EJEMPLO, servicio: 'cena', comensales: 20, celebracion: 'cumpleanos', menu: null };
-export const valoresEjemplo = (base, clave) => (['solicitud_grupo', 'grupo_recibida'].includes(clave)
-  ? valoresSolicitud(SOLICITUD_EJEMPLO, base)
-  : { ...valoresReserva(RESERVA_EJEMPLO, base), ...valoresContacto(RESERVA_EJEMPLO, base) });
+export function valoresEjemplo(base, clave) {
+  if (['solicitud_grupo', 'grupo_recibida'].includes(clave)) return valoresSolicitud(SOLICITUD_EJEMPLO, base);
+  if (clave === 'mensaje_contacto') return valoresMensaje({ ...RESERVA_EJEMPLO, mensaje: '¿Se puede ir con perro a la terraza?' }, base);
+  return { ...valoresReserva(RESERVA_EJEMPLO, base), ...valoresContacto(RESERVA_EJEMPLO, base) };
+}
 
 // ---------- Composición ----------
 // De una sola pasada: si un cliente escribe "{enlace_cancelar}" como nombre, sale tal cual.

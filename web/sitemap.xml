@@ -49,6 +49,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/sobre-nosotros.html"/>
   </url>
   <url>
+    <loc>https://www.elpalante.example/contacto.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/contacto.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/contacto.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/contacto.html"/>
+  </url>
+  <url>
+    <loc>https://www.elpalante.example/eu/contacto.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/contacto.html"/>
+    <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/contacto.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/contacto.html"/>
+  </url>
+  <url>
     <loc>https://www.elpalante.example/reservar.html</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.elpalante.example/reservar.html"/>
     <xhtml:link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/reservar.html"/>

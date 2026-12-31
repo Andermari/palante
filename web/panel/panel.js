@@ -124,7 +124,7 @@
 
   // ---------- Acceso ----------
   function mostrarAcceso(motivo = '') {
-    for (const id of ['dialogo', 'dialogo-cierres', 'selector', 'visor']) if ($(id).open) $(id).close();
+    for (const id of ['dialogo', 'dialogo-cierres', 'dialogo-programar', 'selector', 'visor']) if ($(id).open) $(id).close();
     $('arranque').hidden = true;
     $('panel').hidden = true;
     $('acceso').hidden = false;
@@ -205,17 +205,18 @@
     return cambiarVista();
   }
   const cargarVista = () => ({
-    hoy: () => cargarHoy(), carta: () => Promise.all([cargarCarta(), enFuera && cargarFuera()]), estadisticas: () => cargarEstadisticas(), reservas: () => Promise.all([cargarReservas(), cargarSolicitudes()]), clientes: cargarClientes,
+    hoy: () => cargarHoy(), carta: () => Promise.all([cargarCarta(), enFuera && cargarFuera()]), estadisticas: () => cargarEstadisticas(), reservas: () => Promise.all([cargarReservas(), cargarSolicitudes()]), clientes: () => Promise.all([cargarClientes(), cargarBuzon()]),
     galeria: cargarGaleria, paginas: cargarPaginas, emails: cargarEmails, euskera: cargarEuskera, textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
   })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
   // ---------- Cambios sin publicar: carta, galería, páginas, textos, ajustes y euskera juntos ----------
-  let pendiente = null; // { cambios, detalle, desfasados } de la última respuesta del servidor.
+  let pendiente = null; // { cambios, detalle, desfasados, programacion } de la última respuesta del servidor.
 
-  function pintarBarra({ cambios, detalle, desfasados }) {
+  function pintarBarra({ cambios, detalle, desfasados, programacion }) {
     const otros = JSON.stringify(desfasados) !== JSON.stringify(pendiente?.desfasados);
-    pendiente = { cambios, detalle, desfasados };
+    pendiente = { cambios, detalle, desfasados, programacion };
+    pintarProgramacion();
     if (otros) pintarDesfasados();
     const [titulo, resto] = $('cambios').children;
     const partes = [
@@ -241,8 +242,99 @@
     // No se usa "disabled": el botón tiene que responder aunque el último cambio se esté guardando todavía.
     $('aviso-imprimir').hidden = !cambios;
     $('publicar').setAttribute('aria-disabled', String(!cambios || desfasados.length > 0));
+    $('programar').setAttribute('aria-disabled', String(!cambios || desfasados.length > 0));
     $('descartar').setAttribute('aria-disabled', String(!cambios));
   }
+
+  // ---- Publicación programada: solo cabe una. Mientras está puesta se puede seguir cambiando todo.
+  const cuandoSera = ({ fecha, hora }) => `${diaLargo(fecha)} a las ${hora.replace(/^0/, '')}`;
+  let relojProgramada;
+  function pintarProgramacion() {
+    const { programada, ultima } = pendiente.programacion;
+    $('programar').hidden = Boolean(programada);
+    $('programada').hidden = !programada;
+    $('ultima-programada').hidden = !ultima;
+    if (programada) {
+      $('programada').querySelector('p').replaceChildren(
+        crear('strong', {}, `Se publicará el ${cuandoSera(programada)}.`),
+        pendiente.desfasados.length ? ' Pero antes hay que descartar los cambios antiguos de arriba: con ellos no se publicará nada.'
+          : ' A partir de esa hora, en menos de una hora. Puedes seguir cambiando cosas: se publicará lo que haya entonces.',
+      );
+    }
+    if (ultima) {
+      const comoFue = {
+        publicada: `Se publicó lo programado para el ${cuandoSera(ultima)}: ${plural(ultima.cambios, 'cambio', 'cambios')}.${ultima.tarde ? ` El servidor estaba apagado a esa hora: se publicó ${momentoEnElBar(ultima.terminada)}.` : ''}`,
+        vacia: `El ${cuandoSera(ultima)} no había cambios que publicar.`,
+        fallida: `No se publicó lo programado para el ${cuandoSera(ultima)}.`,
+      }[ultima.estado];
+      $('ultima-programada').classList.toggle('p-fallida', ultima.estado === 'fallida');
+      $('ultima-programada').querySelector('p').replaceChildren(crear('strong', {}, comoFue), ultima.motivo ? ` ${ultima.motivo}` : '');
+    }
+    // Con el panel abierto a esa hora, se vuelve a mirar cómo ha quedado.
+    clearTimeout(relojProgramada);
+    const falta = programada ? Date.parse(programada.momento) - Date.now() + 3000 : 0;
+    if (programada && falta < 2 ** 31) relojProgramada = setTimeout(() => { if (!$('panel').hidden) cargarVista(); }, Math.max(falta, 60000));
+  }
+  const momentoEnElBar = (instante) => {
+    const [fecha, hora] = new Date(instante).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }).split(' ');
+    return `el ${cuandoSera({ fecha, hora: hora.slice(0, 5) })}`;
+  };
+
+  const formProgramar = $('form-programar');
+  const cerrarProgramar = () => $('dialogo-programar').close();
+  $('salir-programar').addEventListener('click', cerrarProgramar);
+  $('programar').addEventListener('click', async () => {
+    if (!(await listoParaPublicar())) return;
+    const { fecha, hora } = formProgramar.elements;
+    for (const c of [fecha, hora]) ponerError(`error-g-${c.name}`, '', c);
+    ponerError('error-g', '');
+    fecha.min = enElBar().slice(0, 10);
+    fecha.value = sumarDias(fecha.min, 1);
+    hora.value = '09:00';
+    $('dialogo-programar').showModal();
+  });
+  formProgramar.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = formProgramar.querySelector('[type="submit"]');
+    if (boton.disabled) return;
+    const { fecha, hora } = formProgramar.elements;
+    for (const c of [fecha, hora]) ponerError(`error-g-${c.name}`, c.value ? '' : c === fecha ? 'Elige un día.' : 'Indica una hora.', c);
+    ponerError('error-g', '');
+    const vacio = [fecha, hora].find((c) => !c.value);
+    if (vacio) return vacio.focus();
+    boton.disabled = true;
+    try {
+      pintarBarra(await enCola(() => api('POST', 'publicacion', { fecha: fecha.value, hora: hora.value })));
+      cerrarProgramar();
+      avisar(`Programado: se publicará el ${cuandoSera(pendiente.programacion.programada)}.`);
+      $('cancelar-programada').focus({ preventScroll: true });
+    } catch (error) {
+      if (error.estado === 401) return;
+      const control = ['fecha', 'hora'].includes(error.campo) ? formProgramar.elements[error.campo] : null;
+      ponerError(control ? `error-g-${error.campo}` : 'error-g', error.message, control);
+      control?.focus();
+    } finally {
+      boton.disabled = false;
+    }
+  });
+  $('cancelar-programada').addEventListener('click', async () => {
+    try {
+      pintarBarra(await enCola(() => api('DELETE', 'publicacion')));
+      avisar('Programación cancelada. Los cambios siguen aquí, sin publicar.');
+      $('programar').focus({ preventScroll: true });
+    } catch (error) {
+      avisarError(error);
+      if (error.estado === 404) cargarVista(); // Se acaba de publicar.
+    }
+  });
+  $('olvidar-ultima').addEventListener('click', async () => {
+    try {
+      pintarBarra(await enCola(() => api('DELETE', 'publicacion/ultima')));
+      $('publicar').focus({ preventScroll: true });
+    } catch (error) {
+      avisarError(error);
+    }
+  });
 
   // Borradores hechos sobre una versión anterior de lo publicado. No se pueden publicar ni seguir: solo descartar.
   function pintarDesfasados() {
@@ -831,18 +923,26 @@
 
   const preciosSinGuardar = () => [...filas.values()].some((f) => f.precio.hasAttribute('aria-invalid'));
 
-  $('publicar').addEventListener('click', async () => {
-    if (pendiente?.desfasados.length) return avisar('No se puede publicar todavía. Descarta antes los cambios antiguos, en el aviso de arriba.');
-    if (haySubidas() || !(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
+  // Si se puede publicar o programar ahora mismo; si no, dice por qué.
+  async function listoParaPublicar() {
+    const noTodavia = (motivo) => { avisar(motivo); return false; };
+    if (pendiente?.desfasados.length) return noTodavia('No se puede publicar todavía. Descarta antes los cambios antiguos, en el aviso de arriba.');
+    if (haySubidas() || !(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return false;
     guardarTabla();
     await cola;
-    if (haySubidas()) return;
-    if (sinGuardar.size) return avisar('Hay alérgenos sin guardar. Vuelve a intentarlo cuando haya conexión.');
-    if (descripcionesSinGuardar()) return avisar('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
-    if (preciosSinGuardar()) return avisar('Hay un precio mal escrito. Corrígelo antes de publicar.');
-    if (euskeraSinGuardar()) return avisar('Hay un texto en euskera sin guardar. Corrígelo antes de publicar.');
-    if (!pendiente?.cambios) return avisar('No hay cambios que publicar.');
+    if (haySubidas()) return false;
+    if (sinGuardar.size) return noTodavia('Hay alérgenos sin guardar. Vuelve a intentarlo cuando haya conexión.');
+    if (descripcionesSinGuardar()) return noTodavia('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
+    if (preciosSinGuardar()) return noTodavia('Hay un precio mal escrito. Corrígelo antes de publicar.');
+    if (euskeraSinGuardar()) return noTodavia('Hay un texto en euskera sin guardar. Corrígelo antes de publicar.');
+    if (!pendiente?.cambios) return noTodavia('No hay cambios que publicar.');
+    return true;
+  }
+
+  $('publicar').addEventListener('click', async () => {
+    if (!(await listoParaPublicar())) return;
     try {
+      const programada = pendiente.programacion.programada;
       await enCola(async () => {
         const { publicados, ...nueva } = await api('POST', 'carta/publicar');
         aplicarCarta(nueva);
@@ -856,7 +956,7 @@
           ...(enWeb && { paginas: [fichero.replace('.html', ''), 'Ver la página'] }),
         }[vista] ?? ['index', 'Ver la web'];
         avisar(
-          `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.`,
+          `Web publicada: ${plural(publicados, 'cambio', 'cambios')}.${programada ? ' La programación ya no hace falta y se ha quitado.' : ''}`,
           crear('a', { href: `../${pagina}.html`, target: '_blank', rel: 'noopener' }, rotulo),
         );
       });
@@ -872,7 +972,7 @@
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de las páginas, de los textos, de los ajustes y del euskera, y volverás a lo que se ve en la web.`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de las páginas, de los textos, de los ajustes y del euskera, y volverás a lo que se ve en la web.${pendiente.programacion.programada ? ' También se cancela la publicación programada.' : ''}`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -1663,14 +1763,16 @@
       espera.peticiones && ['peticiones', 'Peticiones sin responder', espera.peticiones.total, abrirEn(espera.peticiones)],
       espera.espera && ['espera', 'En lista de espera, ahora con sitio', espera.espera.total, abrirEn(espera.espera)],
       espera.solicitudes && ['solicitudes', 'Solicitudes de grupo sin contestar', espera.solicitudes, irASolicitudes],
+      espera.mensajes && ['mensajes', 'Mensajes sin leer', espera.mensajes, irABuzon],
       espera.sin_marcar && ['sin-marcar', 'Reservas de ayer sin marcar si vinieron', espera.sin_marcar.total, abrirEn(espera.sin_marcar)],
-      espera.cambios && ['cambios', 'Cambios sin publicar', espera.cambios, () => irA(espera.parte ?? 'carta')],
+      espera.programacion.ultima?.estado === 'fallida' && ['programada', 'La publicación programada no se hizo', '', () => irA(espera.parte_desfasada ?? espera.parte ?? 'carta')],
+      espera.cambios && ['cambios', `Cambios sin publicar${espera.programacion.programada ? ` (programados para el ${cuandoSera(espera.programacion.programada)})` : ''}`, espera.cambios, () => irA(espera.parte ?? 'carta')],
       espera.desfasados && ['desfasados', 'Cambios antiguos por descartar', espera.desfasados, () => irA(espera.parte_desfasada)],
     ].filter(Boolean);
     $('nota-pendiente').textContent = lineas.length ? 'Lo que espera una decisión tuya.' : 'Todo al día.';
     $('lista-pendiente').hidden = !lineas.length;
     $('lista-pendiente').replaceChildren(...lineas.map(([clave, rotulo, total, abrir]) => crear('li', {},
-      crear('button', { type: 'button', 'data-foco': `pendiente-${clave}`, onclick: abrir }, crear('span', {}, rotulo), crear('strong', {}, numero(total))))));
+      crear('button', { type: 'button', 'data-foco': `pendiente-${clave}`, onclick: abrir }, crear('span', {}, rotulo), crear('strong', {}, total && numero(total))))));
   }
 
   function tarjetaServicio(s) {
@@ -1712,6 +1814,12 @@
     const fila = id && filaDe(id);
     (fila || $('titulo-vista-reservas')).focus({ preventScroll: true });
     fila?.scrollIntoView({ block: 'center' });
+  }
+
+  async function irABuzon() {
+    await irA('clientes');
+    $('titulo-buzon').focus({ preventScroll: true });
+    $('buzon').scrollIntoView({ block: 'start' });
   }
 
   async function irASolicitudes() {
@@ -2016,6 +2124,66 @@
     }
   }
 
+  // ---- Mensajes de la página Contacto. Solo se leen: el bar contesta por su correo o por teléfono.
+  let buzon = null;
+  async function cargarBuzon({ callado = false } = {}) {
+    try {
+      pintarBuzon(await api('GET', 'mensajes'));
+    } catch (error) {
+      if (!callado) avisarError(error);
+    }
+  }
+
+  function pintarBuzon({ mensajes }) {
+    if (JSON.stringify(mensajes) === JSON.stringify(buzon)) return;
+    buzon = mensajes;
+    $('buzon').hidden = !mensajes.length;
+    conservandoFoco($('buzon'), () => $('lista-buzon').replaceChildren(...mensajes.map(nodoMensaje)));
+  }
+
+  function nodoMensaje(m) {
+    const boton = (clave, rotulo, clase, alPulsar) => crear('button', {
+      type: 'button', class: clase, 'data-foco': `${clave}-${m.id}`, 'aria-label': `${rotulo}: mensaje de ${m.nombre}`, onclick: alPulsar,
+    }, rotulo);
+    return crear('li', { class: `p-reserva p-solicitud ${m.leido ? 'p-contestada' : ''}` },
+      crear('div', { class: 'p-reserva-datos' },
+        crear('span', { class: 'p-quien' }, m.nombre),
+        crear('span', { class: 'p-situacion' }, m.leido ? 'Leído' : 'Nuevo'),
+        crear('span', { class: 'p-detalle' }, mayuscula(momentoEnElBar(m.creado).replace(/^el /, ''))),
+        crear('span', { class: 'p-detalle p-nota-bar p-mensaje-web' }, m.mensaje),
+        m.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, 'Escrito desde la web en euskera') : null,
+        m.telefono ? crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${m.telefono.replace(/[^\d+]/g, '')}` }, m.telefono)) : null,
+        m.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${m.email}` }, m.email)) : null),
+      crear('div', { class: 'p-decision' }, crear('div', { class: 'p-acciones' },
+        boton('leido', m.leido ? 'Marcar como no leído' : 'Marcar como leído', 'boton p-borde', () => marcarMensaje(m)),
+        boton('borrar', 'Borrar', 'boton p-borde p-peligro', () => borrarMensaje(m)))));
+  }
+
+  async function marcarMensaje(m) {
+    try {
+      pintarBuzon(await enCola(() => api('PUT', `mensajes/${m.id}`, { leido: !m.leido })));
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+
+  async function borrarMensaje(m) {
+    const seguro = await confirmar({
+      titulo: `Borrar el mensaje de ${m.nombre}`, texto: 'Se borran el mensaje, sus datos y el email guardado. No se puede deshacer.', accion: 'Borrar', peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      pintarBuzon(await enCola(() => api('DELETE', `mensajes/${m.id}`)));
+      avisar(`Mensaje de ${m.nombre} borrado.`);
+      if (!$('buzon').hidden) $('titulo-buzon').focus({ preventScroll: true });
+    } catch (error) {
+      avisarError(error);
+    }
+  }
+  setInterval(() => {
+    if (!$('panel').hidden && vista === 'clientes' && !document.hidden && !$('dialogo').open) cargarBuzon({ callado: true });
+  }, 60000);
+
   function verLista() {
     cliente = null;
     $('ficha-cliente').hidden = true;
@@ -2126,7 +2294,7 @@
     const sinResponder = historial.filter((r) => r.estado === 'pendiente').length;
     const seguro = await confirmar({
       titulo: `Borrar a ${nombre}`,
-      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, sus solicitudes de grupo, su nota, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
+      texto: `Se borra todo lo suyo: ${plural(reservas, 'reserva', 'reservas')}${sinResponder ? ` (${plural(sinResponder, 'petición', 'peticiones')} sin responder)` : ''}, sus solicitudes de grupo, sus mensajes, su nota, su aviso de cumpleaños y sus emails guardados. No se puede deshacer.`,
       accion: 'Borrar cliente',
       peligro: true,
     });
@@ -2137,6 +2305,7 @@
       verLista();
       pintarClientes();
       avisar(`${nombre}: datos borrados.`);
+      cargarBuzon({ callado: true });
       $('c-buscar').focus();
     } catch (error) {
       if (error.estado !== 401) ponerError('error-cliente', error.message);
@@ -2809,7 +2978,7 @@
 
   // ---------- Tarjetas: textos y ajustes ----------
   // Cada tarjeta es un formulario que guarda su bloque. Lo público pasa por el borrador; lo privado vale al guardar.
-  const PUBLICOS = ['contacto', 'bar', 'horario', 'idiomas', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
+  const PUBLICOS = ['contacto', 'bar', 'horario', 'idiomas', 'legal', 'presentacion', 'bloque1', 'bloque2', 'bloque3'];
   const DIAS = [
     ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'],
     ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo'],
@@ -2963,6 +3132,13 @@
       return { ...casillasDe, token: elements.token.value.trim(), chat: elements.chat.value.trim() }; // Token vacío: vale el guardado.
     }
     if (bloque === 'idiomas') return { euskera: elements.euskera.checked };
+    if (bloque === 'mesas') {
+      const numero = elements.numero.value.trim();
+      return {
+        direccion: elements.direccion.value.trim(), numero: numero ? Number(numero) : null,
+        nombres: Object.fromEntries(nombresDeMesas().map((c) => [c.dataset.mesa, c.value.trim()]).filter(([, nombre]) => nombre)),
+      };
+    }
     if (bloque === 'reservas') return { admitir: elements.admitir.checked, aforo: Number(elements.aforo.value) };
     const textos = Object.fromEntries(camposTexto(bloque).map((c) => [c.name, c.value.trim()]));
     if (!textos.foto) delete textos.foto; // Una foto puesta a mano en textos.json, que no está en la galería.
@@ -2986,6 +3162,10 @@
           for (const momento of ['abre', 'cierra']) campoDia(dia, tramo, momento).value = datos?.[dia][tramo]?.[momento] ?? '';
         }
       }
+    } else if (bloque === 'mesas') {
+      elements.direccion.value = datos.direccion;
+      elements.numero.value = datos.numero ?? '';
+      pintarNombresMesas(datos.nombres);
     } else {
       for (const [campo, valor] of Object.entries(datos)) {
         if (typeof valor === 'boolean') elements[campo].checked = valor;
@@ -3036,6 +3216,33 @@
     if (!$('panel').hidden) cargarGrupo('ajustes'); // Pone al día el último fallo.
   });
 
+  // ---- QR de las mesas. Un campo por mesa para su nombre, según cuántas se digan.
+  const nombresDeMesas = () => [...$('nombres-mesas').querySelectorAll('input')];
+  function pintarNombresMesas(nombres) {
+    const cuantas = Math.trunc(Number($('a-mesas-numero').value));
+    $('nombres-mesas').replaceChildren(...(cuantas >= 1 && cuantas <= 80 ? Array.from({ length: cuantas }, (_, i) => i + 1).map((n) => crear('label', {}, `Mesa ${n}`,
+      crear('input', { type: 'text', maxlength: 24, autocomplete: 'off', 'data-mesa': n, value: nombres[n] ?? '' }))) : [crear('p', { class: 'p-secundario' }, 'Escribe antes cuántas mesas hay.')]));
+  }
+  let nombresEscritos = {}; // Al bajar el número y volver a subirlo, los nombres siguen ahí.
+  $('a-mesas-numero').addEventListener('input', () => {
+    nombresEscritos = { ...nombresEscritos, ...Object.fromEntries(nombresDeMesas().map((c) => [c.dataset.mesa, c.value])) };
+    pintarNombresMesas(nombresEscritos);
+  });
+  let faltaQr = null;
+  // Lo que falta para que existan los códigos y el aviso legal, dicho en su tarjeta.
+  function pintarFaltas({ falta_qr: qr, falta_legal: legal }) {
+    faltaQr = qr;
+    $('falta-qr').textContent = qr ?? 'Antes de imprimirlos todos, prueba uno con tu móvil.';
+    $('ver-hoja-mesas').setAttribute('aria-disabled', String(Boolean(qr)));
+    $('falta-legal').textContent = legal.length
+      ? `La web no tendrá página de aviso legal mientras falte ${juntarY(legal)}.` : 'Con estos datos la web tiene su aviso legal, enlazado al pie. Es un borrador: que lo revise un profesional.';
+  }
+  $('ver-hoja-mesas').addEventListener('click', () => {
+    if (tarjetasTocadas().includes('mesas')) return avisar('Guarda antes los cambios de la tarjeta. La hoja usa lo guardado.');
+    if (faltaQr) return avisar(faltaQr);
+    window.open('/api/mesas/hoja', '_blank', 'noopener');
+  });
+
   const grupoPintado = (grupo) => tarjetasDe(grupo).some((t) => inicial.has(t.dataset.bloque));
   const tarjetasTocadas = () => [...inicial].filter(([bloque, antes]) => JSON.stringify(leerTarjeta(bloque)) !== antes).map(([bloque]) => bloque);
 
@@ -3070,7 +3277,10 @@
     for (const { dataset: { bloque } } of tarjetasDe(grupo)) {
       if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, datos[bloque]);
     }
-    if (grupo === 'ajustes') pintarPorRevisar(datos.euskera_pendientes);
+    if (grupo === 'ajustes') {
+      pintarPorRevisar(datos.euskera_pendientes);
+      pintarFaltas(datos);
+    }
     pintarBarra(datos);
     ponerEstado(`estado-${grupo}`, '');
     $(`tarjetas-${grupo}`).hidden = false;
@@ -3137,6 +3347,15 @@
     aforo: (v) => (Number.isInteger(v) && v >= 1 && v <= 500 ? '' : 'Indica un número entero entre 1 y 500.'),
   };
 
+  // Las de una tarjeta, si no son las de siempre para ese campo.
+  const REGLAS_DE = {
+    legal: { email: (v) => (v ? REGLAS.email(v) : '') },
+    mesas: {
+      direccion: (v) => (!v || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v) ? '' : 'Escríbela entera, como https://www.ejemplo.com.'),
+      numero: (v) => (v === null || (Number.isInteger(v) && v >= 1 && v <= 80) ? '' : 'Indica un número entero entre 1 y 80.'),
+    },
+  };
+
   function errorTramo(tramo, { abre, cierra }) {
     if (!abre && !cierra) return '';
     if (!abre || !cierra) return 'Faltan la hora de abrir o la de cerrar.';
@@ -3157,7 +3376,7 @@
       }
     } else if (!datos.mismos) {
       for (const [campo, valor] of Object.entries(datos)) {
-        const mensaje = REGLAS[campo]?.(valor);
+        const mensaje = (REGLAS_DE[bloque]?.[campo] ?? REGLAS[campo])?.(valor);
         if (mensaje) errores[campo] = mensaje;
       }
     }

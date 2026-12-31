@@ -13,8 +13,8 @@ import { DOMINIO, enEuros, escapar, jsonld, ponerOQuitar } from './lib/html.mjs'
 import { CASTELLANO, crearIdioma } from './lib/idiomas.mjs';
 import { encendidas, entradasVigentes, estaEncendida, PAGINAS, validarPaginas } from './lib/paginas.mjs';
 import {
-  alternativas, direccionPostal, enlaceTelefono, fotoBarra, htmlBarra, htmlCabecera as htmlCabeceraDelSitio, htmlConsentimiento, htmlDonde,
-  htmlGuionComun, htmlLlamar, htmlMetadatos, htmlPie, htmlSinJavaScript, htmlTelefono, icono,
+  alternativas, direccionPostal, enlaceTelefono, fotoBarra, htmlBarra, htmlFuente, htmlCabecera as htmlCabeceraDelSitio, htmlConsentimiento, htmlDonde,
+  htmlGuionComun, htmlLlamar, htmlMetadatos, htmlPie, htmlSinJavaScript, htmlTelefono, htmlTrampa, icono,
 } from './lib/piezas.mjs';
 import { celebracionesEn } from './lib/solicitudes.mjs';
 
@@ -48,13 +48,11 @@ const htmlEnPortada = ({ minimo }, i) => [
 ].join('\n');
 const htmlEnReservar = ({ minimo }, i) =>
   `          <p class="para-grupos">${i.html('grupos.en_reservar', { minimo })} <a class="enlace" href="${PAGINAS.grupos.fichero}">${i.html('grupos.en_reservar_enlace')}</a></p>`;
-const htmlEnPrivacidad = (grupos, i) => `          <li>${i.html('privacidad.dato_grupo')}</li>`;
 
 // Los bloques que solo existen con la página encendida, y la línea delante de la que van.
 const SUELTOS = {
   'index.html': ['grupos', htmlEnPortada, () => '    <div class="dos-columnas contenedor">'],
   'reservar.html': ['grupos', htmlEnReservar, () => '        </div>\n        <!-- sin-javascript:inicio -->'],
-  'privacidad.html': ['grupos', htmlEnPrivacidad, (i) => `          <li>${i.html('privacidad.dato_comentario')}</li>`],
 };
 
 export function conEnlaces(html, pagina, paginas, i = CASTELLANO) {
@@ -69,7 +67,7 @@ export function conEnlaces(html, pagina, paginas, i = CASTELLANO) {
 
 // Uno para toda la web. Con los dos idiomas van las dos versiones de cada página, y cada una dice cuáles son las dos.
 function xmlSitemap(paginas, { conOtros }) {
-  const rutas = ['', 'carta.html', 'galeria.html', 'sobre-nosotros.html', ...encendidas(paginas).map((c) => PAGINAS[c].fichero), 'reservar.html'];
+  const rutas = ['', 'carta.html', 'galeria.html', 'sobre-nosotros.html', ...encendidas(paginas).map((c) => PAGINAS[c].fichero), 'contacto.html', 'reservar.html'];
   const enDosIdiomas = (ruta) => {
     const enlaces = alternativas(ruta).map(([idioma, url]) => `    <xhtml:link rel="alternate" hreflang="${idioma}" href="${url}"/>`);
     return [CASTELLANO, crearIdioma('eu')].flatMap((i) => ['  <url>', `    <loc>${i.url(ruta)}</loc>`, ...enlaces, '  </url>']);
@@ -97,9 +95,7 @@ ${htmlMetadatos(ajustes, metadatos, i)}
   <meta name="color-scheme" content="light only">
   <link rel="icon" href="${i.recurso('icons/favicon.ico')}">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+${htmlFuente(i.recurso(''))}
   <link rel="stylesheet" href="${i.recurso('css/styles.css')}">
 ${htmlGuionComun(i)}
 ${['barra', 'portada', ...scripts].map((s) => `  <script src="${i.recurso(`js/${s}.js`)}" defer></script>`).join('\n')}
@@ -232,6 +228,7 @@ ${campo('comentario', i.html('reservar.comentario'), `<textarea id="comentario" 
 ${htmlConsentimiento(ajustes, i)}
             <p class="error" id="error-consentimiento" hidden></p>
           </div>
+${htmlTrampa(i)}
           <button class="boton boton-principal" type="submit">${i.html('grupos.pedir')}</button>
           <p class="aviso" id="aviso-recibida" role="status" tabindex="-1" hidden>${i.html('grupos.recibida')}<span id="recibida-cierre" hidden> ${i.html('grupos.recibida_cerrado')}</span></p>
           <p class="aviso" id="aviso-fallo" role="status" tabindex="-1" hidden><span id="texto-fallo">${i.html('formularios.no_enviado')}</span> ${i.html('comun.llamanos', { telefono: htmlTelefono(ajustes.contacto.telefono) })}</p>

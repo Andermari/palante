@@ -4,7 +4,7 @@
 (() => {
   const form = document.getElementById('form-grupo');
   if (!form) return;
-  const { api, decir, decirFecha } = window; // De js/comun.js.
+  const { api, decir, decirFecha, trampas } = window; // De js/comun.js.
 
   const $ = (id) => document.getElementById(id);
   const campos = form.elements;
@@ -101,6 +101,7 @@
       ...Object.fromEntries(['fecha', 'servicio', 'celebracion', 'menu', 'nombre', 'telefono', 'email', 'comentario'].map((c) => [c, campos[c].value])),
       comensales: Number(campos.comensales.value),
       consentimiento: campos.consentimiento.checked,
+      ...trampas(form),
     }),
     signal: AbortSignal.timeout(10000),
   })).json();

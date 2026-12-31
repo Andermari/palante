@@ -10,7 +10,7 @@ import { esApaisada, medidasFoto, precioVisible, soloVisibles } from './generar-
 import { textoAlergenos } from './lib/carta.mjs';
 import { lineas, repartirEnHojas, trocear } from './lib/hojas.mjs';
 import { escapar } from './lib/html.mjs';
-import { htmlAlternativas, htmlSelector } from './lib/piezas.mjs';
+import { htmlAlternativas, htmlFuente, htmlSelector } from './lib/piezas.mjs';
 
 const enMayusculas = (nombre) => nombre.toLocaleUpperCase('es');
 const dosCifras = (n) => String(n).padStart(2, '0');
@@ -65,9 +65,7 @@ function htmlPagina({ titulo, pagina, categorias, nombre, hojas, i }) {
 ${htmlAlternativas(i, pagina).map((l) => `${l}\n`).join('')}  <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light only">
   <link rel="icon" href="${recurso(i, 'icons/favicon.ico')}">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+${htmlFuente(recurso(i, ''))}
   <link rel="stylesheet" href="${recurso(i, 'css/styles.css')}">
   <link rel="stylesheet" href="${recurso(i, 'css/imprimir.css')}">
   <script src="${recurso(i, 'js/imprimir.js')}" defer></script>

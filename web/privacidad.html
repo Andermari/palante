@@ -14,9 +14,7 @@
   <meta name="color-scheme" content="light only">
   <link rel="icon" href="icons/favicon.ico">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="preload" href="fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
   <script src="js/comun.js" defer></script>
 </head>
@@ -38,6 +36,7 @@
           <li><a href="carta.html"><span>Carta</span></a></li>
           <li><a href="galeria.html"><span>Galería</span></a></li>
           <li><a href="sobre-nosotros.html"><span>Nosotros</span></a></li>
+          <li class="solo-movil"><a href="contacto.html"><span>Contacto</span></a></li>
           <li><a class="reservar" href="reservar.html">Reservar<span class="completa"> mesa</span></a></li>
         </ul>
       </nav>
@@ -50,22 +49,34 @@
   <main id="contenido" tabindex="-1">
     <div class="gestion legal contenedor">
         <h1>Política de privacidad</h1>
-        <p class="aviso"><strong>Borrador.</strong> Este texto está pendiente de revisar por quien lleva la protección de datos del bar. No es todavía la versión definitiva.</p>
+        <div class="aviso">
+          <p><strong>Borrador.</strong> Este texto está pendiente de revisar por quien lleva la protección de datos del bar. No es todavía la versión definitiva.</p>
+          <ul>
+            <li>[Pendiente: plazo de conservación]</li>
+            <li>[Pendiente: base legal de cada uso]</li>
+            <li>[Pendiente: empresas que envían los emails y alojan la web]</li>
+          </ul>
+        </div>
         <!-- responsable:inicio -->
         <p>Los datos los recoge El Palante, en Pje. Aitzbitarte, 4, 20100 Errenteria, Gipuzkoa.</p>
         <!-- responsable:fin -->
-        <h2>Qué datos pedimos al reservar</h2>
+        <h2>Qué datos recogemos y para qué</h2>
         <ul>
-          <li>Tu nombre y tu teléfono.</li>
-          <li>Tu email, solo si quieres dejarlo.</li>
-          <li>El día y el mes de tu cumpleaños, solo si quieres que te escribamos. No pedimos el año.</li>
-          <li>Lo que escribas en el comentario.</li>
+          <li><strong>Reservas.</strong> Tu nombre, tu teléfono, el día, la hora y cuántos sois. Si quieres, también tu email y un comentario. Para responderte, confirmar la reserva y recordártela.</li>
+          <li><strong>Lista de espera.</strong> Los mismos datos, para avisarte si queda sitio.</li>
+          <li><strong>Solicitudes de grupo.</strong> Tu nombre, tu teléfono, la fecha, cuántos sois, qué celebráis y el menú que os interesa. Si quieres, también tu email y un comentario. Para contestarte con el presupuesto.</li>
+          <li><strong>Mensajes de contacto.</strong> Tu nombre, tu email o tu teléfono y lo que escribas. Para responderte.</li>
+          <li><strong>Cumpleaños.</strong> El día y el mes, sin el año, con tu nombre y tu email. Solo si marcas la casilla, para escribirte unos días antes. Puedes darte de baja desde el enlace de ese email.</li>
+          <li><strong>Notas del bar.</strong> El bar puede apuntar una nota sobre cómo atenderte, si eres cliente habitual y si viniste o no a tu reserva. Puedes pedir verlo.</li>
         </ul>
-        <h2>Para qué los usamos</h2>
+        <h2>Por dónde pasan</h2>
         <ul>
-          <li>El nombre, el teléfono, el email y el comentario, para gestionar tu reserva: responderte, confirmarla y recordártela.</li>
-          <li>El cumpleaños, para escribirte unos días antes. Solo si marcas la casilla, y puedes darte de baja desde el enlace de ese email.</li>
+          <li><strong>Email.</strong> Si dejas tu email, te escribimos ahí sobre tu reserva o tu solicitud. El bar recibe por email cada petición y cada mensaje, con los datos que has dado.</li>
+          <li><strong>Telegram.</strong> Si el bar tiene encendidos los avisos al móvil, le llegan por Telegram con el día, el servicio, la hora, cuántos sois y tu nombre de pila. Nunca con tu teléfono, tu email ni lo que escribes.</li>
+          <li><strong>Al enviar un formulario.</strong> El servidor tiene en cuenta tu dirección IP para frenar los envíos en masa. No la guarda con tus datos.</li>
         </ul>
+        <h2>Al ver la web</h2>
+        <p>La web no usa cookies con quien la visita ni carga nada de otras webs. También la letra sale de aquí: tu dirección IP no llega a ninguna otra empresa. <a href="cookies.html">Más sobre las cookies</a></p>
         <h2>Cómo pedir que los borremos</h2>
         <!-- pedir-borrado:inicio -->
         <p>Puedes pedir que te digamos qué datos tuyos tenemos, que los corrijamos o que los borremos. Llámanos al <a href="tel:+34625735403">+34 625 735 403</a> o escríbenos a <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>.</p>
@@ -87,7 +98,9 @@
         <a href="carta.html">Carta</a>
         <a href="galeria.html">Galería</a>
         <a href="sobre-nosotros.html">Nosotros</a>
+        <a href="contacto.html">Contacto</a>
         <a href="reservar.html">Reservar</a>
+        <span class="pie-legal"><a href="cookies.html">Cookies</a></span>
       </nav>
     </div>
   </footer>

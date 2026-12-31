@@ -4,7 +4,7 @@
 // "referencia" es el id de la reserva o del contacto, para poder borrar lo guardado de un cliente. En internet será un servicio de correo; en la demo es la bandeja de salida de más abajo.
 import { contactoAvisos, enmascararEmail, PRIVADOS_INICIALES, validarPublicos } from './ajustes.mjs';
 import {
-  avisoCancelacion, componer, emailActual, emailEnEuskera, firmaActual, firmaEnEuskera, paraEspera, rotulosDe, valoresContacto, valoresReserva,
+  avisoCancelacion, componer, emailActual, emailEnEuskera, firmaActual, firmaEnEuskera, paraEspera, rotulosDe, valoresContacto, valoresMensaje, valoresReserva,
   valoresSolicitud,
 } from './emails.mjs';
 import { CASTELLANO, crearIdioma } from './idiomas.mjs';
@@ -76,6 +76,7 @@ export function crearCorreo({ almacen, transporte, base }) {
       enviarPlantilla('solicitud_grupo', emailDelBar, valores, solicitud.id);
       alCliente('grupo_recibida', solicitud, valores);
     },
+    mensajeDeContacto: (mensaje) => enviarPlantilla('mensaje_contacto', emailDelBar, () => valoresMensaje(mensaje, base), mensaje.id),
     cancelacionAlBar: (reserva) => sinRomper(async () => {
       const { ajustes, cambios } = contexto();
       await enviar(avisoCancelacion(cambios, ajustes, reserva), emailDelBar(ajustes), valoresReserva(reserva, base), ajustes, reserva.id);

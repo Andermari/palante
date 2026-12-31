@@ -186,7 +186,14 @@
 .p-publicar p { flex: 1 1 240px; font-size: 14px; line-height: 1.4; }
 .p-publicar strong { font-weight: 600; }
 .p-publicar > div { display: flex; gap: 8px; }
+.p-publicar > div:first-of-type { flex-wrap: wrap; }
 .p-publicar .boton { height: 44px; padding: 0 20px; font-size: 15px; }
+.p-publicar .p-programada { flex: 1 1 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.p-programada p { flex: 1 1 280px; }
+.p-programada.p-fallida strong { color: var(--error); }
+.p-programar .p-dos { margin-bottom: 16px; }
+.p-programar .campo p { margin: 0; color: var(--error); }
+@media (max-width: 359px) { .p-programar .p-dos { grid-template-columns: minmax(0, 1fr); } }
 
 /* Cambios hechos sobre una versión antigua: lo primero que se ve, por encima de Publicar. */
 #desfasados { display: flex; flex-direction: column; gap: 12px; }
@@ -357,6 +364,7 @@
 .p-solicitudes li:last-child { border-bottom: 0; }
 .p-solicitud .p-reserva-datos { grid-template-columns: minmax(0, 1fr) auto; }
 .p-solicitud .p-detalle { grid-column: 1 / -1; }
+.p-mensaje-web { white-space: pre-line; }
 .p-solicitud .p-cierre { color: var(--error); }
 .p-solicitud .p-decision { padding-left: 0; }
 .p-solicitud .p-acciones .p-negro { flex: none; }
@@ -498,7 +506,11 @@
 .p-tarjeta .p-casilla { align-self: flex-start; min-height: 24px; }
 .p-tarjeta input:disabled { border-color: var(--linea); background: var(--superficie); color: var(--texto-2); }
 .p-direccion { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: start; }
-#a-reservas-aforo { width: 120px; }
+#a-reservas-aforo, #a-mesas-numero { width: 120px; }
+.p-nombres-mesas { max-height: 420px; padding: 0 2px 2px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; margin-top: 10px; }
+.p-nombres-mesas label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
+.p-nombres-mesas input { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--fondo); font-size: 16px; color: var(--texto); }
+.p-nombres-mesas p { grid-column: 1 / -1; }
 
 .p-interruptor { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 500; cursor: pointer; }
 .p-interruptor input {

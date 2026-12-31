@@ -1,6 +1,6 @@
 # El Palante
 
-Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros y reservas, con un panel para que el gerente vea el día y el calendario, lleve las reservas, consulte los clientes y las estadísticas, ponga sugerencias fuera de carta y cambie la carta, las fotos, los textos, los emails y los datos del bar. También puede encender tres páginas más (Grupos, Agenda y Bonos regalo) y la web entera en euskera. Esta versión es una demo que funciona en tu ordenador.
+Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros, contacto y reservas, con un panel para que el gerente vea el día y el calendario, lleve las reservas, consulte los clientes y las estadísticas, ponga sugerencias fuera de carta y cambie la carta, las fotos, los textos, los emails y los datos del bar. También puede encender tres páginas más (Grupos, Agenda y Bonos regalo) y la web entera en euskera. Esta versión es una demo que funciona en tu ordenador.
 
 ## Arrancar la demo
 
@@ -23,7 +23,7 @@ También se puede dar la contraseña en la variable de entorno `PALANTE_CLAVE`.
 
 El panel se abre en "Hoy": la comida y la cena del día, lo que espera una decisión ("Pendiente") y el calendario. Se actualiza solo cada minuto.
 
-- "Pendiente" cuenta las peticiones sin responder de hoy en adelante, quien está en lista de espera y ahora tiene sitio, las solicitudes de grupo sin contestar, las reservas de ayer sin marcar si vinieron y los cambios sin publicar. Cada línea lleva a su sitio.
+- "Pendiente" cuenta las peticiones sin responder de hoy en adelante, quien está en lista de espera y ahora tiene sitio, las solicitudes de grupo sin contestar, los mensajes sin leer, una publicación programada que no se hizo, las reservas de ayer sin marcar si vinieron y los cambios sin publicar. Cada línea lleva a su sitio.
 - En las tarjetas no salen las reservas canceladas, rechazadas ni caducadas: están en la pestaña Reservas.
 - El calendario se ve por mes o por semana (en el móvil, empieza por semana). La barra pasa a rojo con el 95 % del aforo ocupado. Con las flechas del teclado se va de un día a otro; Intro lo abre en Reservas.
 
@@ -118,6 +118,23 @@ En la pestaña Reservas, "Añadir reserva" apunta una mesa que no ha llegado por
 - "Editar" sirve para las pendientes y las aceptadas, también las de la web. "Cancelar reserva", para las aceptadas de hoy en adelante; no se puede deshacer.
 - Los emails al cliente salen solo si se marca la casilla. Si se cambia el día, el recordatorio vuelve a enviarse para el nuevo.
 
+## Contacto y mensajes
+
+`contacto.html` enseña dónde está el bar, con los datos de Ajustes, y un formulario breve. Está enlazada en el pie y en el menú del móvil.
+
+- Basta con dejar el email o el teléfono. Hay que marcar la casilla.
+- El mensaje llega al bar por email ("Mensaje de contacto", en la pestaña Emails) y a "Mensajes", en la pestaña Clientes. Cuenta en "Pendiente" hasta que se marca como leído.
+- Desde el panel no se contesta: se hace por correo o por teléfono. "Borrar" quita también su email guardado, y "Borrar cliente", los mensajes de esa persona.
+
+## Robots en los formularios
+
+Los formularios de reserva, de grupos y de contacto llevan dos trampas (`tools/lib/trampas.mjs`), sin servicios de otras empresas:
+
+- Un campo que no se ve ni se alcanza con el teclado. Si llega relleno, es un robot.
+- El tiempo desde que se abrió la página. Si son menos de 3 segundos, es un robot.
+
+Lo atrapado recibe la misma respuesta que lo bueno y no se guarda: en la ventana del servidor sale "Descartado". Al probar un formulario a mano, espera esos 3 segundos. Sigue habiendo un límite de 20 envíos por minuto y dirección IP, sumando los tres.
+
 ## Clientes
 
 La pestaña Clientes agrupa las reservas por teléfono (da igual cómo esté escrito) y, si no hay, por email. Sin ninguno de los dos, cada reserva es un cliente. No hay una lista aparte que mantener.
@@ -185,6 +202,25 @@ En Ajustes, "Avisos al móvil (Telegram)" manda un mensaje al bar cuando entra u
 
 Cada borrador apunta sobre qué versión publicada se hizo. Si lo publicado cambia por otro lado (al traer cambios con git o editar `web/data/` a mano), ese borrador ya no se puede publicar, porque desharía lo nuevo. El panel enseña lo publicado, dice qué cambiaría el borrador y solo deja descartarlo. Mientras exista no se publica nada, tampoco de las otras pestañas. Los borradores anteriores a esta regla, sin versión apuntada, cuentan como antiguos.
 
+## Programar la publicación
+
+"Programar…", junto a "Publicar", publica los cambios a la fecha y la hora que se elijan, en hora de Madrid.
+
+- Se publica todo lo que haya sin publicar en ese momento, también lo que se cambie después de programarlo. Solo cabe una programación. "Cancelar la programación" la quita y deja los cambios.
+- Con el servidor encendido se publica a su hora; como tarde, en la tarea de cada hora. Si estaba apagado, al arrancar, y el panel lo dice.
+- Si a esa hora hay cambios guardados sobre una versión antigua, o algo falla, no se publica nada: queda apuntado, sale en "Pendiente" y no se vuelve a intentar solo.
+- Publicar o descartar a mano quita la programación.
+
+## QR de las mesas
+
+En Ajustes, "QR de las mesas" hace un código para cada mesa. Lleva a `carta.html?mesa=<número>`, que enseña "Mesa 7" sobre la carta. Vale al guardar.
+
+- Hace falta la "Dirección pública de la web", la de internet: con la de este ordenador no funcionarían. Si cambia, hay que volver a imprimirlos.
+- "Ver hoja para imprimir" abre las tarjetas en A4, nueve por hoja, con marcas para recortar. Papel A4, escala 100 % y sin "Encabezados y pies de página". Solo se abre con la sesión iniciada.
+- Una mesa puede tener nombre propio, como "Barra". Sale en la tarjeta; en la web se lee su número.
+- Con el euskera encendido, la tarjeta va en los dos idiomas. El código lleva a la carta en castellano, y desde ahí "EU" conserva la mesa.
+- El codificador es propio, sin dependencias (`tools/lib/qr.mjs`).
+
 ## Carta para imprimir o guardar como PDF
 
 - Carta completa: http://localhost:8000/imprimir/carta.html (en la web, enlace "Carta en PDF" de la página Carta).
@@ -196,8 +232,8 @@ Cada borrador apunta sobre qué versión publicada se hizo. Si lo publicado camb
 
 | Tarjeta | Se aplica |
 |---|---|
-| Contacto en la web, Datos del bar, Horario de apertura, Idiomas | al pulsar "Publicar" |
-| Avisos de reservas, Reservas (admitirlas o no, aforo por servicio), Avisos al móvil (Telegram) | al guardar |
+| Contacto en la web, Datos del bar, Horario de apertura, Idiomas, Datos legales | al pulsar "Publicar" |
+| Avisos de reservas, Reservas (admitirlas o no, aforo por servicio), Avisos al móvil (Telegram), QR de las mesas | al guardar |
 
 - Hay un solo borrador para todo lo público: "Publicar" y "Descartar" actúan a la vez sobre la carta, la galería, las páginas, los textos, el euskera y los ajustes pendientes.
 - Horario: un día sin horas sale como cerrado. Si no se rellena ninguno, la web no enseña horario. Una cena puede cerrar pasada la medianoche (hasta las 06:00).
@@ -206,7 +242,7 @@ Cada borrador apunta sobre qué versión publicada se hizo. Si lo publicado camb
 
 ## Barra fija en el móvil
 
-En pantallas de menos de 768 px, la portada, la carta, la galería, Sobre nosotros, Grupos, Agenda y Bonos llevan al pie una barra con "Llamar" (el teléfono de Ajustes) y "Reservar". Se aparta mientras se ve "¿Mesa para hoy?" o el formulario de grupos y, con las reservas apagadas, solo deja "Llamar" (`web/js/barra.js`).
+En pantallas de menos de 768 px, la portada, la carta, la galería, Sobre nosotros, Contacto, Grupos, Agenda y Bonos llevan al pie una barra con "Llamar" (el teléfono de Ajustes) y "Reservar". Se aparta mientras se ve "¿Mesa para hoy?", el formulario de grupos o el de contacto y, con las reservas apagadas, solo deja "Llamar" (`web/js/barra.js`).
 
 ## Emails
 
@@ -223,6 +259,7 @@ En la pestaña Emails se cambian el asunto, el texto y la firma, y se apaga o en
 | Reserva cancelada | Al cliente | Al cancelarla desde el panel, si se marca la casilla |
 | Solicitud de grupo | Al bar | Al pedir presupuesto en la página Grupos |
 | Solicitud de grupo recibida | Al cliente | Al pedir presupuesto en la página Grupos |
+| Mensaje de contacto | Al bar | Al escribir desde la página Contacto |
 | Recordatorio | Al cliente | El día anterior, desde las 9:00 |
 | Cumpleaños (apagado de inicio) | A quien marcó la casilla | 10 días antes, desde las 9:00 |
 
@@ -234,13 +271,13 @@ En la pestaña Emails se cambian el asunto, el texto y la firma, y se apaga o en
 - No reciben recordatorio las reservas sin confirmar ni las pedidas el mismo día anterior.
 - Cumpleaños: el 29 de febrero cuenta como 28 si el año no es bisiesto. Quien se apunta con menos de 10 días de margen recibe el primero al año siguiente.
 
-Los recordatorios y los cumpleaños los envía el servidor local al arrancar y cada hora. La misma tarea quita de la Agenda lo caducado y pone al día lo que va fuera de carta. A mano:
+Los recordatorios y los cumpleaños los envía el servidor local al arrancar y cada hora. La misma tarea publica lo programado, quita de la Agenda lo caducado y pone al día lo que va fuera de carta. A mano:
 
     node tools/enviar-pendientes.mjs
 
 Se puede repetir: nunca envía dos veces lo mismo. En Cloudflare será una tarea programada (Cron Trigger) cada hora que ejecute esa misma función. Todo se calcula en hora de Madrid.
 
-Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, alérgenos, reservas a mano, lista de espera, cierres, calendario del panel, clientes, estadísticas, fuera de carta, galería, páginas, solicitudes de grupo, idiomas y avisos de Telegram: `node tools/comprobar-reglas.mjs`.
+Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, alérgenos, reservas a mano, lista de espera, cierres, calendario del panel, clientes, estadísticas, fuera de carta, galería, páginas, solicitudes de grupo, códigos QR, publicación programada, mensajes, trampas para robots, datos legales, idiomas y avisos de Telegram: `node tools/comprobar-reglas.mjs`.
 
 ## Cancelar una reserva y darse de baja
 
@@ -248,11 +285,19 @@ Para comprobar las reglas con fechas fijas, también el fichero del calendario: 
 - Al cancelar se liberan las plazas y el panel enseña "Cancelada por el cliente". Esa reserva ya no se puede volver a aceptar.
 - `calendario.ics?r=<código>` descarga la reserva para el calendario, dos horas en hora de Madrid. Solo vale para reservas aceptadas que no han pasado; con lo demás responde 404, siempre con el mismo texto. `cancelar.html` lo ofrece mientras se pueda cancelar.
 - `baja.html` quita el aviso de cumpleaños y borra ese contacto entero.
-- Los tres enlaces llevan un código secreto. Por eso las páginas no cargan nada de otras webs, ni la fuente de Google. En Cloudflare hay que repetir sus cabeceras (`Referrer-Policy` y `Content-Security-Policy`, en `tools/servidor-local.mjs`).
+- Los tres enlaces llevan un código secreto. Por eso sus páginas llevan reglas más estrictas. En Cloudflare hay que repetir sus cabeceras (`Referrer-Policy` y `Content-Security-Policy`, en `tools/servidor-local.mjs`).
 
-## Privacidad: pendiente de revisar
+## Tipografía
 
-`web/privacidad.html` es un **borrador**, y la propia página lo avisa. Antes de abrir la web al público tiene que revisarlo quien lleve la protección de datos del bar, junto con los textos de las casillas del formulario y el email de cumpleaños. Las reservas no se borran solas: falta decidir cuánto tiempo se guardan.
+Montserrat se sirve desde `web/fonts/`: la web no pide nada a Google ni a nadie. Es el fichero variable de `@fontsource-variable/montserrat` 6.0.2, con licencia SIL OFL (`web/fonts/LICENCIA-OFL.txt`, que tiene que ir siempre con las fuentes). Las páginas solo descargan `montserrat-latin.woff2` (40 KB); el otro, si aparece alguna letra que no esté en él. Cancelar y darse de baja usan la letra del dispositivo.
+
+## Privacidad, cookies y aviso legal: pendientes de revisar
+
+`privacidad.html`, `cookies.html` y `aviso-legal.html` son **borradores**, y las propias páginas lo avisan, con lo que falta por decidir entre corchetes. Antes de abrir la web al público tiene que revisarlos un profesional, junto con los textos de las casillas de los formularios y el email de cumpleaños. Las reservas, las solicitudes y los mensajes no se borran solos: falta decidir cuánto tiempo se guardan.
+
+- **Aviso legal**: sale de "Datos legales", en Ajustes. Mientras falten el titular, el NIF o el domicilio, la página no existe ni se enlaza. Los datos legales publicados están en `web/data/ajustes.json`, que se puede abrir desde fuera.
+- **Cookies**: la web no pone ninguna a quien la visita, y por eso no hay aviso de cookies. El filtro de alérgenos guarda lo elegido en el navegador (`palante-evitar`, en `sessionStorage`) hasta que se cierra la pestaña. El panel usa una cookie de sesión, `palante_sesion`.
+- Si se añade algo de otra web (un mapa, estadísticas, vídeos) o que guarde datos en el dispositivo, hay que cambiar `cookies.html` y `privacidad.html`, y quizá pedir permiso.
 
 ## Dónde se guardan los datos
 
@@ -264,10 +309,12 @@ Para comprobar las reglas con fechas fijas, también el fichero del calendario: 
   - `textos.borrador.json`: textos sin publicar (solo existe si los hay).
   - `paginas.borrador.json`: Grupos, Agenda y Bonos sin publicar (solo existe si los hay).
   - `euskera.borrador.json`: textos fijos y emails en euskera sin publicar (solo existe si los hay).
-  - `ajustes-privados.json`: contacto para los avisos, si se admiten reservas, aforo por servicio y el bot de Telegram, con su token.
+  - `ajustes-privados.json`: contacto para los avisos, si se admiten reservas, aforo por servicio y el bot de Telegram, con su token, y la dirección y los nombres de los QR de las mesas.
   - `telegram-estado.json`: el último fallo al avisar por Telegram (solo existe si lo hay).
   - `reservas.json`: peticiones de reserva.
   - `solicitudes.json`: solicitudes de presupuesto para grupos.
+  - `mensajes.json`: lo que escriben desde la página Contacto.
+  - `programacion.json`: la publicación programada, o cómo acabó la última (solo existe si hay algo que decir).
   - `aforo.json`: servicios con un límite puesto a mano, distinto del aforo de Ajustes.
   - `cierres.json`: días y servicios cerrados, con su motivo.
   - `sugerencias.json`: lo que va fuera de carta, también las anteriores.
@@ -289,6 +336,9 @@ Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node t
 - `tools/servidor-local.mjs`: servidor, contraseña y direcciones de la API.
 - `tools/lib/carta.mjs`, `galeria.mjs`, `ajustes.mjs`, `textos.mjs` y `reservas.mjs`: las reglas del negocio, sin ficheros ni red.
 - `tools/lib/paginas.mjs`: reglas de Grupos, Agenda y Bonos, y qué se ve hoy en la agenda. `solicitudes.mjs`: las solicitudes de grupo.
+- `tools/publicar.mjs`: lo publicado, sus borradores y cómo se publican, con el botón o a la hora programada. Las reglas de la hora, en `tools/lib/programacion.mjs`.
+- `tools/lib/qr.mjs`: del texto a la matriz del código. `mesas.mjs`: qué mesas hay y adónde lleva cada código. `tools/generar-mesas.mjs`: la hoja para imprimir, con `web/panel/mesas.css`.
+- `tools/lib/mensajes.mjs`: los mensajes de Contacto. `trampas.mjs`: el freno a los robots.
 - `tools/lib/borradores.mjs`: de qué versión publicada partió cada borrador. `clientes.mjs`: la lista de clientes, su borrado y el CSV.
 - `tools/lib/cierres.mjs`: qué está cerrado, por el bar o por el horario. `hoy.mjs`: la pantalla Hoy y el resumen del mes, que viaja en una sola petición.
 - `tools/lib/estadisticas.mjs`: el periodo, todas las cuentas y su CSV. Los gráficos los dibuja `web/panel/graficos.js`, en SVG. `csv.mjs`: lo común de los CSV.
@@ -310,5 +360,5 @@ Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node t
 - No envía emails de verdad: los guarda (ver Emails). Tampoco envía SMS ni WhatsApp.
 - No avisa sola a quien está en la lista de espera: lo decide el bar.
 - No hay más idiomas que castellano y euskera, y el panel está solo en castellano.
-- No hay pedidos por QR ni pagos.
+- No hay pedidos ni pagos por QR: el de la mesa solo abre la carta.
 - No está alojada en internet: funciona mientras el servidor esté arrancado en tu ordenador.

@@ -1,17 +1,20 @@
 // Reglas de los ajustes del bar. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
-// Los públicos (contacto, bar, horario, idiomas) pasan por el borrador y salen en la web al publicar.
-// Los privados (avisos, reservas, telegram) valen desde que se guardan y nunca salen en la web.
+// Los públicos (contacto, bar, horario, idiomas, legal) pasan por el borrador y salen en la web al publicar.
+// Los privados (avisos, reservas, telegram, mesas) valen desde que se guardan y nunca salen en la web.
 import { TELEGRAM_INICIAL, validarTelegram } from './avisos.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { CASTELLANO } from './idiomas.mjs';
+import { MESAS_INICIALES, validarMesas } from './mesas.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
 export const PRIVADOS_INICIALES = {
   avisos: { mismos: true, telefono: '', email: '' },
   reservas: { admitir: true, aforo: 60 },
   telegram: TELEGRAM_INICIAL,
+  mesas: MESAS_INICIALES,
 };
+export const LEGAL_INICIAL = { titular: '', nif: '', domicilio: '', email: '', registro: '' };
 
 const AFORO_MAXIMO = 500;
 const FIN_NOCHE = '06:00'; // Una cena puede cerrar pasada la medianoche, como muy tarde a esta hora.
@@ -117,8 +120,40 @@ function validarIdiomas(datos) {
   return { euskera: datos.euskera };
 }
 
-const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario, idiomas: validarIdiomas };
-const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas, telegram: validarTelegram };
+// La letra o la cifra final de un DNI, un NIE o un NIF de empresa: con ella se descubre un número mal copiado.
+function nifCorrecto(nif) {
+  const persona = /^([XYZ]?)(\d{7,8})([A-Z])$/.exec(nif);
+  if (persona) {
+    const [, letra, cifras, control] = persona;
+    if (cifras.length !== (letra ? 7 : 8)) return false;
+    return 'TRWAGMYFPDXBNJZSQVHLCKE'[Number(`${letra && 'XYZ'.indexOf(letra)}${cifras}`) % 23] === control;
+  }
+  const empresa = /^([A-HJNP-SUVW])(\d{7})([0-9A-J])$/.exec(nif);
+  if (!empresa) return false;
+  const suma = [...empresa[2]].reduce((total, c, i) => {
+    const n = Number(c) * (i % 2 ? 1 : 2);
+    return total + (n > 9 ? n - 9 : n);
+  }, 0);
+  const control = (10 - (suma % 10)) % 10;
+  return [String(control), 'JABCDEFGHI'[control]].includes(empresa[3]);
+}
+
+// Quién está detrás de la web, para el aviso legal. Todo puede quedar vacío: entonces esa página no existe (faltaEnLegal).
+function validarLegal(datos) {
+  exigirCampos(datos, Object.keys(LEGAL_INICIAL));
+  const leer = (campo, etiqueta, maximo) => texto(datos[campo], { campo, etiqueta, maximo });
+  const nif = leer('nif', 'NIF', 20).toUpperCase().replace(/[\s.-]/g, '');
+  if (nif && !nifCorrecto(nif)) throw new ErrorDatos('NIF: revísalo, la letra o el último número no corresponde.', { campo: 'nif' });
+  return {
+    titular: leer('titular', 'Titular', 120), nif, domicilio: leer('domicilio', 'Domicilio', 160),
+    email: direccionEmail(datos.email, { etiqueta: 'Email legal' }), registro: leer('registro', 'Datos registrales', 200),
+  };
+}
+const OBLIGATORIOS_LEGAL = { titular: 'el titular', nif: 'el NIF', domicilio: 'el domicilio' };
+export const faltaEnLegal = (legal = LEGAL_INICIAL) => Object.keys(OBLIGATORIOS_LEGAL).filter((c) => !legal[c]).map((c) => OBLIGATORIOS_LEGAL[c]);
+
+const PUBLICOS = { contacto: validarContacto, bar: validarBar, horario: validarHorario, idiomas: validarIdiomas, legal: validarLegal };
+const PRIVADOS = { avisos: validarAvisos, reservas: validarReservas, telegram: validarTelegram, mesas: validarMesas };
 
 export const esPublico = (bloque) => Object.hasOwn(PUBLICOS, bloque);
 
@@ -127,16 +162,17 @@ export const cambiarPublicos = (ajustes, bloque, datos) => ({ ...ajustes, [bloqu
 export const cambiarPrivados = (ajustes, bloque, datos) => ({ ...ajustes, [bloque]: PRIVADOS[bloque](datos, ajustes[bloque]) });
 
 // Para comprobar ajustes.json, que también se puede editar a mano.
-export function validarPublicos({ contacto, bar, horario, idiomas = { euskera: false } }) {
+export function validarPublicos({ contacto, bar, horario, idiomas = { euskera: false }, legal = LEGAL_INICIAL }) {
   return {
     contacto: validarContacto(contacto), bar: validarBar(bar), horario: validarHorario(horario ?? {}), idiomas: validarIdiomas(idiomas),
+    legal: validarLegal(legal),
   };
 }
 
 // ---------- Lectura ----------
 // Campos distintos entre el borrador y lo publicado ("contacto.telefono"...). El horario cuenta como uno.
 export function ajustesCambiados(borrador, publicados) {
-  const campos = ['contacto', 'bar', 'idiomas'].flatMap((bloque) => Object.keys(borrador[bloque])
+  const campos = ['contacto', 'bar', 'idiomas', 'legal'].flatMap((bloque) => Object.keys(borrador[bloque] ?? {})
     .filter((campo) => borrador[bloque][campo] !== publicados[bloque][campo])
     .map((campo) => `${bloque}.${campo}`));
   return JSON.stringify(borrador.horario) === JSON.stringify(publicados.horario) ? campos : [...campos, 'horario'];
@@ -145,7 +181,8 @@ export function ajustesCambiados(borrador, publicados) {
 const NOMBRES_CAMPOS = {
   'contacto.telefono': 'teléfono', 'contacto.email': 'email', 'bar.nombre': 'nombre del bar', 'bar.calle': 'calle',
   'bar.codigo_postal': 'código postal', 'bar.localidad': 'localidad', 'bar.provincia': 'provincia', horario: 'horario',
-  'idiomas.euskera': 'versión en euskera',
+  'idiomas.euskera': 'versión en euskera', 'legal.titular': 'titular', 'legal.nif': 'NIF', 'legal.domicilio': 'domicilio del titular',
+  'legal.email': 'email legal', 'legal.registro': 'datos registrales',
 };
 export const resumirAjustes = (borrador, publicados) =>
   [frase('Cambiaría', ajustesCambiados(borrador, publicados).map((c) => NOMBRES_CAMPOS[c] ?? c), { uno: 'un ajuste', varios: 'ajustes' })];

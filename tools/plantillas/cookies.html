@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="{{idioma}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <link rel="icon" href="{{raiz}}icons/favicon.ico">
+
+{{fuente}}
+  <link rel="stylesheet" href="{{raiz}}css/styles.css">
+{{guion_comun}}
+</head>
+<body>
+  <a class="saltar" href="#contenido">{{comun.saltar}}</a>
+
+{{cabecera}}
+
+  <!-- BORRADOR. Describe lo que la web hace de verdad: se escribió mirando el código y las peticiones del navegador. Si se añade algo que
+       guarde datos en el dispositivo o que venga de otra web (un mapa, estadísticas...), hay que cambiarla. Antes de publicarla tiene
+       que revisarla un profesional. -->
+  <main id="contenido" tabindex="-1">
+    <div class="gestion legal contenedor">
+        <h1>{{cookies.titulo}}</h1>
+        <p class="aviso"><strong>{{aviso_legal.borrador}}</strong> {{cookies.borrador_texto}}</p>
+        <p>{{cookies.ninguna}}</p>
+        <h2>{{cookies.navegador}}</h2>
+        <!-- navegador:inicio -->
+        <!-- navegador:fin -->
+        <h2>{{cookies.panel}}</h2>
+        <!-- panel:inicio -->
+        <!-- panel:fin -->
+        <h2>{{cookies.otras_webs}}</h2>
+        <p>{{cookies.otras_webs_texto}}</p>
+        <p><a href="privacidad.html">{{privacidad.titulo}}</a></p>
+    </div>
+  </main>
+
+{{pie}}
+</body>
+</html>

@@ -8,7 +8,7 @@ import { guardarContacto, leerCumple } from './lib/contactos.mjs';
 import { huella } from './lib/bilingue.mjs';
 import { crearCorreo } from './lib/correo.mjs';
 import {
-  avisoCancelacion, cambiarEmail, componer, emailEnEuskera, paraEspera, rotulosDe, textosParaTraducir, validarTraduccion, valoresEjemplo,
+  avisoCancelacion, cambiarEmail, componer, emailEnEuskera, paraEspera, rotulosDe, textosParaTraducir, validarTraduccion, valoresEjemplo, valoresMensaje,
   valoresReserva, valoresSolicitud, vistaEmails,
 } from './lib/emails.mjs';
 import { crearIdioma } from './lib/idiomas.mjs';
@@ -290,6 +290,18 @@ caso('euskera: al cliente, en el idioma de su reserva; al bar, siempre en castel
 });
 caso('euskera: con la versión en euskera apagada, y en las reservas antiguas, en castellano y sin enlaces a eu/', () => {
   for (const email of [apagado, antigua]) assert.ok(email.asunto.startsWith('Tu reserva') && !email.texto.includes('/eu/'));
+});
+
+// ---------- Mensajes de contacto ----------
+caso('contacto: el bar recibe el mensaje entero, escapado, y no sale en el asunto', () => {
+  const ajustes = { bar: { nombre: 'El Bar', calle: 'Calle Uno, 1', localidad: 'Errenteria' }, contacto: { telefono: '600 000 000', email: 'bar@ejemplo.com' } };
+  const { asunto, texto } = vistaEmails({}, ajustes).emails.find((e) => e.clave === 'mensaje_contacto');
+  const valores = valoresMensaje({ nombre: 'Maite\nBcc: x', email: '', telefono: '600123123', mensaje: '<b>Hola</b>\n{telefono}' }, 'http://x');
+  const email = componer({ asunto, texto, firma: 'F' }, valores, { base: 'http://x', ajustes });
+  assert.equal(email.asunto, 'Mensaje desde la web: Maite Bcc: x');
+  assert.ok(email.texto.includes('<b>Hola</b>\n{telefono}') && email.texto.includes('Email: No lo ha dejado') && email.texto.includes('/panel/#clientes'));
+  assert.ok(email.html.includes('&lt;b&gt;Hola&lt;/b&gt;') && !email.html.includes('<b>Hola'));
+  assert.throws(() => cambiarEmail({}, 'mensaje_contacto', { activo: true, asunto: 'Dice {mensaje}', texto }, ajustes), /no se puede usar aquí|Puedes usar/);
 });
 
 console.log(`\n${total} comprobaciones, todas bien.`);

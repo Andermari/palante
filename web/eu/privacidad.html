@@ -14,9 +14,7 @@
   <meta name="color-scheme" content="light only">
   <link rel="icon" href="../icons/favicon.ico">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap">
+  <link rel="preload" href="../fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/styles.css">
   <script src="js/textos.js" defer></script>
   <script src="../js/comun.js" defer></script>
@@ -39,6 +37,7 @@
           <li><a href="carta.html"><span>Karta</span></a></li>
           <li><a href="galeria.html"><span>Galeria</span></a></li>
           <li><a href="sobre-nosotros.html"><span>Nor gara</span></a></li>
+          <li class="solo-movil"><a href="contacto.html"><span>Kontaktua</span></a></li>
           <li><a class="reservar" href="reservar.html">Erreserbatu<span class="completa"> mahaia</span></a></li>
         </ul>
       </nav>
@@ -51,22 +50,34 @@
   <main id="contenido" tabindex="-1">
     <div class="gestion legal contenedor">
         <h1>Pribatutasun-politika</h1>
-        <p class="aviso"><strong>Zirriborroa.</strong> Tabernako datuen babesaz arduratzen denak berrikusteko dago testu hau. Oraindik ez da behin betiko bertsioa.</p>
+        <div class="aviso">
+          <p><strong>Zirriborroa.</strong> Tabernako datuen babesaz arduratzen denak berrikusteko dago testu hau. Oraindik ez da behin betiko bertsioa.</p>
+          <ul>
+            <li>[Zehazteke: datuak zenbat denboran gordeko diren]</li>
+            <li>[Zehazteke: erabilera bakoitzaren oinarri juridikoa]</li>
+            <li>[Zehazteke: emailak bidaltzen dituzten eta webgunea ostatatzen duten enpresak]</li>
+          </ul>
+        </div>
         <!-- responsable:inicio -->
         <p>Datuak El Palante tabernak jasotzen ditu, helbide honetan: Pje. Aitzbitarte, 4, 20100 Errenteria, Gipuzkoa.</p>
         <!-- responsable:fin -->
-        <h2>Zer datu eskatzen ditugun erreserbatzean</h2>
+        <h2>Zer datu jasotzen ditugun eta zertarako</h2>
         <ul>
-          <li>Zure izena eta telefonoa.</li>
-          <li>Zure emaila, utzi nahi baduzu bakarrik.</li>
-          <li>Zure urtebetetzearen eguna eta hilabetea, idaztea nahi baduzu bakarrik. Urtea ez dugu eskatzen.</li>
-          <li>Iruzkinean idazten duzuna.</li>
+          <li><strong>Erreserbak.</strong> Zure izena, telefonoa, eguna, ordua eta zenbat zareten. Nahi baduzu, baita emaila eta iruzkin bat ere. Zuri erantzuteko, erreserba baieztatzeko eta gogorarazteko.</li>
+          <li><strong>Itxaron-zerrenda.</strong> Datu berberak, lekua geratzen bada zuri abisatzeko.</li>
+          <li><strong>Taldeen eskaerak.</strong> Zure izena, telefonoa, eguna, zenbat zareten, zer ospatzen duzuen eta zein menu interesatzen zaizuen. Nahi baduzu, baita emaila eta iruzkin bat ere. Aurrekontuarekin erantzuteko.</li>
+          <li><strong>Kontaktu-mezuak.</strong> Zure izena, emaila edo telefonoa eta idazten duzuna. Zuri erantzuteko.</li>
+          <li><strong>Urtebetetzea.</strong> Eguna eta hilabetea, urterik gabe, zure izenarekin eta emailarekin. Laukitxoa markatzen baduzu bakarrik, egun batzuk lehenago zuri idazteko. Email horretako estekatik eman dezakezu baja.</li>
+          <li><strong>Tabernaren oharrak.</strong> Tabernak ohar bat idatz dezake zu nola artatu gogoratzeko, eta apunta dezake ohiko bezeroa zaren eta zure erreserbara etorri zinen ala ez. Ikusteko eska dezakezu.</li>
         </ul>
-        <h2>Zertarako erabiltzen ditugun</h2>
+        <h2>Nondik igarotzen diren</h2>
         <ul>
-          <li>Izena, telefonoa, emaila eta iruzkina, zure erreserba kudeatzeko: zuri erantzuteko, baieztatzeko eta gogorarazteko.</li>
-          <li>Urtebetetzea, egun batzuk lehenago zuri idazteko. Laukitxoa markatzen baduzu bakarrik, eta email horretako estekatik eman dezakezu baja.</li>
+          <li><strong>Emaila.</strong> Zure emaila uzten baduzu, hara idazten dizugu zure erreserbari edo eskaerari buruz. Tabernak emailez jasotzen ditu eskaera eta mezu guztiak, zuk emandako datuekin.</li>
+          <li><strong>Telegram.</strong> Tabernak mugikorreko abisuak piztuta baditu, Telegram bidez iristen zaizkio, eguna, otordua, ordua, zenbat zareten eta zure izena adierazita, abizenik gabe. Inoiz ez zure telefonoa, emaila edo idazten duzuna.</li>
+          <li><strong>Formulario bat bidaltzean.</strong> Zerbitzariak zure IP helbidea kontuan hartzen du, bidalketa masiboak geldiarazteko. Ez du zure datuekin batera gordetzen.</li>
         </ul>
+        <h2>Webgunea ikustean</h2>
+        <p>Webguneak ez du cookierik erabiltzen bisitariekin, eta ez du beste webguneetatik ezer kargatzen. Letra-tipoa ere hemendik ateratzen da: zure IP helbidea ez zaio beste inongo enpresari iristen. <a href="cookies.html">Cookieei buruzko informazio gehiago</a></p>
         <h2>Nola eskatu ezabatzeko</h2>
         <!-- pedir-borrado:inicio -->
         <p>Eska diezagukezu zuri buruz zer datu ditugun esateko, datu horiek zuzentzeko edo ezabatzeko. Deitu <a href="tel:+34625735403">+34 625 735 403</a> zenbakira, edo idatzi helbide honetara: <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>.</p>
@@ -88,7 +99,9 @@
         <a href="carta.html">Karta</a>
         <a href="galeria.html">Galeria</a>
         <a href="sobre-nosotros.html">Nor gara</a>
+        <a href="contacto.html">Kontaktua</a>
         <a href="reservar.html">Erreserbatu</a>
+        <span class="pie-legal"><a href="cookies.html">Cookieak</a></span>
       </nav>
     </div>
   </footer>

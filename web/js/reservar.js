@@ -5,7 +5,7 @@
 (() => {
   const form = document.getElementById('form-reserva');
   if (!form) return;
-  const { api, decir, decirFecha } = window; // De js/comun.js.
+  const { api, decir, decirFecha, trampas } = window; // De js/comun.js.
 
   const campos = form.elements;
   const aviso = document.getElementById('aviso-reserva');
@@ -159,6 +159,7 @@
         }),
         consentimiento: campos.consentimiento.checked,
         ...(esperar && { lista_espera: true }),
+        ...trampas(form),
       }),
       signal: AbortSignal.timeout(10000),
     });

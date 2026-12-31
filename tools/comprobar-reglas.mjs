@@ -1,5 +1,6 @@
 // Comprueba las reglas de los borradores desfasados, los alérgenos, el aforo, la lista de espera, los cierres, el calendario del
-// panel, los clientes, las estadísticas, las sugerencias fuera de carta, la galería, las páginas que se apagan, las solicitudes de grupo, los idiomas y los avisos de Telegram. No lee ni escribe datos ni sale a internet: Telegram es un
+// panel, los clientes, las estadísticas, las sugerencias fuera de carta, la galería, las páginas que se apagan, las solicitudes de grupo, los
+// códigos QR, la publicación programada, los mensajes, las trampas para robots, los datos legales, los idiomas y los avisos de Telegram. No lee ni escribe datos ni sale a internet: Telegram es un
 // servidor falso que levanta aquí mismo.
 //
 //   node tools/comprobar-reglas.mjs
@@ -8,7 +9,9 @@ import { createServer } from 'node:http';
 import { generarCarta } from './generar-carta.mjs';
 import { conEnlaces, generarPropias, ponerAgendaAlDia } from './generar-paginas.mjs';
 import { formasGaleria } from './generar-sitio.mjs';
+import { htmlHojaMesas } from './generar-mesas.mjs';
 import { conSugerencias, ponerSugerenciasAlDia } from './generar-sugerencias.mjs';
+import { cambiarPublicos, faltaEnLegal, validarPublicos } from './lib/ajustes.mjs';
 import {
   avisoCancelacion, avisoHaySitio, avisoReservaNueva, avisoSolicitudGrupo, conSitioNuevo, nombreDePila, quiereAviso, TELEGRAM_INICIAL, validarTelegram, vistaTelegram,
 } from './lib/avisos.mjs';
@@ -25,7 +28,11 @@ import { conZona } from './lib/fechas.mjs';
 import { CLAVES, crearIdioma, mensajeEn, textoFijo, variablesDe } from './lib/idiomas.mjs';
 import es from './lib/idiomas/es.mjs';
 import eu from './lib/idiomas/eu.mjs';
+import { contarSinLeer, marcarMensaje, nuevoMensaje, verMensajes } from './lib/mensajes.mjs';
+import { faltaParaQr, MESAS_INICIALES, tarjetasDeMesas, validarMesas } from './lib/mesas.mjs';
 import { cambiarPagina, entradasVigentes, loQueFalta, paginasCambiadas, paginasSinFotos, validarPaginas } from './lib/paginas.mjs';
+import { cancelarProgramada, programar, SIN_PROGRAMAR, yaToca } from './lib/programacion.mjs';
+import { capacidad, codificarQr, colocar, correccion, entrelazar, formato, informacionVersion, trazoQr } from './lib/qr.mjs';
 import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, decidirReserva, editarReserva, enEspera, haySitio,
   marcarAsistencia, plazas, plazasQueFaltan, resumenServicio, situacion,
@@ -37,6 +44,8 @@ import {
 import { enviarTelegram } from './lib/telegram.mjs';
 import { cambiarBloque } from './lib/textos.mjs';
 import { contarTraducciones, otroEuskera, traducir, verTraducciones } from './lib/traducciones.mjs';
+import { separarTrampas, TARDANZA_MINIMA } from './lib/trampas.mjs';
+import { crearPublicacion } from './publicar.mjs';
 
 let total = 0;
 function caso(nombre, comprobar) {
@@ -817,6 +826,214 @@ caso('fuera de carta: poner la web al día no escribe si no hay cambios', () => 
   assert.ok(paginas['index.html'].includes('Rodaballo'));
   assert.equal(ponerSugerenciasAlDia(almacen, new Date('2027-01-05T23:00:00Z')), true);
   assert.deepEqual(paginas, antes);
+});
+
+// ---------- Códigos QR ----------
+// El ejemplo de la norma (ISO/IEC 18004, anexo I): "01234567" en la versión 1, nivel M, máscara 2. La norma lo escribe en modo
+// numérico, así que se parte de sus códigos; la matriz coincide con la de dos codificadores independientes (segno y python-qrcode).
+const DATOS_NORMA = [0x10, 0x20, 0x0c, 0x56, 0x61, 0x80, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11];
+const MATRIZ_NORMA = [
+  '#######..#.##.#######',
+  '#.....#..####.#.....#',
+  '#.###.#.#.....#.###.#',
+  '#.###.#.##....#.###.#',
+  '#.###.#.#.###.#.###.#',
+  '#.....#.#...#.#.....#',
+  '#######.#.#.#.#######',
+  '........#..##........',
+  '#.#####..#..#.#####..',
+  '...#.#.##.#.#..#.##..',
+  '..#...##.#.#.#..#####',
+  '....#....#.....####..',
+  '...######..#.#..#....',
+  '........#.#####..##..',
+  '#######..##.#.##.....',
+  '#.....#.#.#####...#.#',
+  '#.###.#.#...#..#.##..',
+  '#.###.#.##..#..#.....',
+  '#.###.#.#.##.#..#.#..',
+  '#.....#........##.##.',
+  '#######.####.#..#.#..',
+];
+const enTexto = (matriz) => matriz.map((fila) => fila.map((v) => (v ? '#' : '.')).join(''));
+caso('qr: la corrección, el formato, la versión y la matriz del ejemplo de la norma', () => {
+  assert.deepEqual(correccion(DATOS_NORMA, 10), [0xa5, 0x24, 0xd4, 0xc1, 0xed, 0x36, 0xc7, 0x87, 0x2c, 0x55]);
+  assert.equal(formato(5), 0b100000011001110);
+  assert.equal(informacionVersion(7), 0b000111110010010100);
+  assert.deepEqual(enTexto(colocar(entrelazar(DATOS_NORMA, 1), 1, 2)), MATRIZ_NORMA);
+});
+caso('qr: cada versión admite lo que dice la norma, y más de eso no cabe', () => {
+  assert.deepEqual(Array.from({ length: 10 }, (_, i) => capacidad(i + 1)), [14, 26, 42, 62, 84, 106, 122, 152, 180, 213]);
+  for (let v = 1; v <= 10; v += 1) {
+    const { version, matriz } = codificarQr('a'.repeat(capacidad(v)));
+    assert.deepEqual([version, matriz.length, matriz[0].length], [v, 17 + 4 * v, 17 + 4 * v]);
+  }
+  assert.throws(() => codificarQr('a'.repeat(214)), /No cabe/);
+});
+caso('qr: se elige la máscara con menos puntos, y el trazo pinta solo los oscuros', () => {
+  const elegido = codificarQr('https://www.elpalante.example/carta.html?mesa=80');
+  const todas = Array.from({ length: 8 }, (_, mascara) => codificarQr('https://www.elpalante.example/carta.html?mesa=80', { mascara }).puntos);
+  assert.equal(elegido.puntos, Math.min(...todas));
+  const area = [...trazoQr(elegido.matriz).matchAll(/h(\d+)v1/g)].reduce((suma, [, n]) => suma + Number(n), 0);
+  assert.equal(area, elegido.matriz.flat().filter(Boolean).length);
+});
+caso('qr: la dirección pública se comprueba y se deja limpia; sin ella no hay códigos', () => {
+  const con = (direccion) => validarMesas({ direccion, numero: 3, nombres: {} }).direccion;
+  assert.equal(con(' https://www.ejemplo.com/ '), 'https://www.ejemplo.com');
+  assert.equal(con('https://usuario.ejemplo.com/bar/index.html'), 'https://usuario.ejemplo.com/bar');
+  assert.match(con('https://www.cañón.es'), /^https:\/\/www\.xn--[a-z0-9-]+\.es$/);
+  for (const mala of ['www.ejemplo.com', 'ftp://ejemplo.com', 'http://localhost:8000', 'http://127.0.0.1:8000', 'https://a.com/?x=1', 'https://a.com/#x', 'https://u:c@a.com', 'https://bar', 'javascript:alert(1)']) {
+    assert.throws(() => con(mala), (e) => e.campo === 'direccion', mala);
+  }
+  assert.match(faltaParaQr(MESAS_INICIALES), /dirección pública/);
+  assert.throws(() => tarjetasDeMesas(MESAS_INICIALES), (e) => e.estado === 409);
+  for (const numero of [0, 81, 2.5, '3']) assert.throws(() => validarMesas({ direccion: '', numero, nombres: {} }), (e) => e.campo === 'numero');
+});
+caso('qr: una tarjeta por mesa, con su nombre propio si lo tiene y en los dos idiomas si el euskera está encendido', () => {
+  const mesas = validarMesas({ direccion: 'https://a.com', numero: 10, nombres: { 2: ' Barra <1> ', 4: '', 80: 'Ya no cabe' } });
+  assert.deepEqual(mesas.nombres, { 2: 'Barra <1>' });
+  assert.deepEqual(tarjetasDeMesas(mesas)[1], { numero: 2, nombre: 'Barra <1>', url: 'https://a.com/carta.html?mesa=2' });
+  const hoja = (euskera) => htmlHojaMesas(mesas, { ...AJUSTES, idiomas: { euskera } });
+  assert.equal(hoja(false).match(/<svg class="qr"/g).length, 10);
+  assert.equal(hoja(false).match(/<section class="hoja">/g).length, 2);
+  assert.ok(hoja(false).includes('EL BAR') && hoja(false).includes('Barra &lt;1&gt;') && hoja(false).includes('>Mesa 3<') && !hoja(false).includes('mahaia'));
+  assert.ok(hoja(true).includes('>Mesa 3 <span aria-hidden="true">·</span> 3. mahaia<') && hoja(true).includes('Karta'));
+});
+
+// ---------- Publicación programada ----------
+const VIERNES = { fecha: '2027-01-08', hora: '09:00' };
+caso('programar: ni en el pasado, ni dos a la vez, ni sin cambios, ni a una hora que no existe', () => {
+  const poner = (datos, estado = SIN_PROGRAMAR, cambios = 1) => programar(estado, { ...VIERNES, ...datos }, { instante: AHORA, cambios });
+  assert.deepEqual(poner().programada, { ...VIERNES, creada: AHORA.toISOString() });
+  assert.throws(() => poner({ fecha: '2027-01-04' }), (e) => e.campo === 'fecha');
+  assert.throws(() => poner({ fecha: '2027-01-05', hora: '13:00' }), (e) => e.campo === 'hora'); // Ahora mismo, en Madrid.
+  assert.ok(poner({ fecha: '2027-01-05', hora: '13:01' }).programada);
+  assert.throws(() => poner({ fecha: '2027-03-28', hora: '02:30' }), /no existe/); // Se adelanta el reloj.
+  assert.throws(() => poner({ fecha: '2027-02-30' }), (e) => e.campo === 'fecha');
+  assert.throws(() => poner({ fecha: '2028-02-01' }), /un año/);
+  assert.throws(() => poner({}, poner()), (e) => e.estado === 409);
+  assert.throws(() => poner({}, SIN_PROGRAMAR, 0), /No hay cambios/);
+  assert.equal(cancelarProgramada(poner()).programada, null);
+  assert.throws(() => cancelarProgramada(SIN_PROGRAMAR), (e) => e.estado === 404);
+});
+caso('programar: toca a su hora de Madrid, en invierno y en verano', () => {
+  assert.equal(yaToca(VIERNES, new Date('2027-01-08T07:59:59Z')), false);
+  assert.equal(yaToca(VIERNES, new Date('2027-01-08T08:00:00Z')), true);
+  assert.equal(yaToca({ fecha: '2027-07-08', hora: '09:00' }, new Date('2027-07-08T07:00:00Z')), true);
+  assert.equal(yaToca(null, AHORA), false);
+});
+// Un almacén en memoria con lo justo para publicar. Las fotos son las del repo.
+function almacenDePrueba() {
+  const vacias = { grupos: PAGINA_VACIA, agenda: { visible: false, titulo: '', presentacion: '', entradas: [] }, bonos: PAGINA_BONOS_VACIA };
+  const web = { ajustes: AJUSTES, textos: { presentacion: 'Hola', bloques: [] }, galeria: { fotos: [], solo_secciones: [] }, paginas: vacias, euskera: { textos: {} } };
+  const borradores = {};
+  let estado = SIN_PROGRAMAR;
+  let publicadas = 0;
+  let fallo = null;
+  return {
+    web, borradores, cuantas: () => publicadas, estropear: (error) => { fallo = error; },
+    leerPublicada: () => CARTA_DE_PRUEBA, leerAjustes: () => web.ajustes, leerTextos: () => web.textos, leerGaleria: () => web.galeria, leerPropias: () => web.paginas,
+    leerEuskera: () => web.euskera, leerEmails: () => ({}), leerSugerencias: () => [], leerPaginas: () => ({ 'js/comun.js': '/* textos:inicio */\n/* textos:fin */' }),
+    leerBorrador: (parte) => borradores[parte] ?? null, guardarBorrador: (parte, b) => { borradores[parte] = b; }, borrarBorrador: (parte) => { delete borradores[parte]; },
+    borrarFotos: () => {}, leerProgramacion: () => estado, guardarProgramacion: (nuevo) => { estado = nuevo; },
+    publicar: ({ ajustes }) => { if (fallo) throw fallo; publicadas += 1; web.ajustes = ajustes; },
+  };
+}
+const CARTA_DE_PRUEBA = { bar: 'El Bar', moneda: 'EUR', categorias: [{ id: 'uno', nombre: 'Uno', imagen: null, imagen_alt: '', platos: [{ id: 'p', nombre: 'Plato', descripcion: '', precio: 3, formato: '', disponible: true }] }] };
+const PAGINA_VACIA = { visible: false, titulo: '', presentacion: '', imagen: null, imagen_alt: '', menus: [], condiciones: '', minimo: 10 };
+const PAGINA_BONOS_VACIA = { visible: false, titulo: '', presentacion: '', imagen: null, imagen_alt: '', bonos: [], como: '', condiciones: '' };
+function conCambio() {
+  const almacen = almacenDePrueba();
+  const publicacion = crearPublicacion(almacen);
+  const cambiar = (telefono) => publicacion.guardarParte('ajustes', cambiarPublicos(publicacion.leerParte('ajustes').borrador, 'contacto', { telefono, email: 'bar@ejemplo.com' }));
+  cambiar('600 111 111');
+  almacen.guardarProgramacion(programar(SIN_PROGRAMAR, VIERNES, { instante: AHORA, cambios: 1 }));
+  return { almacen, publicacion, cambiar };
+}
+const enSilencio = (tarea) => {
+  const [log, error] = [console.log, console.error];
+  console.log = () => {};
+  console.error = () => {};
+  try { return tarea(); } finally { [console.log, console.error] = [log, error]; }
+};
+caso('programar: publica una sola vez, y lo que haya en ese momento', () => {
+  const { almacen, publicacion, cambiar } = conCambio();
+  assert.equal(publicacion.publicarSiToca(new Date('2027-01-08T07:59:00Z')), null);
+  cambiar('600 222 222');
+  const ultima = enSilencio(() => publicacion.publicarSiToca(new Date('2027-01-08T08:00:10Z')));
+  assert.deepEqual([ultima.estado, ultima.cambios, ultima.tarde, almacen.web.ajustes.contacto.telefono], ['publicada', 1, false, '600 222 222']);
+  cambiar('600 333 333');
+  assert.equal(publicacion.publicarSiToca(new Date('2027-01-08T09:00:00Z')), null);
+  assert.deepEqual([almacen.cuantas(), almacen.web.ajustes.contacto.telefono], [1, '600 222 222']);
+});
+caso('programar: con el servidor apagado a esa hora publica al arrancar, y lo dice', () => {
+  const { almacen, publicacion } = conCambio();
+  const ultima = enSilencio(() => publicacion.publicarSiToca(new Date('2027-01-10T18:00:00Z')));
+  assert.deepEqual([ultima.estado, ultima.tarde, almacen.cuantas()], ['publicada', true, 1]);
+});
+caso('programar: con cambios desfasados o un fallo no publica, lo deja apuntado y no lo vuelve a intentar solo', () => {
+  const uno = conCambio();
+  uno.almacen.web.ajustes = { ...AJUSTES, contacto: { telefono: '600 999 999', email: 'bar@ejemplo.com' } }; // Alguien lo cambia por otro lado.
+  const ultima = enSilencio(() => uno.publicacion.publicarSiToca(new Date('2027-01-08T08:00:00Z')));
+  assert.deepEqual([ultima.estado, uno.almacen.cuantas()], ['fallida', 0]);
+  assert.match(ultima.motivo, /versión antigua de los ajustes/);
+  assert.equal(uno.publicacion.publicarSiToca(new Date('2027-01-08T09:00:00Z')), null);
+  const otro = conCambio();
+  otro.almacen.estropear(new Error('ENOSPC /ruta/secreta'));
+  const mal = enSilencio(() => otro.publicacion.publicarSiToca(new Date('2027-01-08T08:00:00Z')));
+  assert.deepEqual([mal.estado, mal.motivo.includes('ruta'), Boolean(otro.almacen.leerBorrador('ajustes'))], ['fallida', false, true]);
+});
+caso('programar: publicar a mano la quita, y sin cambios a su hora no publica nada', () => {
+  const uno = conCambio();
+  enSilencio(() => uno.publicacion.publicar());
+  assert.deepEqual(uno.almacen.leerProgramacion(), SIN_PROGRAMAR);
+  const otro = conCambio();
+  otro.almacen.borrarBorrador('ajustes');
+  assert.equal(enSilencio(() => otro.publicacion.publicarSiToca(new Date('2027-01-08T08:00:00Z'))).estado, 'vacia');
+});
+
+// ---------- Mensajes y trampas para robots ----------
+const MENSAJE = { nombre: 'Maite', email: 'maite@ejemplo.com', telefono: '', mensaje: 'Hola\r\n\r\n\r\nAdiós', consentimiento: true };
+const escribir = (cambios = {}, id = 'm1', instante = AHORA) => nuevoMensaje({ ...MENSAJE, ...cambios }, { id, instante });
+caso('mensajes: basta el email o el teléfono, y sin casilla no se guarda', () => {
+  assert.equal(escribir().mensaje, 'Hola\n\nAdiós');
+  assert.equal(escribir({ email: '', telefono: '600 123 123' }).telefono, '600 123 123');
+  const falla = (cambios, campo) => assert.throws(() => escribir(cambios), (e) => e.campo === campo);
+  falla({ email: '' }, 'email');
+  falla({ email: 'maite@' }, 'email');
+  falla({ telefono: '12' }, 'telefono');
+  falla({ nombre: ' ' }, 'nombre');
+  falla({ mensaje: ' \n ' }, 'mensaje');
+  falla({ mensaje: 'a'.repeat(1001) }, 'mensaje');
+  falla({ consentimiento: false }, 'consentimiento');
+  assert.throws(() => escribir({ comentario: 'x' }), /Campo no admitido/);
+});
+caso('mensajes: primero los que faltan por leer, y se cuentan', () => {
+  const [uno, dos, tres] = [escribir({}, 'm1', new Date('2027-01-01T10:00:00Z')), escribir({}, 'm2', new Date('2027-01-03T10:00:00Z')), escribir({}, 'm3', new Date('2027-01-02T10:00:00Z'))];
+  const lista = [uno, marcarMensaje(dos, { leido: true }), tres];
+  assert.deepEqual(verMensajes(lista).map((m) => m.id), ['m3', 'm1', 'm2']);
+  assert.equal(contarSinLeer(lista), 2);
+  assert.ok(!('consentimiento' in verMensajes(lista)[0]));
+});
+caso('trampas: cae quien rellena el campo oculto o envía al instante, y los datos salen sin ellas', () => {
+  const datos = { nombre: 'Maite' };
+  assert.deepEqual(separarTrampas({ ...datos, web: '', tardanza: TARDANZA_MINIMA }), { datos, atrapado: false });
+  assert.equal(separarTrampas({ ...datos, web: 'http://x', tardanza: 60_000 }).atrapado, true);
+  assert.equal(separarTrampas({ ...datos, web: '', tardanza: TARDANZA_MINIMA - 1 }).atrapado, true);
+  assert.deepEqual(separarTrampas(datos), { datos, atrapado: false }); // Sin trampas, como una página abierta desde antes: no se pierde.
+  assert.deepEqual(separarTrampas(null), { datos: null, atrapado: false });
+});
+
+// ---------- Datos legales ----------
+const LEGAL = { titular: 'Titular De Muestra', nif: '12.345.678-z', domicilio: 'Calle Uno, 1', email: '', registro: '' };
+caso('legal: el NIF se comprueba y se deja limpio, y se dice qué falta para el aviso legal', () => {
+  const con = (cambios) => cambiarPublicos(validarPublicos(AJUSTES), 'legal', { ...LEGAL, ...cambios }).legal;
+  assert.equal(con({}).nif, '12345678Z');
+  for (const nif of ['X1234567L', 'A58818501', 'P2006700E', '']) assert.equal(con({ nif }).nif, nif);
+  for (const nif of ['12345678A', 'B12345678', '1234', 'X1234567A']) assert.throws(() => con({ nif }), (e) => e.campo === 'nif', nif);
+  assert.deepEqual(faltaEnLegal(con({})), []);
+  assert.deepEqual(faltaEnLegal(con({ nif: '', domicilio: ' ' })), ['el NIF', 'el domicilio']);
+  assert.deepEqual(faltaEnLegal(validarPublicos(AJUSTES).legal), ['el titular', 'el NIF', 'el domicilio']);
 });
 
 let responder;

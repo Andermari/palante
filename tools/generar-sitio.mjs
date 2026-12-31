@@ -29,8 +29,8 @@ import { DOMINIO, enEuros, escapar, jsonld, reemplazar } from './lib/html.mjs';
 import { CASTELLANO, crearIdioma, porAncho, textosDelNavegador } from './lib/idiomas.mjs';
 import { validarPaginas } from './lib/paginas.mjs';
 import {
-  direccionPostal, FLECHA, fotoBarra, htmlAlternativas, htmlBarra, htmlCabecera, htmlConsentimiento, htmlDonde, htmlFranja, htmlGuionComun,
-  htmlLlamar, htmlMarca, htmlMetadatos, htmlPie, htmlSinJavaScript, htmlTelefono,
+  direccionPostal, FLECHA, fotoBarra, hayAvisoLegal, htmlAlternativas, htmlBarra, htmlCabecera, htmlConsentimiento, htmlDonde, htmlFranja, htmlFuente, htmlGuionComun,
+  htmlLlamar, htmlMarca, htmlMetadatos, htmlPie, htmlSinJavaScript, htmlTelefono, htmlTrampa,
 } from './lib/piezas.mjs';
 import { validarTextos } from './lib/textos.mjs';
 
@@ -61,6 +61,7 @@ const METADATOS = {
     (i) => ({ ruta: 'img/galeria/8.jpg', ancho: 2000, alto: 1500, alt: i.t('portada.foto_carne') })),
   'sobre-nosotros.html': metadatos('sobre-nosotros.html', 'nosotros', fotoBarra),
   'reservar.html': metadatos('reservar.html', 'reservar', fotoBarra),
+  'contacto.html': metadatos('contacto.html', 'contacto', fotoBarra),
 };
 
 // ---------- Datos estructurados del restaurante ----------
@@ -189,6 +190,38 @@ const htmlOpcionesMes = (i) => Array.from({ length: 12 }, (_, n) => {
   return `<option value="${n + 1}">${mes[0].toUpperCase()}${mes.slice(1)}</option>`;
 }).join('');
 
+// ---------- Contacto ----------
+const jsonldContacto = ({ bar }, i) => jsonld({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: bar.nombre, item: i.url('') },
+    { '@type': 'ListItem', position: 2, name: i.t('contacto.titulo'), item: i.url('contacto.html') },
+  ],
+});
+const htmlConsentimientoContacto = (ajustes, i) =>
+  `            <label class="consentimiento"><input type="checkbox" id="consentimiento" name="consentimiento" required aria-describedby="error-consentimiento"><span>${conBar('contacto.consentimiento', ajustes, i)} <a href="privacidad.html">${i.html('reservar.politica')}</a></span></label>`;
+const htmlFalloContacto = (ajustes, i) =>
+  `          <p class="aviso" id="aviso-fallo" role="status" tabindex="-1" hidden><span id="texto-fallo">${i.html('formularios.no_enviado')}</span> ${conTelefono('comun.llamanos', ajustes, i)}</p>`;
+
+// ---------- Aviso legal y cookies ----------
+const htmlTitular = ({ bar, contacto, legal }, i) => {
+  const email = legal.email || contacto.email;
+  const filas = [
+    ['titular', escapar(legal.titular)], ['nif', escapar(legal.nif)], ['domicilio', escapar(legal.domicilio)],
+    ['email', `<a href="mailto:${escapar(email)}">${escapar(email)}</a>`], ['telefono', htmlTelefono(contacto.telefono)],
+    ...(legal.registro ? [['registro', escapar(legal.registro)]] : []),
+  ];
+  return [
+    '        <dl class="ficha">',
+    ...filas.map(([clave, valor]) => `          <div><dt>${i.html(`aviso_legal.${clave}`)}</dt><dd>${valor}</dd></div>`),
+    '        </dl>',
+  ].join('\n');
+};
+const parrafoConBar = (clave) => (ajustes, i) => `        <p>${conBar(clave, ajustes, i)}</p>`;
+// Los nombres con los que se guardan: en js/carta.js y en servidor-local.mjs.
+const conNombre = (clave, nombre) => (ajustes, i) => `        <p>${i.html(clave, { nombre: `<code>${nombre}</code>` })}</p>`;
+
 // ---------- Enlaces de los emails y privacidad ----------
 // Sin metadatos para buscadores ni redes: estas páginas llevan noindex y no se comparten.
 const soloTitulo = (ruta, clave) => ({ bar }, i) =>
@@ -208,10 +241,13 @@ const PIEZAS = {
   idioma: (ajustes, pagina, i) => i.codigo,
   raiz: (ajustes, pagina, i) => i.recurso(''),
   carpeta: (ajustes, pagina, i) => i.carpeta,
+  fuente: (ajustes, pagina, i) => htmlFuente(i.recurso('')),
+  fuente_raiz: () => htmlFuente('/'),
   guion_comun: (ajustes, pagina, i) => htmlGuionComun(i),
   cabecera: (ajustes, pagina, i) => htmlCabecera(ajustes, pagina, i, { conMarcas: true }),
   pie: (ajustes, pagina, i) => htmlPie(ajustes, i, { conMarcas: true }),
   ver_entera: (ajustes, pagina, i) => porAncho(i.html('portada.ver_entera'), { movil: 'solo-movil', escritorio: 'solo-escritorio' }),
+  trampa: (ajustes, pagina, i) => htmlTrampa(i),
   opciones_mes: (ajustes, pagina, i) => htmlOpcionesMes(i),
 };
 
@@ -274,6 +310,26 @@ const BLOQUES = {
     responsable: solo(htmlResponsable),
     'pedir-borrado': solo(htmlPedirBorrado),
   },
+  'contacto.html': {
+    metadatos: METADATOS['contacto.html'],
+    'contacto-jsonld': solo(jsonldContacto),
+    donde: solo(htmlDonde),
+    'sin-javascript': solo((ajustes, i) => htmlSinJavaScript(ajustes, 'contacto.sin_javascript', i)),
+    consentimiento: solo(htmlConsentimientoContacto),
+    fallo: solo(htmlFalloContacto),
+    barra: solo(htmlBarra),
+  },
+  'aviso-legal.html': {
+    metadatos: solo(soloTitulo('aviso-legal.html', 'aviso_legal.titulo')),
+    titular: solo(htmlTitular),
+    'para-que': solo(parrafoConBar('aviso_legal.para_que_texto')),
+    'otras-webs': solo(parrafoConBar('aviso_legal.otras_webs_texto')),
+  },
+  'cookies.html': {
+    metadatos: solo(soloTitulo('cookies.html', 'cookies.titulo')),
+    navegador: solo(conNombre('cookies.navegador_texto', 'palante-evitar')),
+    panel: solo(conNombre('cookies.panel_texto', 'palante_sesion')),
+  },
   '404.html': {
     metadatos: solo(({ bar }, i) => `  <title>${i.html('buscadores.no_encontrada')} | ${escapar(bar.nombre)}</title>`),
     marca: solo((ajustes, i) => htmlMarca(ajustes, i, '/')), // Se sirve desde cualquier dirección: sus rutas empiezan por "/".
@@ -291,9 +347,13 @@ export const paginasDe = (carta) => [
   ...paginasDeUnIdioma(carta).filter((p) => p.endsWith('.html')).map((p) => `${EN_EUSKERA}${p}`), GUION_EUSKERA,
 ];
 
+// Las que salen de una plantilla pero no siempre existen: sin sus datos no se escriben, y si estaban se borran.
+const EXISTE = { 'aviso-legal.html': hayAvisoLegal };
+
 const leerPlantilla = (pagina) => readFileSync(join(TOOLS, 'plantillas', pagina), 'utf8').replaceAll('\r\n', '\n');
 
 function escribirPlantilla(pagina, { publicos, carta, visible, publicados, fotos, propias, sugerencias }, hoy, i) {
+  if (EXISTE[pagina] && !EXISTE[pagina](publicos)) return null;
   let html = leerPlantilla(pagina).replace(/\{\{([\w.-]+)\}\}/g, (_, nombre) => {
     if (nombre.includes('.')) return i.html(nombre);
     if (!Object.hasOwn(PIEZAS, nombre)) throw new Error(`tools/plantillas/${pagina}: no existe la pieza {{${nombre}}}.`);
