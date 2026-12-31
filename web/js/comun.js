@@ -1,7 +1,7 @@
-// Común a todas las páginas: los textos que pinta el JavaScript, menú móvil, número de mesa del QR y enlace al otro idioma.
+// Común a todas las páginas: los textos que pinta el JavaScript, menú móvil, número de mesa del QR, desplegable de idiomas y alto de la cabecera.
 
 /* textos:inicio. En castellano; los escribe tools/generar-sitio.mjs con lo que hay en tools/lib/idiomas/es.mjs: no los cambies aquí.
-   Las páginas en euskera cargan antes los suyos (eu/js/textos.js) y estos no se usan. */
+   Las páginas de los demás idiomas cargan antes los suyos (eu/js/textos.js, en/js/textos.js...) y estos no se usan. */
 window.TEXTOS ??= {
   "idioma": "es",
   "fechas": {
@@ -168,7 +168,7 @@ window.decirFecha = (fecha) => {
   const partes = { semana: semana[(d.getUTCDay() + 6) % 7], dia: dia[d.getUTCDate() - 1], mes: mes[d.getUTCMonth()] };
   return patron.replace(/\{(\w+)\}/g, (_, parte) => partes[parte]);
 };
-// Las direcciones de la API. En euskera se le dice al servidor, que contesta y guarda la petición en ese idioma.
+// Las direcciones de la API. En otro idioma se le dice al servidor, que contesta y guarda la petición en él.
 window.api = (ruta) => `/api/${ruta}${window.TEXTOS.idioma === 'es' ? '' : `?idioma=${window.TEXTOS.idioma}`}`;
 
 // Lo que va con cada envío para frenar a los robots: el campo que nadie ve y cuánto hace que se abrió la página (tools/lib/trampas.mjs).
@@ -177,6 +177,7 @@ window.trampas = (form) => ({ web: form.elements.web.value, tardanza: Math.round
 (() => {
   const cabecera = document.querySelector('.cabecera');
   const boton = document.querySelector('.menu-boton');
+  let cerrarMenu = () => {};
 
   if (cabecera && boton) {
     const abrir = (abierto) => {
@@ -185,6 +186,7 @@ window.trampas = (form) => ({ web: form.elements.web.value, tardanza: Math.round
       boton.setAttribute('aria-label', window.decir(abierto ? 'comun.cerrar_menu' : 'comun.abrir_menu'));
     };
     const estaAbierto = () => boton.getAttribute('aria-expanded') === 'true';
+    cerrarMenu = () => abrir(false);
 
     boton.addEventListener('click', () => abrir(!estaAbierto()));
     document.addEventListener('keydown', (e) => {
@@ -211,12 +213,34 @@ window.trampas = (form) => ({ web: form.elements.web.value, tardanza: Math.round
     mesa.hidden = false;
   }
 
-  // El enlace al otro idioma lleva lo mismo que esta dirección: el código de un email, la mesa y la categoría de la carta.
-  const otroIdioma = document.querySelector('.idiomas a');
-  if (otroIdioma) {
-    const gemela = otroIdioma.getAttribute('href');
-    const seguir = () => otroIdioma.setAttribute('href', `${gemela}${window.location.search}${window.location.hash}`);
+  // Desplegable de idiomas. Sin este fichero también se abre y sus enlaces funcionan.
+  const idiomas = document.querySelector('.idiomas');
+  if (idiomas) {
+    const pulsador = idiomas.querySelector('summary');
+    idiomas.addEventListener('toggle', () => { if (idiomas.open) cerrarMenu(); }); // Uno cada vez.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !idiomas.open) return;
+      idiomas.open = false;
+      pulsador.focus();
+    });
+    // Se cierra al tocar fuera, al salir con el tabulador y al volver a esta página con "atrás".
+    document.addEventListener('click', (e) => { if (!idiomas.contains(e.target)) idiomas.open = false; });
+    idiomas.addEventListener('focusout', (e) => { if (e.relatedTarget && !idiomas.contains(e.relatedTarget)) idiomas.open = false; });
+    window.addEventListener('pagehide', () => { idiomas.open = false; });
+
+    // Cada enlace lleva lo mismo que esta dirección: el código de un email, la mesa y la categoría de la carta.
+    const enlaces = [...idiomas.querySelectorAll('a')].map((a) => [a, a.getAttribute('href')]);
+    const seguir = () => { for (const [a, href] of enlaces) a.setAttribute('href', `${href}${window.location.search}${window.location.hash}`); };
     window.addEventListener('hashchange', seguir);
     seguir();
+  }
+
+  // En el teléfono la cabecera se queda arriba: si es más alta de lo previsto, lo que va debajo tiene que saberlo (css/styles.css).
+  if (cabecera && 'ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      const alto = cabecera.getBoundingClientRect().height;
+      if (window.getComputedStyle(cabecera).position === 'sticky') document.documentElement.style.setProperty('--cabecera', `${alto}px`);
+      else document.documentElement.style.removeProperty('--cabecera');
+    }).observe(cabecera);
   }
 })();

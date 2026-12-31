@@ -1,6 +1,6 @@
 // Los emails al cliente en euskera: es un BORRADOR sin revisar, como eu.mjs. Los originales en castellano están en emails.mjs.
-// Lo que corrige el bar en la pestaña Euskera va en web/data/euskera.json, por encima. Los avisos al bar van solo en castellano.
-export const EMAILS_EU = {
+// Lo que corrige el bar en la pestaña Idiomas va en web/data/traducciones.json, por encima. Los avisos al bar van solo en castellano.
+const emails = {
   peticion_recibida: {
     asunto: () => 'Zure erreserba-eskaera jaso dugu',
     texto: (bar) => `Kaixo, {nombre}:
@@ -115,4 +115,6 @@ Erreserbatzean hala eskatu zenigulako idazten dizugu. Nahiago baduzu ez idaztea,
   },
 };
 
-export const FIRMA_EU = ({ bar, contacto }) => `${bar.nombre} tabernako taldea\n${bar.calle} · ${bar.localidad}\n${contacto.telefono}`;
+const firma = ({ bar, contacto }) => `${bar.nombre} tabernako taldea\n${bar.calle} · ${bar.localidad}\n${contacto.telefono}`;
+
+export default { emails, firma };

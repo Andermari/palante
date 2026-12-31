@@ -4,10 +4,6 @@ export const DOMINIO = 'https://www.elpalante.example';
 export const escapar = (texto) =>
   String(texto).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// "32,00 €", o "32 €" con "corto" si no hay céntimos.
-export const enEuros = (importe, { corto = false } = {}) =>
-  `${(corto && Number.isInteger(importe) ? String(importe) : importe.toFixed(2)).replace('.', ',')}\u00a0€`;
-
 // "<" se escribe como \u003c para que ningún dato pueda cerrar la etiqueta script.
 export const jsonld = (datos) =>
   `<script type="application/ld+json">\n${JSON.stringify(datos, null, 2).replace(/</g, '\\u003c')}\n</script>`;

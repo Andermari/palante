@@ -1,4 +1,4 @@
-// Escribe la carta en web/carta.html y, en euskera, en web/eu/carta.html. Lo usa tools/generar-sitio.mjs, que genera todas las páginas.
+// Escribe la carta en web/carta.html y, en los demás idiomas, en web/eu/carta.html, web/en/carta.html... Lo usa tools/generar-sitio.mjs, que genera todas las páginas.
 //
 // Reescribe solo lo que hay entre estas marcas:
 //   <!-- indice:inicio -->      ... <!-- indice:fin -->       barra de pestañas de las categorías y filtro de alérgenos
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALERGENOS, estaRevisado, textoAlergenos } from './lib/carta.mjs';
 import { esPrograma } from './lib/cli.mjs';
-import { DOMINIO, enEuros, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
 import { CASTELLANO } from './lib/idiomas.mjs';
 import { leerImagen } from './lib/imagen.mjs';
 
@@ -34,7 +34,7 @@ export function esApaisada(rutaRelativa) {
 }
 
 export function precioVisible(plato, i) {
-  const precio = enEuros(plato.precio);
+  const precio = i.euros(plato.precio);
   return plato.formato ? `${precio} / ${i.campo(plato.formato).texto}` : precio;
 }
 

@@ -1,6 +1,7 @@
-// Los textos fijos de la web en castellano. eu.mjs tiene las mismas claves: comprobar-reglas.mjs falla si a uno le falta o le sobra una.
+// Los textos fijos de la web en castellano. eu.mjs, en.mjs y fr.mjs tienen las mismas claves: comprobar-reglas.mjs falla si a uno le
+// falta o le sobra una.
 // Entre llaves, los datos que se rellenan solos. "(a|b)" es un trozo que cambia: a en el móvil, b en pantallas grandes.
-// Si cambias un texto, su euskera pasa solo a "Pendiente de revisar" en el panel.
+// Si cambias un texto, sus traducciones pasan solas a "Pendiente de revisar" en el panel.
 export default {
   // Días y meses
   fechas: {

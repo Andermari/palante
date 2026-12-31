@@ -12,6 +12,8 @@
   },
   "horario": null,
   "idiomas": {
-    "euskera": true
+    "eu": true,
+    "en": true,
+    "fr": true
   }
 }

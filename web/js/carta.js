@@ -33,11 +33,21 @@
   }
 
   // Franja de lectura: desde un poco por debajo de las pestañas pegadas hasta media pantalla.
-  const observador = new IntersectionObserver((entradas) => {
-    entradas.forEach((e) => (e.isIntersecting ? enPantalla.add(e.target) : enPantalla.delete(e.target)));
-    actualizar();
-  }, { rootMargin: '-120px 0px -50% 0px' });
-  secciones.forEach((s) => s && observador.observe(s));
+  // En el teléfono las pestañas van debajo de la cabecera, que también se queda arriba: la franja empieza más abajo.
+  const cabecera = document.querySelector('.cabecera');
+  let observador;
+  function observar() {
+    observador?.disconnect();
+    enPantalla.clear();
+    const tapado = 120 + (window.getComputedStyle(cabecera).position === 'sticky' ? cabecera.offsetHeight : 0);
+    observador = new IntersectionObserver((entradas) => {
+      entradas.forEach((e) => (e.isIntersecting ? enPantalla.add(e.target) : enPantalla.delete(e.target)));
+      actualizar();
+    }, { rootMargin: `-${tapado}px 0px -50% 0px` });
+    secciones.forEach((s) => s && observador.observe(s));
+  }
+  observar();
+  window.matchMedia('(max-width: 767.98px)').addEventListener('change', observar);
 
   if (pie) {
     new IntersectionObserver(([e]) => {

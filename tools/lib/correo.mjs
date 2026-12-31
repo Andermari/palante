@@ -4,10 +4,10 @@
 // "referencia" es el id de la reserva o del contacto, para poder borrar lo guardado de un cliente. En internet será un servicio de correo; en la demo es la bandeja de salida de más abajo.
 import { contactoAvisos, enmascararEmail, PRIVADOS_INICIALES, validarPublicos } from './ajustes.mjs';
 import {
-  avisoCancelacion, componer, emailActual, emailEnEuskera, firmaActual, firmaEnEuskera, paraEspera, rotulosDe, valoresContacto, valoresMensaje, valoresReserva,
+  avisoCancelacion, componer, emailActual, emailTraducido, firmaActual, firmaTraducida, paraEspera, rotulosDe, valoresContacto, valoresMensaje, valoresReserva,
   valoresSolicitud,
 } from './emails.mjs';
-import { CASTELLANO, crearIdioma } from './idiomas.mjs';
+import { CASTELLANO, idiomasDeLaWeb } from './idiomas.mjs';
 import { emailsPendientes } from './pendientes.mjs';
 
 // Bandeja de salida: guarda cada email en datos/correo/ y no envía nada.
@@ -24,11 +24,10 @@ export function crearCorreo({ almacen, transporte, base }) {
   const contexto = () => ({ ajustes: validarPublicos(almacen.leerAjustes()), cambios: almacen.leerEmails() });
   const emailDelBar = (ajustes) => contactoAvisos({ ...PRIVADOS_INICIALES, ...almacen.leerPrivados() }, ajustes).email;
 
-  // En qué idioma se escribe a un cliente: el de la página en la que lo pidió. Con el euskera apagado, en castellano: sus enlaces
-  // llevarían a páginas que ya no existen.
-  const traducciones = () => almacen.leerEuskera().textos;
-  const idiomaDe = ({ idioma }, ajustes) =>
-    (idioma === 'eu' && ajustes.idiomas.euskera ? crearIdioma('eu', { correcciones: traducciones() }) : CASTELLANO);
+  // En qué idioma se escribe a un cliente: el de la página en la que lo pidió. Si ese idioma está apagado, en castellano: sus
+  // enlaces llevarían a páginas que ya no existen.
+  const traducciones = () => almacen.leerTraducciones().textos;
+  const idiomaDe = ({ idioma }, ajustes) => idiomasDeLaWeb(ajustes, traducciones()).find((i) => i.codigo === idioma) ?? CASTELLANO;
 
   async function enviar(plantilla, para, valores, ajustes, referencia, i) {
     const { asunto, texto, html } = componer(plantilla, valores, { base, ajustes, i });
@@ -49,15 +48,15 @@ export function crearCorreo({ almacen, transporte, base }) {
   const estaActivo = (clave, { cambios, ajustes } = contexto()) => emailActual(cambios, clave, ajustes).activo;
 
   // "valores(i)" rellena los datos en ese idioma. "cliente" es la reserva, la solicitud o el contacto de quien lo recibe; sin él es un
-  // aviso al bar, que va siempre en castellano. Apagar un email vale para los dos idiomas.
+  // aviso al bar, que va siempre en castellano. Apagar un email vale para todos los idiomas.
   const enviarPlantilla = (clave, elegirPara, valores, referencia, { cliente, adaptar = (mensaje) => mensaje } = {}) => sinRomper(async () => {
     const { ajustes, cambios } = contexto();
     const { activo, ...enCastellano } = emailActual(cambios, clave, ajustes);
     const para = elegirPara(ajustes);
     if (!activo || !para) return;
     const i = cliente ? idiomaDe(cliente, ajustes) : CASTELLANO;
-    const [mensaje, firma] = i === CASTELLANO ? [enCastellano, firmaActual(cambios, ajustes)]
-      : [emailEnEuskera(traducciones(), clave, ajustes), firmaEnEuskera(traducciones(), ajustes)];
+    const [mensaje, firma] = i.codigo === CASTELLANO.codigo ? [enCastellano, firmaActual(cambios, ajustes)]
+      : [emailTraducido(i.codigo, traducciones(), clave, ajustes), firmaTraducida(i.codigo, traducciones(), ajustes)];
     await enviar({ ...adaptar(mensaje), rotulos: rotulosDe(clave), firma }, para, valores(i), ajustes, referencia, i);
   });
   const alCliente = (clave, cliente, valores) => enviarPlantilla(clave, () => cliente.email, valores, cliente.id, { cliente });

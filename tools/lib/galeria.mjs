@@ -5,11 +5,11 @@
 //   fotos            las de la página Galería, en su orden
 //   solo_secciones   las que no salen en la Galería, pero se pueden elegir en la carta y en las demás páginas
 //   subidas          ficheros que ha creado el panel: los únicos que el panel puede borrar del disco
-import { enEs, ponerEs, validarCampo } from './bilingue.mjs';
 import { frase } from './borradores.mjs';
 import { enLinea } from './carta.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { leerImagen } from './imagen.mjs';
+import { enEs, ponerEs, validarCampo } from './traducible.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
 export const MAXIMO_FOTOS = 80;

@@ -1,4 +1,4 @@
-// Escribe la carta para imprimir o guardar como PDF: web/imprimir/ y, en euskera, web/eu/imprimir/. Lo usa tools/generar-sitio.mjs.
+// Escribe la carta para imprimir o guardar como PDF: web/imprimir/ y, en los demás idiomas, web/eu/imprimir/, web/en/imprimir/... Lo usa tools/generar-sitio.mjs.
 //
 //   imprimir/carta.html           carta completa, estilo clásico a dos columnas
 //   imprimir/<categoria>.html     una sección, estilo editorial con foto

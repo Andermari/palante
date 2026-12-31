@@ -1,12 +1,15 @@
 // Reglas de los emails: textos originales, validación de lo que cambia el gerente y composición en texto y en HTML.
 // Solo reciben y devuelven datos: no leen ficheros, no envían nada ni saben de HTTP.
-// Los emails al cliente tienen también su versión en euskera (idiomas/emails-eu.mjs), que se cambia en la pestaña Euskera.
-import { huella } from './bilingue.mjs';
+// Los emails al cliente tienen también su versión en los demás idiomas (idiomas/emails-eu.mjs...), que se cambia en la pestaña Idiomas.
 import { ErrorDatos } from './errores.mjs';
-import { enEuros, escapar } from './html.mjs';
+import { escapar } from './html.mjs';
 import { CASTELLANO } from './idiomas.mjs';
-import { EMAILS_EU, FIRMA_EU } from './idiomas/emails-eu.mjs';
+import emailsEn from './idiomas/emails-en.mjs';
+import emailsEu from './idiomas/emails-eu.mjs';
+import emailsFr from './idiomas/emails-fr.mjs';
+import { BASE } from './idiomas/lista.mjs';
 import { celebracionesEn } from './solicitudes.mjs';
+import { huella, traduccionDe } from './traducible.mjs';
 import { exigirCampos, textoLargo } from './validar.mjs';
 
 const ASUNTO_MAXIMO = 120;
@@ -304,7 +307,7 @@ function validarAsunto(valor, admitidas) {
   return asunto;
 }
 
-// Lo mismo para el euskera, campo a campo: "campo" es asunto, texto o firma.
+// Lo mismo para una traducción, campo a campo: "campo" es asunto, texto o firma.
 export function validarTraduccion(clave, campo, valor) {
   if (clave === 'firma') return validarFirma(valor);
   const { asunto, texto } = original(clave, { bar: { nombre: '' } });
@@ -335,30 +338,33 @@ export const emailActual = (cambios, clave, ajustes) => ({ ...original(clave, aj
 export const rotulosDe = (clave) => plantillaDe(clave).rotulos;
 export const firmaActual = (cambios, ajustes) => cambios.firma ?? firmaOriginal(ajustes);
 
-// ---------- En euskera ----------
-// "traducciones" es lo que ha corregido el bar: { 'email:recordatorio.asunto': { eu, de, revisado } }. Se envía aunque esté
-// pendiente de revisar: encender el euskera lo decide el bar.
+// ---------- En los demás idiomas ----------
+// "traducciones" es lo que ha corregido el bar: { 'email:recordatorio.asunto': { eu: { texto, de, revisado } } }. Se envía aunque esté
+// pendiente de revisar: encender un idioma lo decide el bar.
+const TRADUCIDOS = { eu: emailsEu, en: emailsEn, fr: emailsFr };
 export const idEmail = (clave, campo) => `email:${clave}.${campo}`;
-const originalEu = (clave, ajustes) =>
-  ({ asunto: EMAILS_EU[clave].asunto(ajustes.bar.nombre), texto: EMAILS_EU[clave].texto(ajustes.bar.nombre) });
-const corregido = (traducciones, clave, campo) => traducciones[idEmail(clave, campo)]?.eu;
-export function emailEnEuskera(traducciones, clave, ajustes) {
-  const { asunto, texto } = originalEu(clave, ajustes);
-  return { asunto: corregido(traducciones, clave, 'asunto') ?? asunto, texto: corregido(traducciones, clave, 'texto') ?? texto };
+const borradorDe = (codigo, clave, ajustes) => {
+  const { asunto, texto } = TRADUCIDOS[codigo].emails[clave];
+  return { asunto: asunto(ajustes.bar.nombre), texto: texto(ajustes.bar.nombre) };
+};
+const corregido = (traducciones, codigo, clave, campo) => traduccionDe(traducciones[idEmail(clave, campo)], codigo).texto;
+export function emailTraducido(codigo, traducciones, clave, ajustes) {
+  const { asunto, texto } = borradorDe(codigo, clave, ajustes);
+  return { asunto: corregido(traducciones, codigo, clave, 'asunto') ?? asunto, texto: corregido(traducciones, codigo, clave, 'texto') ?? texto };
 }
-export const firmaEnEuskera = (traducciones, ajustes) => corregido(traducciones, 'firma', 'texto') ?? FIRMA_EU(ajustes);
+export const firmaTraducida = (codigo, traducciones, ajustes) => corregido(traducciones, codigo, 'firma', 'texto') ?? TRADUCIDOS[codigo].firma(ajustes);
 
-// Los textos de los emails al cliente, para la pestaña Euskera. "de": la huella del castellano del que salió el borrador.
-export function textosParaTraducir(cambios, ajustes) {
+// Los textos de los emails al cliente, para la pestaña Idiomas. "de": la huella del castellano del que salió el borrador.
+export function textosParaTraducir(codigo, cambios, ajustes) {
   const deEmails = Object.keys(PLANTILLAS).filter((clave) => PLANTILLAS[clave].destino === 'cliente').flatMap((clave) => {
-    const [base, actual, eu] = [original(clave, ajustes), emailActual(cambios, clave, ajustes), originalEu(clave, ajustes)];
+    const [base, actual, traducido] = [original(clave, ajustes), emailActual(cambios, clave, ajustes), borradorDe(codigo, clave, ajustes)];
     return [['asunto', 'Asunto', ASUNTO_MAXIMO], ['texto', 'Texto', TEXTO_MAXIMO]].map(([campo, rotulo, maximo]) => ({
-      clave, campo, seccion: PLANTILLAS[clave].nombre, rotulo, maximo, es: actual[campo], eu: eu[campo], de: huella(base[campo]),
+      clave, campo, seccion: PLANTILLAS[clave].nombre, rotulo, maximo, es: actual[campo], texto: traducido[campo], de: huella(base[campo]),
     }));
   });
   return [...deEmails, {
     clave: 'firma', campo: 'texto', seccion: 'Firma', rotulo: 'Texto', maximo: FIRMA_MAXIMA,
-    es: firmaActual(cambios, ajustes), eu: FIRMA_EU(ajustes), de: huella(firmaOriginal(ajustes)),
+    es: firmaActual(cambios, ajustes), texto: TRADUCIDOS[codigo].firma(ajustes), de: huella(firmaOriginal(ajustes)),
   }];
 }
 
@@ -425,8 +431,10 @@ export const valoresReserva = (reserva, base, i = CASTELLANO) => ({
 // "Menú Uno (32 € por persona)", con el precio que tenía al pedirlo.
 export function nombreDelMenu(menu, i = CASTELLANO) {
   if (!menu) return i.t('emails.sin_menu');
-  const nombre = (i.codigo === 'eu' && menu.nombre_eu) || menu.nombre;
-  return i.t('emails.menu', { nombre, precio: enEuros(menu.precio, { corto: true }) });
+  // "nombre_eu": en las solicitudes de cuando solo había euskera.
+  const traducido = menu.nombre_traducido ?? (i.codigo === 'eu' ? menu.nombre_eu : null);
+  const nombre = (i.codigo !== BASE && traducido) || menu.nombre;
+  return i.t('emails.menu', { nombre, precio: i.euros(menu.precio, { corto: true }) });
 }
 export const valoresSolicitud = (solicitud, base, i = CASTELLANO) => ({
   nombre: solicitud.nombre,
@@ -527,11 +535,11 @@ ${bloques.map(htmlBloque).join('\n')}
 // Devuelve el email en sus dos versiones y, para la vista previa del panel, los bloques de los que salen.
 export function componer({ asunto, texto, firma, rotulos }, valores, { base, ajustes, i = CASTELLANO }) {
   const partes = {
-    asunto: rellenar(asunto, valores).replace(/[\p{Cc}\u2028\u2029]+/gu, ' '),
-    bloques: enBloques(texto, valores, rotulos, i),
+    asunto: rellenar(i.pulir(asunto), valores).replace(/[\p{Cc}\u2028\u2029]+/gu, ' '),
+    bloques: enBloques(i.pulir(texto), valores, rotulos, i),
     firma: firma.split('\n'),
   };
-  return { ...partes, texto: `${rellenar(texto, valores)}\n\n-- \n${firma}\n`, html: enHtml(partes, { base, bar: ajustes.bar, i }) };
+  return { ...partes, texto: `${rellenar(i.pulir(texto), valores)}\n\n-- \n${firma}\n`, html: enHtml(partes, { base, bar: ajustes.bar, i }) };
 }
 
 export const avisoCancelacion = (cambios, ajustes, { de_espera: deEspera }) =>

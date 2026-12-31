@@ -1,14 +1,16 @@
-// El euskera de la web, texto a texto: qué hay que traducir, qué está revisado y cómo se cambia. Solo recibe y devuelve datos.
+// Las traducciones de la web, texto a texto: qué hay que traducir, qué está revisado y cómo se cambia. Se trabaja un idioma cada vez
+// ("codigo": eu, en o fr) contra el castellano. Solo recibe y devuelve datos.
 //
-// Lo que escribe el bar (platos, textos, páginas y fotos) lleva su euskera al lado, en su propio fichero (bilingue.mjs). Los textos
-// fijos y los emails salen de tools/lib/idiomas/, y lo que el bar corrige o da por revisado va en euskera.json:
-//   { textos: { 'fijo:comun.carta': { eu, de, revisado }, 'email:recordatorio.asunto': { ... } } }
-import { conEuskera, enEs, huella, situacionDe } from './bilingue.mjs';
+// Lo que escribe el bar (platos, textos, páginas y fotos) lleva sus traducciones al lado, en su propio fichero (traducible.mjs). Los
+// textos fijos y los emails salen de tools/lib/idiomas/, y lo que el bar corrige o da por revisado va en traducciones.json:
+//   { textos: { 'fijo:comun.carta': { eu: { texto, de, revisado }, fr: { ... } }, 'email:recordatorio.asunto': { ... } } }
 import { frase } from './borradores.mjs';
-import { emailEnEuskera, firmaEnEuskera, idEmail, textosParaTraducir, validarTraduccion } from './emails.mjs';
+import { emailTraducido, firmaTraducida, idEmail, textosParaTraducir, validarTraduccion } from './emails.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { CLAVES, textoFijo, variablesDe } from './idiomas.mjs';
 import { DUDAS } from './idiomas/dudas.mjs';
+import { nombreIdioma, TRADUCCIONES } from './idiomas/lista.mjs';
+import { enEs, huella, ponerTraduccion, situacionDe, traduccionDe, traduccionesDe } from './traducible.mjs';
 import { exigirCampos, texto, textoLargo } from './validar.mjs';
 
 export const GRUPOS = { fijos: 'Textos fijos', carta: 'Carta', fuera: 'Fuera de carta', nosotros: 'Sobre nosotros', paginas: 'Páginas', fotos: 'Fotos', emails: 'Emails' };
@@ -45,7 +47,7 @@ const RECORRER = {
       };
     }),
   }),
-  // Las que siguen en pie. No están en ningún borrador: su euskera vale al guardar, como ellas.
+  // Las que siguen en pie. No están en ningún borrador: sus traducciones valen al guardar, como ellas.
   sugerencias: (sugerencias, v) => sugerencias.map((s) => {
     const ficha = { grupo: 'fuera', seccion: 'Fuera de carta' };
     return {
@@ -100,31 +102,35 @@ const RECORRER = {
 const PARTES = Object.keys(RECORRER);
 
 // ---------- La lista ----------
-// "partes" es { carta, galeria, textos, paginas, euskera } y, si se quiere, { sugerencias }; "emails", lo que ha cambiado el gerente en los emails en castellano, y
-// "ajustes", los publicados. Cada texto: { id, grupo, seccion, rotulo, es, eu, revisado, cambiado, maximo, varias, guardado }.
-function listar(partes, { emails, ajustes }) {
-  const corregido = partes.euskera.textos;
+// "partes" es { carta, galeria, textos, paginas, traducciones } y, si se quiere, { sugerencias }; "emails", lo que ha cambiado el gerente en
+// los emails en castellano, y "ajustes", los publicados. Cada texto: { id, grupo, seccion, rotulo, es, texto, revisado, cambiado,
+// maximo, varias, guardado }. "texto" es la traducción y "guardado", lo que hay escrito de ella en los datos.
+function listar(codigo, partes, { emails, ajustes }) {
+  const corregido = (id) => traduccionDe(partes.traducciones.textos[id], codigo);
+  // El borrador que sale del código, con lo que haya corregido el bar por encima.
+  const conBorrador = (id, es, borrador) =>
+    ({ guardado: corregido(id), ...situacionDe({ es, [codigo]: { ...borrador, ...corregido(id) } }, codigo) });
   const fijos = CLAVES.map((clave) => {
     const id = `fijo:${clave}`;
     const es = textoFijo('es', clave);
     return {
       id, grupo: 'fijos', seccion: SECCIONES_FIJAS[clave.split('.')[0]], maximo: Math.max(80, es.length * 2),
-      guardado: corregido[id], ...situacionDe({ es, eu: textoFijo('eu', clave), de: huella(es), ...corregido[id] }),
+      ...conBorrador(id, es, { texto: textoFijo(codigo, clave), de: huella(es) }),
     };
   });
-  const deEmails = textosParaTraducir(emails, ajustes).map(({ clave, campo, es, eu, de, ...ficha }) => {
+  const deEmails = textosParaTraducir(codigo, emails, ajustes).map(({ clave, campo, es, texto: borrador, de, ...ficha }) => {
     const id = idEmail(clave, campo);
-    return { id, grupo: 'emails', varias: campo === 'texto', ...ficha, guardado: corregido[id], ...situacionDe({ es, eu, de, ...corregido[id] }) };
+    return { id, grupo: 'emails', varias: campo === 'texto', ...ficha, ...conBorrador(id, es, { texto: borrador, de }) };
   });
 
   const delBar = new Map();
   for (const parte of PARTES.filter((p) => partes[p])) {
     RECORRER[parte](partes[parte], (campo, ficha) => {
-      const situacion = situacionDe(campo);
+      const situacion = situacionDe(campo, codigo);
       const previo = delBar.get(ficha.id);
-      if (situacion.es && !previo) delBar.set(ficha.id, { ...ficha, guardado: conEuskera('', campo?.eu ? campo : {}), ...situacion });
+      if (situacion.es && !previo) delBar.set(ficha.id, { ...ficha, guardado: traduccionDe(campo, codigo), ...situacion });
       // El mismo texto en otro sitio: basta que en uno falte por revisar.
-      else if (previo) Object.assign(previo, { eu: previo.eu || situacion.eu, revisado: previo.revisado && situacion.revisado, cambiado: previo.cambiado || situacion.cambiado });
+      else if (previo) Object.assign(previo, { texto: previo.texto || situacion.texto, revisado: previo.revisado && situacion.revisado, cambiado: previo.cambiado || situacion.cambiado });
       return campo;
     });
   }
@@ -132,33 +138,40 @@ function listar(partes, { emails, ajustes }) {
   return Object.keys(GRUPOS).flatMap((grupo) => todos.filter((t) => t.grupo === grupo));
 }
 
-const paraElPanel = ({ id, grupo, seccion, rotulo = '', es, eu, revisado, cambiado, maximo, varias = false }) => ({
-  id, grupo, seccion, rotulo, es, eu, de: huella(es), revisado, cambiado, maximo, varias,
-  duda: revisado ? '' : DUDAS[id.startsWith('fijo:') ? id : es] ?? '',
+const paraElPanel = (codigo) => ({ id, grupo, seccion, rotulo = '', es, texto: traducido, revisado, cambiado, maximo, varias = false }) => ({
+  id, grupo, seccion, rotulo, es, texto: traducido, de: huella(es), revisado, cambiado, maximo, varias,
+  duda: revisado ? '' : DUDAS[codigo][id.startsWith('fijo:') ? id : es] ?? '',
 });
-export const verTraducciones = (partes, contexto) => listar(partes, contexto).map(paraElPanel);
+export const verTraducciones = (codigo, partes, contexto) => listar(codigo, partes, contexto).map(paraElPanel(codigo));
 
-export const contarPendientes = (partes, contexto) => listar(partes, contexto).filter((t) => !t.revisado).length;
+// De cada idioma, cuántos textos hay y cuántos están revisados: { eu: { total, revisados }, ... }.
+export const contarRevisados = (partes, contexto) => Object.fromEntries(TRADUCCIONES.map((codigo) => {
+  const textos = listar(codigo, partes, contexto);
+  return [codigo, { total: textos.length, revisados: textos.filter((t) => t.revisado).length }];
+}));
 
 // ---------- Diferencias con lo publicado ----------
-// Cada texto en euskera cuenta como un cambio, esté en cuantos sitios esté. Uno que solo ha dejado de coincidir con su castellano no
-// cuenta: ese cambio ya lo cuenta el plato, el texto o la foto.
-function distintas(antes, ahora, contexto) {
-  const previos = new Map(listar(antes, contexto).map((t) => [t.id, t]));
-  const igual = (a, b) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
-  return listar(ahora, contexto).filter((t) => {
+// Cada texto cuenta como un cambio en cada idioma, esté en cuantos sitios esté. Uno que solo ha dejado de coincidir con su castellano
+// no cuenta: ese cambio ya lo cuenta el plato, el texto o la foto.
+function distintas(codigo, antes, ahora, contexto) {
+  const previos = new Map(listar(codigo, antes, contexto).map((t) => [t.id, t]));
+  const enDatos = ({ guardado }) => JSON.stringify(traduccionesDe({ [codigo]: guardado }));
+  return listar(codigo, ahora, contexto).filter((t) => {
     const previo = previos.get(t.id);
-    return previo ? !igual(previo.guardado, t.guardado) : Boolean(t.eu) && !t.cambiado;
+    return previo ? enDatos(previo) !== enDatos(t) : Boolean(t.texto) && !t.cambiado;
   });
 }
-export const contarTraducciones = (borradores, publicadas, contexto) => distintas(publicadas, borradores, contexto).length;
+// { eu: 2, en: 0, fr: 1 }
+export const contarTraducciones = (borradores, publicadas, contexto) =>
+  Object.fromEntries(TRADUCCIONES.map((codigo) => [codigo, distintas(codigo, publicadas, borradores, contexto).length]));
 
-// Si una parte sola tiene otro euskera que lo publicado: entonces su borrador hace falta, aunque el castellano sea el mismo.
-export function otroEuskera(parte, borrador, publicada) {
+// Si una parte sola tiene otras traducciones que lo publicado: entonces su borrador hace falta, aunque el castellano sea el mismo.
+export function otraTraduccion(parte, borrador, publicada) {
   const deParte = (datos) => {
     const textos = [];
     RECORRER[parte](datos, (campo, { id }) => {
-      if (campo?.eu) textos.push([id, conEuskera('', campo)]);
+      const suyas = traduccionesDe(campo);
+      if (Object.keys(suyas).length) textos.push([id, suyas]);
       return campo;
     });
     return JSON.stringify(textos);
@@ -166,78 +179,81 @@ export function otroEuskera(parte, borrador, publicada) {
   return deParte(borrador) !== deParte(publicada);
 }
 
-export const resumirEuskera = (borrador, publicado) => {
+export const resumirTraducciones = (borrador, publicado) => TRADUCCIONES.map((codigo) => {
+  const suyo = ({ textos = {} }, id) => traduccionDe(textos[id], codigo);
   const ids = Object.keys({ ...borrador.textos, ...publicado.textos })
-    .filter((id) => JSON.stringify(borrador.textos?.[id]) !== JSON.stringify(publicado.textos[id]));
-  return [frase('Cambiaría', ids.map((id) => borrador.textos?.[id]?.eu ?? id.replace(/^\w+:/, '')), { uno: 'un texto en euskera', varios: 'textos en euskera' })];
-};
+    .filter((id) => JSON.stringify(suyo(borrador, id)) !== JSON.stringify(suyo(publicado, id)));
+  const nombre = nombreIdioma(codigo);
+  return frase('Cambiaría', ids.map((id) => suyo(borrador, id).texto ?? id.replace(/^\w+:/, '')), { uno: `un texto en ${nombre}`, varios: `textos en ${nombre}` });
+});
 
-// Para comprobar euskera.json, que también se puede editar a mano.
-export function validarEuskera({ textos }) {
-  if (textos === null || typeof textos !== 'object' || Array.isArray(textos)) throw new Error('web/data/euskera.json no está bien escrito.');
-  return { textos };
+// Para comprobar traducciones.json, que también se puede editar a mano, y pasar a la forma de ahora lo de cuando solo había euskera.
+export function validarTraducciones({ textos }) {
+  if (textos === null || typeof textos !== 'object' || Array.isArray(textos)) throw new Error('web/data/traducciones.json no está bien escrito.');
+  return { textos: Object.fromEntries(Object.entries(textos).map(([id, suyas]) => [id, traduccionesDe(suyas)])) };
 }
 
 // ---------- Cambiar ----------
-function validarEu(ficha, valor) {
-  const reglas = { campo: 'eu', etiqueta: 'Euskera', maximo: ficha.maximo };
+function validarTexto(codigo, ficha, valor) {
+  const reglas = { campo: 'texto', etiqueta: mayuscula(nombreIdioma(codigo)), maximo: ficha.maximo };
   if (ficha.grupo === 'emails') {
     const [clave, campo] = ficha.id.replace('email:', '').split('.');
     return texto(valor, { ...reglas, maximo: Infinity }) && validarTraduccion(clave, campo, valor);
   }
-  const eu = (ficha.varias ? textoLargo : texto)(valor, reglas);
-  if (ficha.grupo !== 'fijos' || !eu) return eu;
-  const [suyas, suyasEu] = [variablesDe(ficha.es), variablesDe(eu)];
-  if (JSON.stringify(suyas) !== JSON.stringify(suyasEu) || /[{}]/.test(eu.replace(/\{[a-z_]+\}/g, ''))) {
+  const limpio = (ficha.varias ? textoLargo : texto)(valor, reglas);
+  if (ficha.grupo !== 'fijos' || !limpio) return limpio;
+  const [suyas, escritas] = [variablesDe(ficha.es), variablesDe(limpio)];
+  if (JSON.stringify(suyas) !== JSON.stringify(escritas) || /[{}]/.test(limpio.replace(/\{[a-z_]+\}/g, ''))) {
     throw new ErrorDatos(
       suyas.length ? `Tiene que llevar los mismos datos entre llaves que el castellano: ${suyas.map((v) => `{${v}}`).join(', ')}.` : 'Este texto no lleva datos entre llaves.',
-      { campo: 'eu' },
+      { campo: 'texto' },
     );
   }
-  return eu;
+  return limpio;
 }
+const mayuscula = (nombre) => nombre[0].toUpperCase() + nombre.slice(1);
 
-// Cómo queda guardado. "de" es la huella del castellano que tenía delante quien lo cambia: si ya es otro, no se da nada por bueno.
-function nuevoEstado(ficha, cambio) {
-  exigirCampos(cambio, ['eu', 'revisado', 'de']);
+// Cómo queda guardada. "de" es la huella del castellano que tenía delante quien la cambia: si ya es otro, no se da nada por bueno.
+function nuevoEstado(codigo, ficha, cambio) {
+  exigirCampos(cambio, ['texto', 'revisado', 'de']);
   if (cambio.revisado !== undefined && typeof cambio.revisado !== 'boolean') throw new ErrorDatos('Revisado: tiene que ser sí o no.');
   if (cambio.de !== huella(ficha.es)) {
     throw new ErrorDatos('El castellano de este texto ha cambiado mientras lo revisabas. Mira cómo ha quedado y vuelve a intentarlo.', { estado: 409 });
   }
-  const eu = cambio.eu === undefined ? ficha.eu : validarEu(ficha, cambio.eu);
+  const nuevo = cambio.texto === undefined ? ficha.texto : validarTexto(codigo, ficha, cambio.texto);
   const revisado = cambio.revisado ?? ficha.revisado;
-  if (cambio.revisado && !eu) throw new ErrorDatos('Escribe el euskera antes de marcarlo como revisado.', { campo: 'eu' });
+  if (cambio.revisado && !nuevo) throw new ErrorDatos(`Escribe el texto en ${nombreIdioma(codigo)} antes de marcarlo como revisado.`, { campo: 'texto' });
   // Quitar la marca o dejarlo igual no lo pone al día con un castellano que ha cambiado: sigue diciendo "El castellano ha cambiado".
-  const alDia = eu !== ficha.eu || cambio.revisado === true || !ficha.cambiado;
-  return { eu, revisado: Boolean(revisado && eu), de: alDia ? huella(ficha.es) : ficha.guardado?.de };
+  const vale = nuevo !== ficha.texto || cambio.revisado === true || !ficha.cambiado;
+  return { texto: nuevo, revisado: Boolean(revisado && nuevo), de: vale ? huella(ficha.es) : ficha.guardado?.de };
 }
 
-// Lo que el diccionario ya dice no hace falta guardarlo.
-function enEuskeraJson(textos, ficha, { eu, revisado, de }, { ajustes }) {
-  const { [ficha.id]: _, ...resto } = textos;
-  const original = originalDe(ficha.id, ajustes);
-  const texto = eu || original; // Vaciarlo es volver al borrador original.
-  const nuevo = conEuskera('', { eu: texto, revisado: eu ? revisado : undefined, de });
-  const { es: __, ...guardado } = nuevo;
-  return texto === original && !guardado.revisado ? resto : { ...resto, [ficha.id]: guardado };
+// En traducciones.json. Lo que el diccionario ya dice no hace falta guardarlo.
+function enSuFichero(codigo, textos, ficha, { texto: escrito, revisado, de }, { ajustes }) {
+  const { [ficha.id]: previas, ...resto } = textos;
+  const original = originalDe(codigo, ficha.id, ajustes);
+  const nuevo = escrito || original; // Vaciarlo es volver al borrador original.
+  const sobra = nuevo === original && !(escrito && revisado);
+  const suyas = ponerTraduccion(previas, codigo, sobra ? {} : { texto: nuevo, de, revisado: Boolean(escrito) && revisado });
+  return Object.keys(suyas).length ? { ...resto, [ficha.id]: suyas } : resto;
 }
-function originalDe(id, ajustes) {
-  if (id.startsWith('fijo:')) return textoFijo('eu', id.slice(5));
+function originalDe(codigo, id, ajustes) {
+  if (id.startsWith('fijo:')) return textoFijo(codigo, id.slice(5));
   const [clave, campo] = id.slice(6).split('.');
-  return clave === 'firma' ? firmaEnEuskera({}, ajustes) : emailEnEuskera({}, clave, ajustes)[campo];
+  return clave === 'firma' ? firmaTraducida(codigo, {}, ajustes) : emailTraducido(codigo, {}, clave, ajustes)[campo];
 }
 
-// "cambios" es { id: { eu, revisado, de } }; eu y revisado, solo si cambian. Valen todos o ninguno. Devuelve solo las partes que
-// cambian: { carta, euskera... }.
-export function traducir(partes, contexto, cambios) {
+// "cambios" es { id: { texto, revisado, de } }; texto y revisado, solo si cambian. Valen todos o ninguno. Devuelve solo las partes que
+// cambian: { carta, traducciones... }.
+export function traducir(codigo, partes, contexto, cambios) {
   if (cambios === null || typeof cambios !== 'object' || Array.isArray(cambios) || !Object.keys(cambios).length) {
     throw new ErrorDatos('Los datos enviados no tienen el formato esperado.');
   }
-  const fichas = new Map(listar(partes, contexto).map((t) => [t.id, t]));
+  const fichas = new Map(listar(codigo, partes, contexto).map((t) => [t.id, t]));
   const nuevos = new Map(Object.entries(cambios).map(([id, cambio]) => {
     const ficha = fichas.get(id);
     if (!ficha) throw new ErrorDatos('Ese texto ya no está. Recarga el panel.', { estado: 404 });
-    return [id, nuevoEstado(ficha, cambio)];
+    return [id, nuevoEstado(codigo, ficha, cambio)];
   }));
 
   const resultado = {};
@@ -246,14 +262,13 @@ export function traducir(partes, contexto, cambios) {
     const nueva = RECORRER[parte](partes[parte], (campo, { id }) => {
       if (!nuevos.has(id)) return campo;
       tocada = true;
-      const { eu, revisado, de } = nuevos.get(id);
-      return conEuskera(enEs(campo), { eu, revisado, de });
+      return { es: enEs(campo), ...ponerTraduccion(campo, codigo, nuevos.get(id)) };
     });
     if (tocada) resultado[parte] = nueva;
   }
-  const deEuskera = [...nuevos].filter(([id]) => /^(fijo|email):/.test(id));
-  if (deEuskera.length) {
-    resultado.euskera = { textos: deEuskera.reduce((textos, [id, estado]) => enEuskeraJson(textos, fichas.get(id), estado, contexto), partes.euskera.textos) };
+  const delCodigo = [...nuevos].filter(([id]) => /^(fijo|email):/.test(id));
+  if (delCodigo.length) {
+    resultado.traducciones = { textos: delCodigo.reduce((textos, [id, estado]) => enSuFichero(codigo, textos, fichas.get(id), estado, contexto), partes.traducciones.textos) };
   }
   return resultado;
 }

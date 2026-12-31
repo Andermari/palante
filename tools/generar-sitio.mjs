@@ -1,9 +1,9 @@
-// Genera las páginas de la web a partir de la carta, los ajustes, los textos, la galería, las páginas propias y el euskera publicados.
+// Genera las páginas de la web a partir de la carta, los ajustes, los textos, la galería, las páginas propias y las traducciones publicadas.
 //
 //   node tools/generar-sitio.mjs      (desde la raíz del repo)
 //
-// Lee los datos de web/data/ y escribe las páginas de web/ y, si el euskera está encendido en Ajustes, las mismas en web/eu/.
-// Con el euskera apagado, web/eu/ no existe.
+// Lee los datos de web/data/ y escribe las páginas de web/ y, por cada idioma encendido en Ajustes, las mismas en web/eu/, web/en/
+// o web/fr/. La carpeta de un idioma apagado no existe.
 // Cada página sale de su plantilla, en tools/plantillas/: ahí se cambia a mano lo que no sale de los datos. En una plantilla,
 // {{seccion.clave}} es un texto de lib/idiomas/, {{otra_cosa}} es una de las PIEZAS de más abajo, y entre las marcas
 // <!-- nombre:inicio --> y <!-- nombre:fin --> va uno de los BLOQUES.
@@ -21,12 +21,13 @@ import { generarImpresion, paginasImpresion } from './generar-impresion.mjs';
 import { conEnlaces, generarPropias, PAGINAS_PROPIAS } from './generar-paginas.mjs';
 import { conSugerencias } from './generar-sugerencias.mjs';
 import { agruparHorario, direccionCompleta, direccionCorta, validarPublicos } from './lib/ajustes.mjs';
-import { quitarCarpetasVacias } from './lib/almacen.mjs';
+import { leerTraducciones, quitarCarpetasVacias } from './lib/almacen.mjs';
 import { esPrograma } from './lib/cli.mjs';
 import { ahoraEnElBar } from './lib/fechas.mjs';
 import { validarGaleria } from './lib/galeria.mjs';
-import { DOMINIO, enEuros, escapar, jsonld, reemplazar } from './lib/html.mjs';
-import { CASTELLANO, crearIdioma, porAncho, textosDelNavegador } from './lib/idiomas.mjs';
+import { DOMINIO, escapar, jsonld, reemplazar } from './lib/html.mjs';
+import { CASTELLANO, idiomasDeLaWeb, porAncho, textosDelNavegador } from './lib/idiomas.mjs';
+import { BASE, carpetaDe, TRADUCCIONES } from './lib/idiomas/lista.mjs';
 import { validarPaginas } from './lib/paginas.mjs';
 import {
   direccionPostal, FLECHA, fotoBarra, hayAvisoLegal, htmlAlternativas, htmlBarra, htmlCabecera, htmlConsentimiento, htmlDonde, htmlFranja, htmlFuente, htmlGuionComun,
@@ -37,7 +38,6 @@ import { validarTextos } from './lib/textos.mjs';
 const TOOLS = dirname(fileURLToPath(import.meta.url));
 const WEB = join(TOOLS, '..', 'web');
 const SUGERENCIAS = join(TOOLS, '..', 'datos', 'sugerencias.json'); // Valen al guardar, sin publicar: no están en web/data/.
-const EN_EUSKERA = 'eu/';
 
 // Las coordenadas solo valen para esta dirección: si cambia, dejan de publicarse.
 const COORDENADAS = { direccion: 'Pje. Aitzbitarte, 4, 20100 Errenteria', latitude: 43.3101, longitude: -1.8935 };
@@ -107,7 +107,7 @@ const htmlCategorias = (ajustes, { categorias }, textos, fotos, i) => [
   '      <ul class="categorias" role="list">',
   ...categorias.map(({ id, nombre, platos }) => {
     const { texto, marca } = i.campo(nombre);
-    const desde = i.html('portada.desde', { precio: enEuros(Math.min(...platos.map((p) => p.precio))) });
+    const desde = i.html('portada.desde', { precio: i.euros(Math.min(...platos.map((p) => p.precio))) });
     return `        <li data-entrada><a href="carta.html#${escapar(id)}"><span class="nombre"${marca}>${escapar(texto)}</span> <span class="desde">${desde}${FLECHA}</span></a></li>`;
   }),
   '      </ul>',
@@ -340,11 +340,13 @@ const CON_PLANTILLA = Object.keys(BLOQUES);
 const paginasDeUnIdioma = (carta) => [...CON_PLANTILLA, ...PAGINAS_PROPIAS, ...paginasImpresion(carta)];
 // Además de las páginas, los dos guiones que llevan los textos que pinta el JavaScript.
 const GUION_COMUN = 'js/comun.js';
-const GUION_EUSKERA = 'eu/js/textos.js';
-// Todas las que puede haber. Las de eu/ solo existen con el euskera encendido; el mapa del sitio es uno para los dos idiomas.
+const guionDe = (codigo) => `${carpetaDe(codigo)}js/textos.js`;
+// Todas las que puede haber. Las de cada idioma solo existen con él encendido; el mapa del sitio es uno para todos.
 export const paginasDe = (carta) => [
   ...paginasDeUnIdioma(carta), GUION_COMUN,
-  ...paginasDeUnIdioma(carta).filter((p) => p.endsWith('.html')).map((p) => `${EN_EUSKERA}${p}`), GUION_EUSKERA,
+  ...TRADUCCIONES.flatMap((codigo) => [
+    ...paginasDeUnIdioma(carta).filter((p) => p.endsWith('.html')).map((p) => `${carpetaDe(codigo)}${p}`), guionDe(codigo),
+  ]),
 ];
 
 // Las que salen de una plantilla pero no siempre existen: sin sus datos no se escriben, y si estaban se borran.
@@ -385,21 +387,20 @@ function ponerTextos(guion) {
 // "originales" es { 'index.html': texto o null, ... }, con lo que hay ahora en las páginas de paginasDe(carta): de ahí sale
 // js/comun.js, y si los saltos de línea son los de Windows. "hoy" es la fecha en el bar: de ella depende qué se ve en la agenda y fuera de carta.
 // Devuelve las páginas nuevas, sin escribirlas. Las que no tienen que existir van con null.
-export function generarPaginas({ carta, ajustes, textos, galeria, paginas: propias, euskera, sugerencias = [] }, originales, hoy = ahoraEnElBar().fecha) {
+export function generarPaginas({ carta, ajustes, textos, galeria, paginas: propias, traducciones, sugerencias = [] }, originales, hoy = ahoraEnElBar().fecha) {
   const publicos = validarPublicos(ajustes);
   const datos = {
     publicos, carta, visible: soloVisibles(carta), publicados: validarTextos(textos), fotos: validarGaleria(galeria), propias: validarPaginas(propias), sugerencias,
   };
-  const conOtros = publicos.idiomas.euskera;
-  const eu = conOtros ? crearIdioma('eu', { conOtros, correcciones: euskera.textos }) : null;
+  const [castellano, ...otros] = idiomasDeLaWeb(publicos, traducciones.textos);
   const nuevas = {
     ...Object.fromEntries(paginasDe(carta).map((pagina) => [pagina, null])),
-    ...enUnIdioma(datos, hoy, conOtros ? crearIdioma('es', { conOtros }) : CASTELLANO),
+    ...enUnIdioma(datos, hoy, castellano),
     [GUION_COMUN]: ponerTextos(originales[GUION_COMUN]?.replaceAll('\r\n', '\n')),
-    ...(eu && {
-      ...Object.fromEntries(Object.entries(enUnIdioma(datos, hoy, eu)).filter(([p]) => p.endsWith('.html')).map(([p, html]) => [`${EN_EUSKERA}${p}`, html])),
-      [GUION_EUSKERA]: `// Lo escribe tools/generar-sitio.mjs: no lo cambies a mano.\n${textosEnGuion(eu, '=')}\n`,
-    }),
+    ...Object.assign({}, ...otros.map((i) => ({
+      ...Object.fromEntries(Object.entries(enUnIdioma(datos, hoy, i)).filter(([p]) => p.endsWith('.html')).map(([p, html]) => [`${i.carpeta}${p}`, html])),
+      [guionDe(i.codigo)]: `// Lo escribe tools/generar-sitio.mjs: no lo cambies a mano.\n${textosEnGuion(i, '=')}\n`,
+    }))),
   };
   // Cada página conserva sus saltos de línea: en Windows, git puede haberlos puesto como \r\n.
   return Object.fromEntries(Object.entries(nuevas).map(([pagina, html]) =>
@@ -414,7 +415,7 @@ export function ejecutar() {
   const originales = Object.fromEntries(paginas.map((p) => [p, existsSync(join(WEB, p)) ? leer(p) : null]));
   const datos = {
     carta, ajustes: leerDatos('ajustes.json'), textos: leerDatos('textos.json'), galeria: leerDatos('galeria.json'), paginas: leerDatos('paginas.json'),
-    euskera: leerDatos('euskera.json'), sugerencias: existsSync(SUGERENCIAS) ? JSON.parse(readFileSync(SUGERENCIAS, 'utf8')) : [],
+    traducciones: leerTraducciones(WEB), sugerencias: existsSync(SUGERENCIAS) ? JSON.parse(readFileSync(SUGERENCIAS, 'utf8')) : [],
   };
   const nuevas = generarPaginas(datos, originales);
   const cambiadas = paginas.filter((p) => nuevas[p] !== originales[p]);

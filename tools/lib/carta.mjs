@@ -1,12 +1,12 @@
 // Reglas de la carta. Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP,
 // para poder llevarlas más adelante a otro alojamiento sin cambiarlas.
-import { enEs, ponerEs } from './bilingue.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { CASTELLANO } from './idiomas.mjs';
+import { enEs, ponerEs } from './traducible.mjs';
 import { exigirCampos, precioValido, texto } from './validar.mjs';
 
-const IDIOMA = 'es'; // El del panel. El euskera de cada texto (bilingue.mjs) se cambia en traducciones.mjs.
+const IDIOMA = 'es'; // El del panel. Las traducciones de cada texto (traducible.mjs) se cambian en traducciones.mjs.
 
 // Los 14 alérgenos de la normativa europea (Reglamento UE 1169/2011). Sus nombres en cada idioma están en idiomas/.
 export const ALERGENOS = [
@@ -176,13 +176,13 @@ function buscar(carta, id) {
 // "revisado" solo se escribe si es que sí: un plato que no lo dice está sin revisar.
 export const ponerAlergenos = ({ revisado: _, ...plato }, { alergenos, revisado }) => ({ ...plato, alergenos, ...(revisado && { revisado }) });
 
-// Un formato que cambia ("copa" por "botella") no conserva su euskera: toma el de otro plato que lo tenga igual, si lo hay.
+// Un formato que cambia ("copa" por "botella") no conserva sus traducciones: toma las de otro plato que lo tenga igual, si lo hay.
 function formatoDe(es, previo, carta) {
   if (!es || enEs(previo) === es) return es ? previo : null;
   return carta.categorias.flatMap((c) => c.platos).find((p) => enEs(p.formato) === es)?.formato ?? { [IDIOMA]: es };
 }
 
-// Pasa del formato del panel al de carta.json, conservando el euskera.
+// Pasa del formato del panel al de carta.json, conservando las traducciones.
 const componer = (id, datos, previo, carta) => ponerAlergenos({
   ...previo,
   id,

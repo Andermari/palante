@@ -2,15 +2,15 @@
 // Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP. Pasan por el borrador y salen en la web al publicar.
 //
 // Una página apagada ("visible": false) puede estar a medias. Para encenderla tiene que tener lo mínimo: ver loQueFalta.
-import { enEs, ponerEs, soloEs, validarCampo } from './bilingue.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { comprobarFecha, COMENSALES_MAXIMO } from './reservas.mjs';
 import { descripcionDe } from './textos.mjs';
+import { enEs, ponerEs, soloEs, validarCampo } from './traducible.mjs';
 import * as validar from './validar.mjs';
 
 const { exigirCampos, precioValido } = validar;
-// Cada texto lleva su euskera (bilingue.mjs), que se cambia en traducciones.mjs: aquí se comprueba el castellano.
+// Cada texto lleva sus traducciones (traducible.mjs), que se cambian en traducciones.mjs: aquí se comprueba el castellano.
 const texto = (valor, reglas) => validarCampo(valor, (es) => validar.texto(es, reglas));
 const textoLargo = (valor, reglas) => validarCampo(valor, (es) => validar.textoLargo(es, reglas));
 
@@ -165,9 +165,9 @@ function ponerFoto({ foto, ...datos }, previa, buscarFoto, altEscrito) {
   return { ...datos, imagen: elegida.imagen, ...(otra && { imagen_alt: descripcionDe(elegida, altEscrito) }) };
 }
 
-// Los textos que llegan del panel van solo en castellano: cada uno conserva el euskera que tenía.
+// Los textos que llegan del panel van solo en castellano: cada uno conserva las traducciones que tenía.
 const TEXTOS = ['titulo', 'presentacion', 'imagen_alt', 'condiciones', 'como', 'nombre', 'incluye', 'nota', 'texto'];
-const conservarEuskera = (datos, previa) => Object.fromEntries(Object.entries(datos).map(([campo, valor]) =>
+const conservarTraducciones = (datos, previa) => Object.fromEntries(Object.entries(datos).map(([campo, valor]) =>
   [campo, TEXTOS.includes(campo) && typeof valor === 'string' ? ponerEs(previa?.[campo], valor) : valor]));
 
 // Guarda una página entera y devuelve todas; las que recibe no se tocan. "buscarFoto(id)" da la foto de la galería, "nuevoId()"
@@ -181,17 +181,17 @@ export function cambiarPagina(paginas, clave, datos, { buscarFoto, nuevoId, inst
     exigirCampos(elemento, ['id', ...campos]);
     const anterior = previa[lista].find((e) => e.id === elemento.id);
     if (elemento.id && !anterior) throw new ErrorDatos('Alguien ha cambiado esta página en otra pestaña. Recárgala antes de seguir.', { estado: 409 });
-    const bilingue = conservarEuskera(elemento, anterior);
-    const completo = clave === 'agenda' ? ponerFoto(bilingue, anterior, buscarFoto, elemento.imagen_alt) : bilingue;
+    const traducido = conservarTraducciones(elemento, anterior);
+    const completo = clave === 'agenda' ? ponerFoto(traducido, anterior, buscarFoto, elemento.imagen_alt) : traducido;
     return { ...completo, id: anterior?.id ?? nuevoId(), ...(clave === 'agenda' && { creada: anterior?.creada ?? instante.toISOString() }) };
   });
-  const pagina = conservarEuskera(datos, previa);
+  const pagina = conservarTraducciones(datos, previa);
   const nueva = { ...(clave === 'agenda' ? pagina : ponerFoto(pagina, previa, buscarFoto, datos.imagen_alt)), [lista]: elementos };
   return { ...paginas, [clave]: validarPagina(clave, nueva) };
 }
 
 // ---------- Lectura ----------
-// Páginas distintas de lo publicado. Cada una cuenta como un cambio. El euskera no cuenta aquí.
+// Páginas distintas de lo publicado. Cada una cuenta como un cambio. Las traducciones no cuentan aquí.
 export const paginasCambiadas = (borrador, publicadas) =>
   CLAVES.filter((clave) => JSON.stringify(soloEs(borrador[clave])) !== JSON.stringify(soloEs(publicadas[clave])));
 

@@ -1,5 +1,5 @@
 // Los textos fijos de la web en euskera: es un BORRADOR sin revisar. Lo que corrige el bar en el panel no se escribe aquí, sino en
-// web/data/euskera.json, y va por encima. Las mismas claves que es.mjs y, en cada texto, los mismos datos entre llaves.
+// web/data/traducciones.json, y va por encima. Las mismas claves que es.mjs y, en cada texto, los mismos datos entre llaves.
 export default {
   // Días y meses
   fechas: {

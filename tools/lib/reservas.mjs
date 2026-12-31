@@ -3,6 +3,7 @@ import { CAMPOS_CUMPLE } from './contactos.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { ahoraEnElBar, instanteEnElBar, sumarDias } from './fechas.mjs';
 import { errorWeb } from './idiomas.mjs';
+import { BASE, CODIGOS } from './idiomas/lista.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
 export const SERVICIOS = ['comida', 'cena'];
@@ -91,7 +92,7 @@ const CAMPOS_RESERVA = ['fecha', 'servicio', 'comensales', 'hora', 'nombre', 'te
 
 // Petición pública. Entra como pendiente; quien llama la pasa a la lista de espera si no cabe (enEspera). "codigo" es el secreto del enlace para cancelar.
 // Los datos del cumpleaños se admiten pero no se guardan aquí: van a los contactos (contactos.mjs). "idioma" es el de la página desde
-// la que se pide: en ese se escribe al cliente. Las reservas sin él, de antes de que hubiera euskera, son en castellano.
+// la que se pide: en ese se escribe al cliente. Las reservas sin él, de antes de que hubiera más idiomas, son en castellano.
 export function nuevaReserva(datos, { id, codigo, instante, idioma = 'es' }) {
   exigirCampos(datos, [...CAMPOS_RESERVA, 'consentimiento', ...CAMPOS_CUMPLE]);
   const reserva = validarReserva(datos, { instante });
@@ -123,7 +124,7 @@ function comprobarPeso(peso) {
 }
 
 function comprobarIdioma(idioma) {
-  if (!['es', 'eu'].includes(idioma)) throw new ErrorDatos('Idioma: elige castellano o euskera.', { campo: 'idioma' });
+  if (!CODIGOS.includes(idioma)) throw new ErrorDatos('Idioma: elige uno de los de la web.', { campo: 'idioma' });
   return idioma;
 }
 
@@ -146,7 +147,7 @@ export function apuntarReserva(datos, { id, codigo, instante }) {
   }
   const peso = estado === 'aceptada' ? comprobarPeso(datos.peso) : null;
   return {
-    reserva: { id, codigo, origen: 'bar', idioma: comprobarIdioma(datos.idioma ?? 'es'), ...reserva, estado, peso, creada: instante.toISOString(), consentimiento: null },
+    reserva: { id, codigo, origen: 'bar', idioma: comprobarIdioma(datos.idioma ?? BASE), ...reserva, estado, peso, creada: instante.toISOString(), consentimiento: null },
     avisar: siONo(avisar, 'avisar') && estado !== 'pendiente' && Boolean(reserva.email),
     aunqueSupere: siONo(aunqueSupere, 'aunque_supere'),
     aunqueCerrado: siONo(aunqueCerrado, 'aunque_cerrado'),
@@ -165,7 +166,7 @@ export function editarReserva(previa, datos, instante) {
   const otroMomento = cambios.fecha !== previa.fecha || cambios.hora !== previa.hora;
   const otroServicio = cambios.fecha !== previa.fecha || cambios.servicio !== previa.servicio;
   return {
-    reserva: { ...(otroServicio ? sinAsistencia(previa) : previa), ...cambios, idioma: comprobarIdioma(datos.idioma ?? previa.idioma ?? 'es'), peso },
+    reserva: { ...(otroServicio ? sinAsistencia(previa) : previa), ...cambios, idioma: comprobarIdioma(datos.idioma ?? previa.idioma ?? BASE), peso },
     avisar: siONo(avisar, 'avisar') && previa.estado === 'aceptada' && otroMomento && Boolean(cambios.email),
     aunqueSupere: siONo(aunqueSupere, 'aunque_supere'),
     aunqueCerrado: siONo(aunqueCerrado, 'aunque_cerrado'),

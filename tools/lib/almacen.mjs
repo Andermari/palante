@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { carpetaDe, TRADUCCIONES } from './idiomas/lista.mjs';
 
 const esperar = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -45,13 +46,20 @@ function leerJson(ruta, siNoExiste) {
 
 const CORREOS_GUARDADOS = 200; // En la bandeja de salida; los más antiguos se borran.
 
-// Al apagar el euskera, sus páginas se borran una a una: web/eu/ no puede quedarse como una carpeta vacía.
+// Al apagar un idioma, sus páginas se borran una a una: web/eu/ no puede quedarse como una carpeta vacía.
 export function quitarCarpetasVacias(web) {
-  for (const carpeta of ['eu/imprimir', 'eu/js', 'eu']) {
+  for (const carpeta of TRADUCCIONES.map(carpetaDe).flatMap((suya) => [`${suya}imprimir`, `${suya}js`, suya])) {
     const ruta = join(web, carpeta);
     if (existsSync(ruta) && !readdirSync(ruta).length) rmdirSync(ruta);
   }
 }
+
+// Los textos fijos y los emails que el bar ha revisado o corregido. Cuando solo había euskera, el fichero era euskera.json: se lee
+// mientras no exista el de ahora.
+export const leerTraducciones = (web) => {
+  const leer = (nombre) => leerJson(join(web, 'data', nombre), null);
+  return leer('traducciones.json') ?? leer('euskera.json') ?? { textos: {} };
+};
 
 const leerSiExiste = (ruta) => (existsSync(ruta) ? readFileSync(ruta, 'utf8') : null);
 
@@ -62,7 +70,8 @@ export function crearAlmacen(raiz) {
     textos: join(raiz, 'web', 'data', 'textos.json'),
     galeria: join(raiz, 'web', 'data', 'galeria.json'),
     paginas: join(raiz, 'web', 'data', 'paginas.json'),
-    euskera: join(raiz, 'web', 'data', 'euskera.json'),
+    traducciones: join(raiz, 'web', 'data', 'traducciones.json'),
+    traduccionesAntiguas: join(raiz, 'web', 'data', 'euskera.json'),
     privados: join(raiz, 'datos', 'ajustes-privados.json'),
     reservas: join(raiz, 'datos', 'reservas.json'),
     solicitudes: join(raiz, 'datos', 'solicitudes.json'),
@@ -78,7 +87,9 @@ export function crearAlmacen(raiz) {
     enviados: join(raiz, 'datos', 'enviados'),
     telegram: join(raiz, 'datos', 'telegram-estado.json'),
   };
-  const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes, textos, paginas o euskera
+  const rutaBorrador = (parte) => join(raiz, 'datos', `${parte}.borrador.json`); // carta, galeria, ajustes, textos, paginas o traducciones
+  const NOMBRES_ANTIGUOS = { traducciones: 'euskera' }; // Un borrador guardado con el nombre que tenía esa parte. Al cambiarlo, pasa al de ahora.
+  const borrarAntiguo = (parte) => { if (NOMBRES_ANTIGUOS[parte]) rmSync(rutaBorrador(NOMBRES_ANTIGUOS[parte]), { force: true }); };
   const rutaPagina = (pagina) => join(raiz, 'web', pagina);
   // Los únicos ficheros de fotos que se escriben o se borran son los que crea el panel, con su nombre propio.
   const rutaSubida = (ruta) => {
@@ -104,11 +115,11 @@ export function crearAlmacen(raiz) {
     leerGaleria: () => leerJson(rutas.galeria),
     leerPropias: () => leerJson(rutas.paginas), // Lo que el bar escribe en la pestaña Páginas; leerPaginas lee los .html.
     leerPaginas: (paginas) => Object.fromEntries(paginas.map((p) => [p, leerSiExiste(rutaPagina(p))])),
-    leerEuskera: () => leerJson(rutas.euskera, { textos: {} }), // Los textos fijos y los emails que el bar ha revisado o corregido.
+    leerTraducciones: () => leerTraducciones(join(raiz, 'web')),
     // Publica todo o nada: si falla algún fichero, se recuperan los que ya se habían escrito.
     // Los datos van al final: mientras no cambien, el borrador sigue contando como pendiente.
     // Una página con null en lugar de su contenido se borra: se ha apagado.
-    publicar({ textoCarta, textoGaleria, ajustes, textos, propias, euskera, paginas }) {
+    publicar({ textoCarta, textoGaleria, ajustes, textos, propias, traducciones, paginas }) {
       const escritos = [];
       const escribir = (ruta, contenido, anterior = leerSiExiste(ruta)) => {
         if (contenido === anterior) return;
@@ -127,7 +138,8 @@ export function crearAlmacen(raiz) {
         escribirDatos(rutas.ajustes, enTexto(ajustes));
         escribirDatos(rutas.textos, enTexto(textos));
         escribirDatos(rutas.paginas, enTexto(propias));
-        escribirDatos(rutas.euskera, enTexto(euskera));
+        escribirDatos(rutas.traducciones, enTexto(traducciones));
+        escribir(rutas.traduccionesAntiguas, null);
         quitarCarpetasVacias(join(raiz, 'web'));
       } catch (error) {
         for (const [ruta, anterior] of escritos.reverse()) {
@@ -139,9 +151,15 @@ export function crearAlmacen(raiz) {
     },
     guardarPagina: (pagina, html) => escribirAtomico(rutaPagina(pagina), html),
     // Los borradores solo existen mientras hay cambios sin publicar.
-    leerBorrador: (parte) => leerJson(rutaBorrador(parte), null),
-    guardarBorrador: (parte, borrador) => guardar(rutaBorrador(parte), borrador),
-    borrarBorrador: (parte) => rmSync(rutaBorrador(parte), { force: true }),
+    leerBorrador: (parte) => leerJson(rutaBorrador(parte), null) ?? (NOMBRES_ANTIGUOS[parte] ? leerJson(rutaBorrador(NOMBRES_ANTIGUOS[parte]), null) : null),
+    guardarBorrador(parte, borrador) {
+      guardar(rutaBorrador(parte), borrador);
+      borrarAntiguo(parte);
+    },
+    borrarBorrador(parte) {
+      rmSync(rutaBorrador(parte), { force: true });
+      borrarAntiguo(parte);
+    },
     guardarFoto: (ruta, bytes) => escribirAtomico(rutaSubida(ruta), bytes),
     // Un fichero que no se pueda borrar no estropea nada: solo ocupa sitio.
     borrarFotos(lista) {

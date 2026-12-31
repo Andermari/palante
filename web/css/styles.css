@@ -2,7 +2,7 @@
 
 /* ---------- Tipografía ---------- */
 /* Montserrat (licencia SIL OFL, en web/fonts/), servida desde aquí: ninguna página pide nada a Google. Cada fichero lleva los tres
-   pesos. El castellano y el euskera caben en el primero, que es el que las páginas piden por adelantado (htmlFuente, en
+   pesos. Los cuatro idiomas de la web caben en el primero, que es el que las páginas piden por adelantado (htmlFuente, en
    tools/lib/piezas.mjs); el otro, letras de otros idiomas, solo se descarga si aparece alguna. */
 @font-face {
   font-family: 'Montserrat'; font-style: normal; font-weight: 400 600; font-display: swap;
@@ -141,19 +141,49 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .navegacion a:hover, .navegacion a[aria-current] { text-decoration: underline 1px; text-underline-offset: 6px; }
 .navegacion .completa { display: none; }
 
-/* "ES / EU": solo existe con la web en los dos idiomas. En el móvil, junto al botón del menú; en escritorio, detrás del menú. */
-.idiomas { display: flex; align-items: center; margin-left: auto; font-size: 14px; font-weight: 500; color: var(--texto-2); }
-.idiomas > :is(a, [aria-current]) { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 44px; }
-.idiomas > [aria-current] { color: var(--texto); }
-.idiomas a { text-decoration: none; }
-.idiomas a:hover { color: var(--texto); text-decoration: underline 1px; text-underline-offset: 6px; }
+/* Desplegable de idiomas: solo existe con la web en más de uno. En el móvil, junto al botón del menú; en escritorio, detrás del menú. */
+.idiomas { position: relative; margin-left: auto; font-size: 14px; font-weight: 500; }
+.idiomas summary {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; min-height: 44px; padding: 0 6px;
+  list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.idiomas summary::-webkit-details-marker { display: none; }
+.idiomas summary svg { width: 14px; height: 14px; color: var(--texto-2); }
+.idiomas[open] summary svg { transform: rotate(180deg); }
+.idiomas ul {
+  position: absolute; right: 0; top: 100%; z-index: 1; min-width: 160px; padding: 6px 0;
+  border: 1px solid var(--linea); border-radius: 4px; background: var(--fondo);
+}
+.idiomas a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; font-size: 16px; color: var(--texto-2); text-decoration: none; }
+.idiomas a[aria-current] { color: var(--texto); }
+.idiomas a:hover, .idiomas a[aria-current] { text-decoration: underline 1px; text-underline-offset: 6px; }
+.idiomas a:hover { color: var(--texto); }
+.idiomas a:focus-visible { outline-offset: -2px; }
 .menu-boton:has(~ .idiomas) { order: 1; }
+
+/* En el teléfono se queda arriba al bajar. "--cabecera" es lo que ocupa: 10 + 44 + 10 y su línea, y lo que pida la muesca; js/comun.js la
+   mide por si un nombre largo o una letra más grande la hacen más alta. Lo que se pega debajo o se busca con un ancla cuenta con ella. */
+@media screen and (max-width: 767.98px) {
+  :root { --cabecera: calc(55px + max(10px, env(safe-area-inset-top))); --pestanas: 0px; }
+  .cabecera { position: sticky; top: 0; }
+  /* Lo que se busca con un ancla o recibe el foco no queda debajo. Lo segundo, solo si el foco está en el contenido: si no, al enfocar la
+     propia cabecera la página saltaría. */
+  main, main section[id] { scroll-margin-top: calc(var(--cabecera) + var(--pestanas)); }
+  html:has(main:focus-within, .pie:focus-within):not(:has(.pestanas a:focus)) { scroll-padding-top: calc(var(--cabecera) + var(--pestanas) + 14px); }
+  .cabecera > .contenedor { padding-top: max(10px, env(safe-area-inset-top)); }
+  .cabecera .navegacion { max-height: calc(100vh - var(--cabecera)); max-height: calc(100dvh - var(--cabecera)); overflow-y: auto; overscroll-behavior: contain; }
+}
 
 /* Sin JavaScript el menú se ve siempre. */
 @media (scripting: none) {
   .menu-boton { display: none; }
   .navegacion { display: block; position: static; }
   .cabecera > .contenedor { flex-wrap: wrap; }
+}
+@media (scripting: none) and (max-width: 767.98px) {
+  :root { --cabecera: 0px; } /* Con el menú a la vista ocupa media pantalla: no se queda arriba. */
+  .cabecera { position: relative; }
+  .cabecera .navegacion { max-height: none; }
 }
 
 /* ---------- Pie ---------- */
@@ -269,7 +299,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .con-mesa #mesa[hidden] { display: block !important; visibility: hidden; }
 .con-mesa #mesa[hidden]::before { content: '\00a0'; }
 
-/* Pestañas de categorías. La cabecera del sitio no es fija, así que se pegan arriba del todo. */
+/* Pestañas de categorías. Se pegan arriba del todo; en el teléfono, justo debajo de la cabecera, que también se queda. */
 .pestanas {
   position: sticky; top: 0; z-index: 5; margin-top: 32px;
   background: var(--fondo); box-shadow: inset 0 -1px var(--linea);
@@ -290,6 +320,13 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 .categoria { padding-top: 56px; scroll-margin-top: 20px; }
 /* La altura máxima deja ver el título al saltar a la categoría con el móvil en horizontal. */
 .categoria .foto { aspect-ratio: 16 / 10; max-height: 45vh; margin-bottom: 24px; }
+@media screen and (max-width: 767.98px) {
+  .pestanas { top: var(--cabecera); }
+  :root:has(.pestanas) { --pestanas: 50px; }
+  main .categoria[id] { scroll-margin-top: calc(var(--cabecera) + 20px); }
+  /* Con la cabecera fija hay menos sitio: en horizontal, la foto se encoge para que el título siga a la vista. */
+  .categoria .foto, .categoria.foto-encima .foto { max-height: clamp(60px, 100vh - 262px, 45vh); }
+}
 .foto-encima .foto { width: auto; aspect-ratio: auto; max-height: none; } /* Entera y nunca mayor que su tamaño real. */
 .platos { padding-top: 8px; }
 .plato {
@@ -542,7 +579,7 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
   .marca { font-size: 19px; }
   .menu-boton { display: none; }
   .navegacion:has(+ .idiomas) { margin-left: auto; }
-  .idiomas { margin-left: 24px; margin-right: -12px; font-size: 15px; }
+  .idiomas { margin-left: 24px; margin-right: -6px; font-size: 15px; }
   .navegacion, .abierta .navegacion { display: block; position: static; padding: 0; border: 0; }
   .navegacion ul { display: flex; align-items: center; gap: 36px; }
   .navegacion li + li { border: 0; }
@@ -741,3 +778,9 @@ h2 { font-size: 28px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02e
 }
 
 /* En oscuro, el logo lleva una base clara para que se vea la "O" negra. */
+
+/* Con "Grupos" encendida, en euskera y en francés el menú no cabe entero en las pantallas de escritorio más estrechas. */
+@media (min-width: 900px) and (max-width: 1023.98px) {
+  :is(:lang(eu), :lang(fr)) .navegacion ul:has(> :nth-child(7)) { gap: 16px; }
+  :is(:lang(eu), :lang(fr)) .navegacion:has(li:nth-child(7)) + .idiomas { margin-left: 8px; }
+}

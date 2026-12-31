@@ -15,7 +15,6 @@ import { cambiarPublicos, faltaEnLegal, validarPublicos } from './lib/ajustes.mj
 import {
   avisoCancelacion, avisoHaySitio, avisoReservaNueva, avisoSolicitudGrupo, conSitioNuevo, nombreDePila, quiereAviso, TELEGRAM_INICIAL, validarTelegram, vistaTelegram,
 } from './lib/avisos.mjs';
-import { huella } from './lib/bilingue.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import { cambiarAlergenos, contarCambios, modificarPlato, resumirCarta, serializarCarta, textoAlergenos } from './lib/carta.mjs';
 import { afectadasPor, cierreDe, contarAfectadas, nuevoCierre, reabrir, serviciosCerrados, verCierres } from './lib/cierres.mjs';
@@ -26,8 +25,11 @@ import { casiLleno, comprobarMes, loPendiente, resumenMes, verServicio } from '.
 import { calcularEstadisticas, contarDias, leerPeriodo, reservasEnCsv } from './lib/estadisticas.mjs';
 import { conZona } from './lib/fechas.mjs';
 import { CLAVES, crearIdioma, mensajeEn, textoFijo, variablesDe } from './lib/idiomas.mjs';
+import en from './lib/idiomas/en.mjs';
 import es from './lib/idiomas/es.mjs';
 import eu from './lib/idiomas/eu.mjs';
+import fr from './lib/idiomas/fr.mjs';
+import { TRADUCCIONES } from './lib/idiomas/lista.mjs';
 import { contarSinLeer, marcarMensaje, nuevoMensaje, verMensajes } from './lib/mensajes.mjs';
 import { faltaParaQr, MESAS_INICIALES, tarjetasDeMesas, validarMesas } from './lib/mesas.mjs';
 import { cambiarPagina, entradasVigentes, loQueFalta, paginasCambiadas, paginasSinFotos, validarPaginas } from './lib/paginas.mjs';
@@ -43,7 +45,8 @@ import {
 } from './lib/sugerencias.mjs';
 import { enviarTelegram } from './lib/telegram.mjs';
 import { cambiarBloque } from './lib/textos.mjs';
-import { contarTraducciones, otroEuskera, traducir, verTraducciones } from './lib/traducciones.mjs';
+import { alDia, huella } from './lib/traducible.mjs';
+import { contarRevisados, contarTraducciones, otraTraduccion, resumirTraducciones, traducir, validarTraducciones, verTraducciones } from './lib/traducciones.mjs';
 import { separarTrampas, TARDANZA_MINIMA } from './lib/trampas.mjs';
 import { crearPublicacion } from './publicar.mjs';
 
@@ -426,7 +429,7 @@ caso('agenda: caduca con la medianoche de Madrid, en invierno, en verano y en fi
     let html = generarPropias(paginas, AJUSTES, '2026-12-01')['agenda.html'];
     let escrituras = 0;
     const almacen = {
-      leerPropias: () => paginas, leerAjustes: () => AJUSTES, leerPaginas: () => ({ 'agenda.html': html }),
+      leerPropias: () => paginas, leerTraducciones: () => ({ textos: {} }), leerAjustes: () => AJUSTES, leerPaginas: () => ({ 'agenda.html': html }),
       guardarPagina: (_, nueva) => { html = nueva; escrituras += 1; },
     };
     assert.equal(ponerAgendaAlDia(almacen, new Date(antes)), false);
@@ -490,13 +493,15 @@ caso('grupos: el aviso de Telegram no lleva contacto, apellidos ni comentario', 
 });
 
 // ---------- Idiomas ----------
-const EU = crearIdioma('eu');
-caso('idiomas: los dos diccionarios tienen las mismas claves, y cada texto los mismos datos entre llaves', () => {
+const [EU, EN, FR] = ['eu', 'en', 'fr'].map((codigo) => crearIdioma(codigo));
+caso('idiomas: los cuatro diccionarios tienen las mismas claves, y cada texto los mismos datos entre llaves', () => {
   const claves = (d) => Object.entries(d).flatMap(([s, textos]) => Object.keys(textos).map((c) => `${s}.${c}`));
-  assert.deepEqual(claves(eu), claves(es));
-  for (const clave of CLAVES) {
-    assert.ok(textoFijo('eu', clave).trim(), clave);
-    assert.deepEqual(variablesDe(textoFijo('eu', clave)), variablesDe(textoFijo('es', clave)), clave);
+  for (const diccionario of [eu, en, fr]) assert.deepEqual(claves(diccionario), claves(es));
+  for (const codigo of TRADUCCIONES) {
+    for (const clave of CLAVES) {
+      assert.ok(textoFijo(codigo, clave).trim(), `${codigo} ${clave}`);
+      assert.deepEqual(variablesDe(textoFijo(codigo, clave)), variablesDe(textoFijo('es', clave)), `${codigo} ${clave}`);
+    }
   }
 });
 caso('idiomas: fechas en euskera, sueltas y dentro de una frase', () => {
@@ -517,10 +522,28 @@ caso('idiomas: fechas en euskera, sueltas y dentro de una frase', () => {
     ['Astelehenetik ostiralera', 'Larunbata eta igandea', 'Asteartea', 'Egunero', 'Asteartetik igandera']);
   assert.deepEqual([3, 20, 31, 50, 63, 99, 100].map(EU.enLetra), ['Hiru', 'Hogei', 'Hogeita hamaika', 'Berrogeita hamar', 'Hirurogeita hiru', 'Laurogeita hemeretzi', '100']);
 });
+caso('idiomas: fechas, números y precios en inglés y en francés', () => {
+  assert.deepEqual(['2027-01-09', '2027-08-01'].map((f) => EN.fecha(f)), ['Saturday 9 January', 'Sunday 1 August']);
+  assert.deepEqual(['2027-01-09', '2027-08-01'].map((f) => FR.fecha(f, { en: true })), ['samedi 9 janvier', 'dimanche 1er août']);
+  assert.deepEqual([EN, FR].map((i) => i.mesYAno('2027-02-01')), ['February 2027', 'février 2027']);
+  assert.deepEqual([[0, 4], [5, 6], [1, 1], [0, 6]].map(([a, b]) => EN.dias(a, b)), ['Monday to Friday', 'Saturday and Sunday', 'Tuesday', 'Every day']);
+  assert.deepEqual([[0, 4], [5, 6], [1, 1], [0, 6]].map(([a, b]) => FR.dias(a, b)), ['Du lundi au vendredi', 'Samedi et dimanche', 'Mardi', 'Tous les jours']);
+  assert.deepEqual([3, 20, 63, 100].map(EN.enLetra), ['Three', 'Twenty', 'Sixty-three', '100']);
+  assert.deepEqual([21, 61, 70, 71, 77, 80, 81, 90, 91, 99].map(FR.enLetra), [
+    'Vingt et un', 'Soixante et un', 'Soixante-dix', 'Soixante et onze', 'Soixante-dix-sept', 'Quatre-vingts', 'Quatre-vingt-un', 'Quatre-vingt-dix', 'Quatre-vingt-onze', 'Quatre-vingt-dix-neuf',
+  ]);
+  assert.deepEqual([crearIdioma('es'), EU, FR, EN].map((i) => i.euros(7.9)), ['7,90\u00a0€', '7,90\u00a0€', '7,90\u00a0€', '€7.90']);
+  assert.deepEqual([FR, EN].map((i) => i.euros(32, { corto: true })), ['32\u00a0€', '€32']);
+});
+caso('idiomas: en francés, el espacio de delante de los signos dobles y de dentro de las comillas no parte la línea', () => {
+  assert.equal(FR.campo({ es: 'x', fr: { texto: '« Oui ! » ; non ? 10 € : 20 %' } }).texto, '«\u00a0Oui\u00a0!\u00a0»\u00a0; non\u00a0? 10\u00a0€\u00a0: 20\u00a0%');
+  assert.ok(CLAVES.every((clave) => !/ [:;!?»€%]|« /.test(FR.t(clave))));
+  assert.equal(EN.campo({ es: 'x', en: { texto: 'So : what' } }).texto, 'So : what');
+});
 caso('idiomas: las fechas que escribe el navegador son las del servidor', () => {
-  for (const i of [crearIdioma('es'), EU]) {
+  for (const i of [crearIdioma('es'), EU, EN, FR]) {
     const { patron, semana, dia, mes } = i.fechasDelNavegador();
-    for (const fecha of ['2027-01-09', '2027-05-11', '2027-08-31', '2027-10-10']) {
+    for (const fecha of ['2027-01-09', '2027-05-11', '2027-08-31', '2027-10-10', '2027-12-01']) {
       const d = new Date(`${fecha}T00:00:00Z`);
       const partes = { semana: semana[(d.getUTCDay() + 6) % 7], dia: dia[d.getUTCDate() - 1], mes: mes[d.getUTCMonth()] };
       assert.equal(patron.replace(/\{(\w+)\}/g, (_, p) => partes[p]), i.fecha(fecha, { en: true }));
@@ -533,70 +556,107 @@ caso('idiomas: a quien pide desde eu/ los errores le llegan en euskera, también
   assert.equal(error({ comensales: 9 }), 'Taldeak 10 lagunetik gorakoak dira. Gutxiago bazarete, eskatu erreserba arrunta.');
   assert.equal(error({ email: 'x' }), eu.formularios.email_mal);
   assert.equal(error({ nombre: '' }), eu.formularios.revisa);
+  const enOtro = (i, cambios) => { try { solicitar(cambios); return null; } catch (e) { return mensajeEn(i, e); } };
+  assert.equal(enOtro(EN, { fecha: '2027-01-04' }), 'The date cannot be earlier than today.');
+  assert.equal(enOtro(FR, { email: 'x' }), fr.formularios.email_mal);
 });
 caso('idiomas: la solicitud guarda su idioma, y las reservas a mano van en castellano si no se dice otra cosa', () => {
   assert.equal(nuevaSolicitud(PEDIDA, { id: 's', instante: AHORA, idioma: 'eu', grupos: { minimo: 10, menus: [{ ...MENU, id: 'm1' }] } }).idioma, 'eu');
+  const menus = [{ ...MENU, id: 'm1', nombre: { es: 'Uno', eu: 'Bat', de: 'x', fr: { texto: 'Un', de: 'x' } } }];
+  const pedirEn = (idioma) => nuevaSolicitud({ ...PEDIDA, menu: 'm1' }, { id: 's', instante: AHORA, idioma, grupos: { minimo: 10, menus } }).menu;
+  assert.deepEqual(['eu', 'fr', 'en', 'es'].map((idioma) => pedirEn(idioma).nombre_traducido), ['Bat', 'Un', undefined, undefined]);
   assert.deepEqual([reserva().idioma, reserva({ idioma: 'eu' }).idioma], ['es', 'eu']);
-  assert.throws(() => reserva({ idioma: 'fr' }), { campo: 'idioma' });
+  assert.deepEqual([reserva({ idioma: 'en' }).idioma, reserva({ idioma: 'fr' }).idioma], ['en', 'fr']);
+  assert.throws(() => reserva({ idioma: 'de' }), { campo: 'idioma' });
   assert.equal(editarReserva(reserva({ idioma: 'eu' }), DATOS, AHORA).reserva.idioma, 'eu');
 });
 
 // ---------- Traducciones ----------
-const bilingue = (castellano, euskera) => ({ es: castellano, eu: euskera, de: huella(castellano) });
+const bilingue = (castellano, euskera) => ({ es: castellano, eu: { texto: euskera, de: huella(castellano) } });
 const FOTO = bilingue('Una foto', 'Argazki bat');
 const PARTES = {
   carta: { ...CARTA, categorias: [{ ...CARTA.categorias[0], imagen: 'img/a.webp', imagen_alt: FOTO, platos: [{ ...CARTA.categorias[0].platos[0], nombre: bilingue('uno', 'bat') }] }] },
   galeria: { fotos: [{ id: 'a', imagen: 'img/a.webp', descripcion: FOTO }], solo_secciones: [], subidas: [] },
   textos: { presentacion: 'Hola', bloques: [{ imagen: 'img/a.webp', imagen_alt: FOTO, antetitulo: 'a', titulo: 'b', texto: 'c', visible: true }] },
-  paginas: VACIAS, euskera: { textos: {} },
+  paginas: VACIAS, traducciones: { textos: {} },
 };
 const CONTEXTO = { emails: {}, ajustes: AJUSTES };
-const verTexto = (partes, id) => verTraducciones(partes, CONTEXTO).find((t) => t.id === id);
-const cambiarTexto = (partes, id, cambio) => ({ ...partes, ...traducir(partes, CONTEXTO, { [id]: { de: verTexto(partes, id).de, ...cambio } }) });
+const verTexto = (partes, id, codigo = 'eu') => verTraducciones(codigo, partes, CONTEXTO).find((t) => t.id === id);
+const cambiarTexto = (partes, id, cambio, codigo = 'eu') => ({ ...partes, ...traducir(codigo, partes, CONTEXTO, { [id]: { de: verTexto(partes, id).de, ...cambio } }) });
+const cambiosEn = (partes, codigo = 'eu') => contarTraducciones(partes, PARTES, CONTEXTO)[codigo];
 const PLATO = 'plato:uno.nombre';
-caso('euskera: todo empieza pendiente; se revisa, y al cambiar el castellano vuelve a pendiente y lo dice', () => {
-  assert.equal(verTraducciones(PARTES, CONTEXTO).filter((t) => t.revisado).length, 0);
+caso('traducciones: todo empieza pendiente; se revisa, y al cambiar el castellano vuelve a pendiente y lo dice', () => {
+  assert.equal(TRADUCCIONES.flatMap((codigo) => verTraducciones(codigo, PARTES, CONTEXTO)).filter((t) => t.revisado).length, 0);
   const revisado = cambiarTexto(PARTES, PLATO, { revisado: true });
-  assert.deepEqual([verTexto(revisado, PLATO).revisado, contarTraducciones(revisado, PARTES, CONTEXTO)], [true, 1]);
+  assert.deepEqual([verTexto(revisado, PLATO).revisado, cambiosEn(revisado)], [true, 1]);
   const cambiado = { ...revisado, carta: modificarPlato(revisado.carta, PARTES.carta, 'uno', { nombre: 'uno y medio' }) };
-  const { eu: texto, revisado: sigue, cambiado: aviso } = verTexto(cambiado, PLATO);
+  const { texto, revisado: sigue, cambiado: aviso } = verTexto(cambiado, PLATO);
   assert.deepEqual([texto, sigue, aviso], ['bat', false, true]);
-  const alDia = verTexto(cambiarTexto(cambiado, PLATO, { eu: 'bat eta erdi' }), PLATO);
+  const alDia = verTexto(cambiarTexto(cambiado, PLATO, { texto: 'bat eta erdi' }), PLATO);
   assert.deepEqual([alDia.cambiado, alDia.revisado], [false, false]); // Corregirlo quita el aviso; darlo por bueno es aparte.
 });
-caso('euskera: deshacer un cambio deja los datos igual que lo publicado', () => {
-  const vuelta = cambiarTexto(cambiarTexto(PARTES, PLATO, { eu: 'x', revisado: true }), PLATO, { eu: 'bat', revisado: false });
+caso('traducciones: deshacer un cambio deja los datos igual que lo publicado', () => {
+  const vuelta = cambiarTexto(cambiarTexto(PARTES, PLATO, { texto: 'x', revisado: true }), PLATO, { texto: 'bat', revisado: false });
   assert.equal(JSON.stringify(vuelta.carta), JSON.stringify(PARTES.carta));
-  assert.equal(otroEuskera('carta', vuelta.carta, PARTES.carta), false);
+  assert.equal(otraTraduccion('carta', vuelta.carta, PARTES.carta), false);
   const fijo = cambiarTexto(cambiarTexto(PARTES, 'fijo:comun.carta', { revisado: true }), 'fijo:comun.carta', { revisado: false });
-  assert.deepEqual(fijo.euskera, { textos: {} });
+  assert.deepEqual(fijo.traducciones, { textos: {} });
 });
-caso('euskera: una foto repetida se traduce una vez y cambia en todos sus sitios, y cuenta como un cambio', () => {
-  const nuevas = cambiarTexto(PARTES, `foto:${huella('Una foto')}`, { eu: 'Beste bat' });
-  assert.deepEqual([nuevas.carta.categorias[0].imagen_alt.eu, nuevas.galeria.fotos[0].descripcion.eu, nuevas.textos.bloques[0].imagen_alt.eu], Array(3).fill('Beste bat'));
-  assert.equal(contarTraducciones(nuevas, PARTES, CONTEXTO), 1);
+caso('traducciones: una foto repetida se traduce una vez y cambia en todos sus sitios, y cuenta como un cambio', () => {
+  const nuevas = cambiarTexto(PARTES, `foto:${huella('Una foto')}`, { texto: 'Beste bat' });
+  assert.deepEqual([nuevas.carta.categorias[0].imagen_alt, nuevas.galeria.fotos[0].descripcion, nuevas.textos.bloques[0].imagen_alt].map((t) => t.eu.texto), Array(3).fill('Beste bat'));
+  assert.equal(cambiosEn(nuevas), 1);
 });
-caso('euskera: al elegir otra foto no se queda el euskera de la anterior', () => {
+caso('traducciones: al elegir otra foto no se quedan las de la anterior', () => {
   const otra = { imagen: 'img/b.webp', descripcion: bilingue('Otra', 'Beste bat') };
   assert.deepEqual(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Otra' }, otra).bloques[0].imagen_alt, otra.descripcion);
   assert.equal(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Escrita a mano' }, otra).bloques[0].imagen_alt, 'Escrita a mano');
-  assert.equal(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Una foto mejor' }).bloques[0].imagen_alt.eu, 'Argazki bat');
+  assert.equal(cambiarBloque(PARTES.textos, 1, { imagen_alt: 'Una foto mejor' }).bloques[0].imagen_alt.eu.texto, 'Argazki bat');
 });
-caso('euskera: no se pierden datos entre llaves, no se revisa lo vacío ni se da por bueno un castellano que ya es otro', () => {
+caso('traducciones: no se pierden datos entre llaves, no se revisa lo vacío ni se da por bueno un castellano que ya es otro', () => {
   const mal = (id, cambio) => () => cambiarTexto(PARTES, id, cambio);
-  assert.throws(mal('fijo:comun.o_llama', { eu: 'edo deitu' }), { campo: 'eu' });
-  assert.throws(mal('fijo:comun.carta', { eu: '{bar}' }), { campo: 'eu' });
-  assert.throws(mal('nosotros:presentacion', { revisado: true }), { campo: 'eu' });
-  assert.throws(mal(PLATO, { eu: 'x'.repeat(81) }), { campo: 'eu' });
+  assert.throws(mal('fijo:comun.o_llama', { texto: 'edo deitu' }), { campo: 'texto' });
+  assert.throws(mal('fijo:comun.carta', { texto: '{bar}' }), { campo: 'texto' });
+  assert.throws(mal('nosotros:presentacion', { revisado: true }), { campo: 'texto' });
+  assert.throws(mal(PLATO, { texto: 'x'.repeat(81) }), { campo: 'texto' });
   assert.throws(mal(PLATO, { revisado: true, de: 'otro' }), { estado: 409 });
-  assert.deepEqual(cambiarTexto(PARTES, PLATO, { eu: '' }).carta.categorias[0].platos[0].nombre, { es: 'uno' });
-  assert.equal(verTexto(cambiarTexto(PARTES, 'fijo:comun.carta', { eu: '' }), 'fijo:comun.carta').eu, 'Karta'); // Vuelve al borrador.
+  assert.deepEqual(cambiarTexto(PARTES, PLATO, { texto: '' }).carta.categorias[0].platos[0].nombre, { es: 'uno' });
+  assert.equal(verTexto(cambiarTexto(PARTES, 'fijo:comun.carta', { texto: '' }), 'fijo:comun.carta').texto, 'Karta'); // Vuelve al borrador.
 });
-caso('euskera: el precio y el formato no arrastran una traducción que ya no vale', () => {
+caso('traducciones: el precio y el formato no arrastran una traducción que ya no vale', () => {
   const con = (formato) => ({ ...PARTES.carta, categorias: [{ ...PARTES.carta.categorias[0], platos: [{ ...PARTES.carta.categorias[0].platos[0], formato }] }] });
   const carta = con(bilingue('copa', 'kopa'));
   assert.deepEqual(modificarPlato(carta, carta, 'uno', { formato: 'jarra' }).categorias[0].platos[0].formato, { es: 'jarra' });
   assert.deepEqual(modificarPlato(carta, carta, 'uno', { precio: 2 }).categorias[0].platos[0].formato, bilingue('copa', 'kopa'));
+});
+
+caso('traducciones: cada idioma lleva su estado y sus cambios, y al cambiar el castellano vuelven a pendiente los tres', () => {
+  let partes = PARTES;
+  for (const [codigo, texto] of [['eu', 'bat'], ['en', 'one'], ['fr', 'un']]) partes = cambiarTexto(partes, PLATO, { texto, revisado: true }, codigo);
+  partes = cambiarTexto(partes, 'fijo:comun.carta', { texto: 'La carte' }, 'fr');
+  assert.deepEqual(contarTraducciones(partes, PARTES, CONTEXTO), { eu: 1, en: 1, fr: 2 });
+  assert.deepEqual(Object.values(contarRevisados(partes, CONTEXTO)).map((c) => c.revisados), [1, 1, 1]);
+  assert.deepEqual(partes.traducciones.textos, { 'fijo:comun.carta': { fr: { texto: 'La carte', de: huella('Carta') } } });
+  assert.deepEqual(Object.keys(partes.carta.categorias[0].platos[0].nombre), ['es', 'eu', 'en', 'fr']);
+  const cambiado = { ...partes, carta: modificarPlato(partes.carta, PARTES.carta, 'uno', { nombre: 'uno y medio' }) };
+  assert.deepEqual(TRADUCCIONES.map((c) => verTexto(cambiado, PLATO, c)).map((t) => [t.texto, t.revisado, t.cambiado]), [['bat', false, true], ['one', false, true], ['un', false, true]]);
+  const sinUna = cambiarTexto(partes, PLATO, { texto: '' }, 'en').carta.categorias[0].platos[0].nombre;
+  assert.deepEqual(Object.keys(sinUna), ['es', 'eu', 'fr']);
+});
+caso('traducciones: lo guardado cuando solo había euskera se lee igual, y se pasa a la forma de ahora', () => {
+  const antes = { es: 'uno', eu: 'bat', de: huella('uno'), revisado: true };
+  const viejas = { ...PARTES, carta: { ...PARTES.carta, categorias: [{ ...PARTES.carta.categorias[0], platos: [{ ...PARTES.carta.categorias[0].platos[0], nombre: antes }] }] } };
+  const { texto, revisado, cambiado } = verTexto(viejas, PLATO);
+  assert.deepEqual([texto, revisado, cambiado, verTexto(viejas, PLATO, 'en').texto], ['bat', true, false, '']);
+  assert.deepEqual(alDia(antes), { es: 'uno', eu: { texto: 'bat', de: huella('uno'), revisado: true } });
+  assert.deepEqual(EU.campo(antes), EU.campo(alDia(antes)));
+  assert.equal(EN.campo(antes).marca, ' lang="es"');
+  const { es: _, ...suelto } = antes;
+  assert.deepEqual(validarTraducciones({ textos: { 'fijo:comun.carta': suelto } }).textos, { 'fijo:comun.carta': { eu: { texto: 'bat', de: huella('uno'), revisado: true } } });
+  assert.deepEqual(resumirTraducciones({ textos: { x: suelto } }, { textos: {} }).filter(Boolean), ['Cambiaría un texto en euskera: bat.']);
+  assert.deepEqual(validarPublicos({ ...AJUSTES, idiomas: { euskera: true } }).idiomas, { eu: true, en: false, fr: false });
+  assert.deepEqual(validarPublicos({ ...AJUSTES, idiomas: undefined }).idiomas, { eu: false, en: false, fr: false });
+  assert.throws(() => cambiarPublicos(AJUSTES, 'idiomas', { en: 'sí' }), { campo: 'en' });
 });
 
 // ---------- Avisos de Telegram ----------
@@ -800,24 +860,24 @@ caso('fuera de carta: sin revisar no dice nada de alérgenos, y todo va escapado
   assert.throws(() => pagina({ alergenos: ['nada'] }), { campo: 'alergenos' });
   assert.throws(() => pagina({ precio: 0 }), { campo: 'precio' });
 });
-caso('fuera de carta: el euskera, con el mismo estado que los platos', () => {
+caso('fuera de carta: las traducciones, con el mismo estado que los platos', () => {
   const sugerencias = sugerir([]);
   const id = `sugerencia:${sugerencias[0].id}.nombre`;
-  const { sugerencias: [traducida] } = traducir({ sugerencias, euskera: { textos: {} } }, CONTEXTO, { [id]: { eu: 'Erreboiloa', revisado: true, de: huella('Rodaballo') } });
-  assert.deepEqual(traducida.nombre, { es: 'Rodaballo', eu: 'Erreboiloa', de: huella('Rodaballo'), revisado: true });
+  const { sugerencias: [traducida] } = traducir('eu', { sugerencias, traducciones: { textos: {} } }, CONTEXTO, { [id]: { texto: 'Erreboiloa', revisado: true, de: huella('Rodaballo') } });
+  assert.deepEqual(traducida.nombre, { es: 'Rodaballo', eu: { texto: 'Erreboiloa', de: huella('Rodaballo'), revisado: true } });
   const i = crearIdioma('eu');
   const enEu = conSugerencias(CARTA_VACIA, 'carta.html', [traducida], '2027-01-05', i);
   assert.ok(enEu.includes('<h3>Erreboiloa</h3>') && enEu.includes('<p lang="es">A la brasa</p>'));
   const [cambiada] = cambiarSugerencia([traducida], traducida.id, { ...SUGERENCIA, nombre: 'Lubina' }, AHORA);
-  const [ficha] = verTraducciones({ sugerencias: [cambiada], euskera: { textos: {} } }, CONTEXTO).filter((t) => t.id === id);
-  assert.deepEqual([ficha.eu, ficha.revisado, ficha.cambiado], ['Erreboiloa', false, true]);
+  const [ficha] = verTraducciones('eu', { sugerencias: [cambiada], traducciones: { textos: {} } }, CONTEXTO).filter((t) => t.id === id);
+  assert.deepEqual([ficha.texto, ficha.revisado, ficha.cambiado], ['Erreboiloa', false, true]);
 });
 caso('fuera de carta: poner la web al día no escribe si no hay cambios', () => {
   const paginas = { 'carta.html': CARTA_VACIA.replaceAll('\n', '\r\n'), 'index.html': '<main>\n    <section class="la-carta contenedor" x>\n</main>\n' };
   let escrituras = 0;
   const lista = sugerir([]);
   const almacen = {
-    leerSugerencias: () => lista, leerAjustes: () => AJUSTES, leerPaginas: ([p]) => ({ [p]: paginas[p] ?? null }),
+    leerSugerencias: () => lista, leerTraducciones: () => ({ textos: {} }), leerAjustes: () => AJUSTES, leerPaginas: ([p]) => ({ [p]: paginas[p] ?? null }),
     guardarPagina: (p, html) => { escrituras += 1; paginas[p] = html; },
   };
   const antes = { ...paginas };
@@ -889,15 +949,17 @@ caso('qr: la dirección pública se comprueba y se deja limpia; sin ella no hay 
   assert.throws(() => tarjetasDeMesas(MESAS_INICIALES), (e) => e.estado === 409);
   for (const numero of [0, 81, 2.5, '3']) assert.throws(() => validarMesas({ direccion: '', numero, nombres: {} }), (e) => e.campo === 'numero');
 });
-caso('qr: una tarjeta por mesa, con su nombre propio si lo tiene y en los dos idiomas si el euskera está encendido', () => {
+caso('qr: una tarjeta por mesa, con su nombre propio si lo tiene y como mucho en castellano y en euskera', () => {
   const mesas = validarMesas({ direccion: 'https://a.com', numero: 10, nombres: { 2: ' Barra <1> ', 4: '', 80: 'Ya no cabe' } });
   assert.deepEqual(mesas.nombres, { 2: 'Barra <1>' });
   assert.deepEqual(tarjetasDeMesas(mesas)[1], { numero: 2, nombre: 'Barra <1>', url: 'https://a.com/carta.html?mesa=2' });
-  const hoja = (euskera) => htmlHojaMesas(mesas, { ...AJUSTES, idiomas: { euskera } });
+  const hoja = (eu, en = false) => htmlHojaMesas(mesas, { ...AJUSTES, idiomas: { eu, en, fr: en } });
   assert.equal(hoja(false).match(/<svg class="qr"/g).length, 10);
   assert.equal(hoja(false).match(/<section class="hoja">/g).length, 2);
   assert.ok(hoja(false).includes('EL BAR') && hoja(false).includes('Barra &lt;1&gt;') && hoja(false).includes('>Mesa 3<') && !hoja(false).includes('mahaia'));
   assert.ok(hoja(true).includes('>Mesa 3 <span aria-hidden="true">·</span> 3. mahaia<') && hoja(true).includes('Karta'));
+  assert.equal(hoja(true, true), hoja(true)); // Con cuatro idiomas la tarjeta no se llena.
+  assert.equal(hoja(false, true), hoja(false));
 });
 
 // ---------- Publicación programada ----------
@@ -925,7 +987,7 @@ caso('programar: toca a su hora de Madrid, en invierno y en verano', () => {
 // Un almacén en memoria con lo justo para publicar. Las fotos son las del repo.
 function almacenDePrueba() {
   const vacias = { grupos: PAGINA_VACIA, agenda: { visible: false, titulo: '', presentacion: '', entradas: [] }, bonos: PAGINA_BONOS_VACIA };
-  const web = { ajustes: AJUSTES, textos: { presentacion: 'Hola', bloques: [] }, galeria: { fotos: [], solo_secciones: [] }, paginas: vacias, euskera: { textos: {} } };
+  const web = { ajustes: AJUSTES, textos: { presentacion: 'Hola', bloques: [] }, galeria: { fotos: [], solo_secciones: [] }, paginas: vacias, traducciones: { textos: {} } };
   const borradores = {};
   let estado = SIN_PROGRAMAR;
   let publicadas = 0;
@@ -933,7 +995,7 @@ function almacenDePrueba() {
   return {
     web, borradores, cuantas: () => publicadas, estropear: (error) => { fallo = error; },
     leerPublicada: () => CARTA_DE_PRUEBA, leerAjustes: () => web.ajustes, leerTextos: () => web.textos, leerGaleria: () => web.galeria, leerPropias: () => web.paginas,
-    leerEuskera: () => web.euskera, leerEmails: () => ({}), leerSugerencias: () => [], leerPaginas: () => ({ 'js/comun.js': '/* textos:inicio */\n/* textos:fin */' }),
+    leerTraducciones: () => web.traducciones, leerEmails: () => ({}), leerSugerencias: () => [], leerPaginas: () => ({ 'js/comun.js': '/* textos:inicio */\n/* textos:fin */' }),
     leerBorrador: (parte) => borradores[parte] ?? null, guardarBorrador: (parte, b) => { borradores[parte] = b; }, borrarBorrador: (parte) => { delete borradores[parte]; },
     borrarFotos: () => {}, leerProgramacion: () => estado, guardarProgramacion: (nuevo) => { estado = nuevo; },
     publicar: ({ ajustes }) => { if (fallo) throw fallo; publicadas += 1; web.ajustes = ajustes; },

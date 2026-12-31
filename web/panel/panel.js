@@ -1,4 +1,4 @@
-// Panel del gerente: hoy y calendario, carta, reservas, clientes, estadísticas, galería, páginas, textos, emails, euskera y ajustes. Habla con la API del servidor (/api/...).
+// Panel del gerente: hoy y calendario, carta, reservas, clientes, estadísticas, galería, páginas, textos, emails, idiomas y ajustes. Habla con la API del servidor (/api/...).
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -171,7 +171,10 @@
   });
 
   // ---------- Pestañas ----------
-  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'estadisticas', 'galeria', 'paginas', 'textos', 'emails', 'euskera', 'ajustes'];
+  const NOMBRES_IDIOMAS = { es: 'castellano', eu: 'euskera', en: 'inglés', fr: 'francés' }; // Los de tools/lib/idiomas/lista.mjs.
+  const enOtroIdioma = ({ idioma = 'es' }) => (idioma === 'es' ? null : NOMBRES_IDIOMAS[idioma]);
+
+  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'estadisticas', 'galeria', 'paginas', 'textos', 'emails', 'idiomas', 'ajustes'];
   let vista = null;
 
   function cambiarVista() {
@@ -206,11 +209,11 @@
   }
   const cargarVista = () => ({
     hoy: () => cargarHoy(), carta: () => Promise.all([cargarCarta(), enFuera && cargarFuera()]), estadisticas: () => cargarEstadisticas(), reservas: () => Promise.all([cargarReservas(), cargarSolicitudes()]), clientes: () => Promise.all([cargarClientes(), cargarBuzon()]),
-    galeria: cargarGaleria, paginas: cargarPaginas, emails: cargarEmails, euskera: cargarEuskera, textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
+    galeria: cargarGaleria, paginas: cargarPaginas, emails: cargarEmails, idiomas: () => cargarTraducciones(), textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
   })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
-  // ---------- Cambios sin publicar: carta, galería, páginas, textos, ajustes y euskera juntos ----------
+  // ---------- Cambios sin publicar: carta, galería, páginas, textos, ajustes y traducciones juntos ----------
   let pendiente = null; // { cambios, detalle, desfasados, programacion } de la última respuesta del servidor.
 
   function pintarBarra({ cambios, detalle, desfasados, programacion }) {
@@ -231,7 +234,7 @@
       detalle.paginas && plural(detalle.paginas, 'página', 'páginas'),
       detalle.textos && plural(detalle.textos, 'texto', 'textos'),
       detalle.ajustes && plural(detalle.ajustes, 'ajuste', 'ajustes'),
-      detalle.euskera && plural(detalle.euskera, 'texto en euskera', 'textos en euskera'),
+      ...Object.entries(detalle.traducciones).map(([codigo, n]) => n && plural(n, `texto en ${NOMBRES_IDIOMAS[codigo]}`, `textos en ${NOMBRES_IDIOMAS[codigo]}`)),
     ].filter(Boolean);
     $('barra-publicar').hidden = false;
     titulo.textContent = cambios ? `${plural(cambios, 'cambio', 'cambios')} sin publicar.` : desfasados.length ? 'Sin cambios nuevos.' : 'Todo publicado.';
@@ -934,7 +937,7 @@
     if (sinGuardar.size) return noTodavia('Hay alérgenos sin guardar. Vuelve a intentarlo cuando haya conexión.');
     if (descripcionesSinGuardar()) return noTodavia('Hay una descripción de foto sin guardar. Corrígela antes de publicar.');
     if (preciosSinGuardar()) return noTodavia('Hay un precio mal escrito. Corrígelo antes de publicar.');
-    if (euskeraSinGuardar()) return noTodavia('Hay un texto en euskera sin guardar. Corrígelo antes de publicar.');
+    if (traduccionSinGuardar()) return noTodavia(`Hay un texto en ${NOMBRES_IDIOMAS[idiomaVisto]} sin guardar. Corrígelo antes de publicar.`);
     if (!pendiente?.cambios) return noTodavia('No hay cambios que publicar.');
     return true;
   }
@@ -948,11 +951,11 @@
         aplicarCarta(nueva);
         if (galeria) aplicarGaleria(await api('GET', 'galeria'));
         if (paginas) aplicarPaginas(await api('GET', 'paginas'));
-        if (euskera) aplicarEuskera(await api('GET', 'euskera'));
+        if (traducciones) aplicarTraducciones(await pedirTraducciones());
         const { fichero, en_web: enWeb } = paginas?.paginas[paginaVista] ?? {};
         const [pagina, rotulo] = {
           carta: ['carta', 'Ver la carta'], galeria: ['galeria', 'Ver la galería'], textos: ['sobre-nosotros', 'Ver la página'],
-          ...(euskera?.encendido && { euskera: ['eu/index', 'Ver la web en euskera'] }),
+          ...(cuentaDe(idiomaVisto)?.encendido && { idiomas: [`${idiomaVisto}/index`, `Ver la web en ${NOMBRES_IDIOMAS[idiomaVisto]}`] }),
           ...(enWeb && { paginas: [fichero.replace('.html', ''), 'Ver la página'] }),
         }[vista] ?? ['index', 'Ver la web'];
         avisar(
@@ -972,7 +975,7 @@
     if (!pendiente?.cambios) return avisar('No hay cambios que descartar.');
     const seguro = await confirmar({
       titulo: 'Descartar cambios',
-      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de las páginas, de los textos, de los ajustes y del euskera, y volverás a lo que se ve en la web.${pendiente.programacion.programada ? ' También se cancela la publicación programada.' : ''}`,
+      texto: `Se perderán ${plural(pendiente.cambios, 'cambio', 'cambios')} sin publicar, de la carta, de la galería, de las páginas, de los textos, de los ajustes y de las traducciones, y volverás a lo que se ve en la web.${pendiente.programacion.programada ? ' También se cancela la publicación programada.' : ''}`,
       accion: 'Descartar',
       peligro: true,
     });
@@ -990,7 +993,7 @@
         $('subidas').hidden = true;
         if (galeria) aplicarGaleria(await api('GET', 'galeria'));
         if (paginas) aplicarPaginas(await api('GET', 'paginas'), { todas: true });
-        if (euskera) aplicarEuskera(await api('GET', 'euskera'), { todas: true });
+        if (traducciones) aplicarTraducciones(await pedirTraducciones(), { todas: true });
         for (const grupo of Object.keys(GRUPOS)) {
           if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
         }
@@ -1282,7 +1285,7 @@
         crear('span', { class: 'p-detalle p-nota-bar' }, `${mayuscula(enBreve(s.fecha))}, ${s.servicio}. ${plural(s.comensales, 'persona', 'personas')}.`),
         crear('span', { class: 'p-detalle' }, `${s.celebracion}. ${menuDe(s)}`),
         s.cierre && !pasada ? crear('span', { class: 'p-detalle p-cierre' }, `Servicio cerrado${s.cierre.tipo === 'semanal' ? ' por el cierre semanal' : s.cierre.motivo ? ` (${s.cierre.motivo})` : ''}.`) : null,
-        s.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, 'La pidió en euskera') : null,
+        enOtroIdioma(s) ? crear('span', { class: 'p-detalle' }, `La pidió en ${enOtroIdioma(s)}`) : null,
         s.comentario ? crear('span', { class: 'p-detalle' }, s.comentario) : null,
         crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${s.telefono.replace(/[^\d+]/g, '')}` }, s.telefono)),
         s.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${s.email}` }, s.email)) : null),
@@ -1350,7 +1353,7 @@
         crear('span', { class: 'p-detalle' },
           plural(r.comensales, 'comensal', 'comensales') +
           (peso ? `, ${peso.toLowerCase()}: ocupa ${plural(r.plazas, 'plaza', 'plazas')}` : '')),
-        r.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, r.origen === 'bar' ? 'Se le escribe en euskera' : 'La pidió en euskera') : null,
+        enOtroIdioma(r) ? crear('span', { class: 'p-detalle' }, `${r.origen === 'bar' ? 'Se le escribe' : 'La pidió'} en ${enOtroIdioma(r)}`) : null,
         r.origen === 'bar' ? crear('span', { class: 'p-detalle' }, 'Apuntada por el bar') : null,
         r.habitual || r.nota ? crear('span', { class: 'p-detalle p-nota-bar' },
           [r.habitual && 'Habitual', r.nota && `Nota: ${abreviar(r.nota, 80)}`].filter(Boolean).join(' · ')) : null,
@@ -1523,7 +1526,10 @@
     const aceptada = estado === 'aceptada';
     const espera = estado === 'en_espera';
     $('m-peso').hidden = !aceptada;
-    $('m-idioma').hidden = !servicioVisto?.euskera || !email; // Con el euskera apagado, a todos se les escribe en castellano.
+    // Se ofrecen los idiomas encendidos en la web y, si no lo está, el que ya tenía la reserva: con él apagado se le escribe en castellano.
+    const ofrecidos = [...(servicioVisto?.idiomas ?? ['es']), editandoMesa.idioma];
+    $('m-idioma').hidden = !email || new Set(ofrecidos).size < 2;
+    for (const opcion of mesa.idioma) opcion.parentElement.hidden = !ofrecidos.includes(opcion.value);
     $('m-nota-pendiente').hidden = aceptada;
     $('m-nota-pendiente').textContent = espera
       ? 'En la lista de espera no ocupa plazas. Cuando haya sitio, el panel te avisa y la aceptas tú.'
@@ -1544,7 +1550,7 @@
 
   async function abrirMesa(r) {
     if (!(await puedeDejarMesa())) return;
-    editandoMesa = { id: r.id ?? null, estado: r.estado, fecha: r.fecha, hora: r.hora, solicitud: r.solicitud };
+    editandoMesa = { id: r.id ?? null, estado: r.estado, fecha: r.fecha, hora: r.hora, solicitud: r.solicitud, idioma: r.idioma ?? 'es' };
     limpiarErroresMesa();
     for (const campo of [...TEXTOS_MESA, 'servicio', 'comensales', 'estado']) mesa[campo].value = r[campo];
     mesa.peso.value = String(r.peso ?? 1);
@@ -2151,7 +2157,7 @@
         crear('span', { class: 'p-situacion' }, m.leido ? 'Leído' : 'Nuevo'),
         crear('span', { class: 'p-detalle' }, mayuscula(momentoEnElBar(m.creado).replace(/^el /, ''))),
         crear('span', { class: 'p-detalle p-nota-bar p-mensaje-web' }, m.mensaje),
-        m.idioma === 'eu' ? crear('span', { class: 'p-detalle' }, 'Escrito desde la web en euskera') : null,
+        enOtroIdioma(m) ? crear('span', { class: 'p-detalle' }, `Escrito desde la web en ${enOtroIdioma(m)}`) : null,
         m.telefono ? crear('span', { class: 'p-detalle' }, crear('a', { href: `tel:${m.telefono.replace(/[^\d+]/g, '')}` }, m.telefono)) : null,
         m.email ? crear('span', { class: 'p-detalle' }, crear('a', { href: `mailto:${m.email}` }, m.email)) : null),
       crear('div', { class: 'p-decision' }, crear('div', { class: 'p-acciones' },
@@ -3015,6 +3021,11 @@
         crear('label', { class: 'p-casilla' }, crear('input', { type: 'checkbox', name: 'visible' }), 'Mostrar este bloque en la web')));
   }
   $('tarjetas-textos').append(...[1, 2, 3].map(crearTarjetaBloque));
+  const TRADUCIDOS = Object.keys(NOMBRES_IDIOMAS).filter((codigo) => codigo !== 'es');
+  $('interruptores-idiomas').append(...TRADUCIDOS.map((codigo) => crear('div', {},
+    crear('label', { class: 'p-interruptor' }, mayuscula(NOMBRES_IDIOMAS[codigo]),
+      crear('input', { type: 'checkbox', role: 'switch', name: codigo, 'aria-describedby': `pendientes-${codigo} nota-idiomas` })),
+    crear('p', { class: 'p-secundario', id: `pendientes-${codigo}` }))));
   // Las tarjetas públicas se pueden parar enteras: ver pintarDesfasados.
   for (const [parte, bloques] of [['textos', ['presentacion', 'bloque1', 'bloque2', 'bloque3']], ['ajustes', ['contacto', 'bar', 'horario', 'idiomas']]]) {
     for (const bloque of bloques) {
@@ -3131,7 +3142,7 @@
       const casillasDe = Object.fromEntries(['activo', 'reserva_nueva', 'cancelacion', 'hay_sitio', 'solicitud_grupo'].map((c) => [c, elements[c].checked]));
       return { ...casillasDe, token: elements.token.value.trim(), chat: elements.chat.value.trim() }; // Token vacío: vale el guardado.
     }
-    if (bloque === 'idiomas') return { euskera: elements.euskera.checked };
+    if (bloque === 'idiomas') return Object.fromEntries(TRADUCIDOS.map((codigo) => [codigo, elements[codigo].checked]));
     if (bloque === 'mesas') {
       const numero = elements.numero.value.trim();
       return {
@@ -3278,7 +3289,7 @@
       if (repintar.includes(bloque) || !tocadas.includes(bloque)) pintarTarjeta(bloque, datos[bloque]);
     }
     if (grupo === 'ajustes') {
-      pintarPorRevisar(datos.euskera_pendientes);
+      pintarPorRevisar(datos.traducciones);
       pintarFaltas(datos);
     }
     pintarBarra(datos);
@@ -3286,19 +3297,26 @@
     $(`tarjetas-${grupo}`).hidden = false;
   }
 
-  // ---- Idiomas. Encender el euskera con textos sin revisar se puede: lo decide el bar, pero se pregunta.
-  let porRevisarEnEuskera = 0;
-  function pintarPorRevisar(cuantos) {
-    porRevisarEnEuskera = cuantos;
-    $('pendientes-idiomas').textContent = cuantos
-      ? `${plural(cuantos, 'texto sigue', 'textos siguen')} "Pendiente de revisar" en la pestaña Euskera.` : 'Todos los textos en euskera están revisados.';
+  // ---- Idiomas: un interruptor por cada uno. Encenderlo con textos sin revisar se puede: lo decide el bar, pero se pregunta.
+  let textosPorRevisar = {}; // { eu: 12, en: 574, fr: 574 }
+  function pintarPorRevisar(idiomas) {
+    textosPorRevisar = Object.fromEntries(idiomas.map(({ codigo, total, revisados }) => [codigo, total - revisados]));
+    for (const codigo of TRADUCIDOS) {
+      $(`pendientes-${codigo}`).textContent = textosPorRevisar[codigo]
+        ? `${plural(textosPorRevisar[codigo], 'texto', 'textos')} por revisar en la pestaña Idiomas.` : 'Todos los textos están revisados.';
+    }
   }
-  const puedeEncenderEuskera = async ({ euskera: encender }) =>
-    !encender || !porRevisarEnEuskera || JSON.parse(inicial.get('idiomas')).euskera || confirmar({
-      titulo: 'Encender el euskera',
-      texto: `${plural(porRevisarEnEuskera, 'texto sigue', 'textos siguen')} "Pendiente de revisar". Si lo enciendes y publicas, se verán en la web tal como están ahora.`,
+  function puedeEncenderIdiomas(datos) {
+    const antes = JSON.parse(inicial.get('idiomas'));
+    const nuevos = TRADUCIDOS.filter((codigo) => datos[codigo] && !antes[codigo] && textosPorRevisar[codigo]);
+    if (!nuevos.length) return true;
+    const cuantos = nuevos.map((codigo) => `${plural(textosPorRevisar[codigo], 'texto', 'textos')} en ${NOMBRES_IDIOMAS[codigo]}`).join(' y ');
+    return confirmar({
+      titulo: `Encender el ${nuevos.map((codigo) => NOMBRES_IDIOMAS[codigo]).join(' y el ')}`,
+      texto: `Quedan por revisar ${cuantos}. Si lo enciendes y publicas, se verán en la web tal como están ahora.`,
       accion: 'Encender igualmente',
     });
+  }
 
   // ---- Errores: { campo: mensaje }. En el horario el campo es "lunes.cena" y el mensaje va bajo el día.
   const controlesDe = (bloque, campo) => {
@@ -3392,7 +3410,7 @@
     const datos = leerTarjeta(bloque);
     const errores = comprobarTarjeta(bloque, datos);
     if (Object.keys(errores).length) return ponerErrores(bloque, errores);
-    if (bloque === 'idiomas' && !(await puedeEncenderEuskera(datos))) return;
+    if (bloque === 'idiomas' && !(await puedeEncenderIdiomas(datos))) return;
 
     boton.disabled = true;
     boton.textContent = 'Guardando…';
@@ -4061,79 +4079,84 @@
     }
   }
 
-  // ---------- Euskera ----------
-  // Una tarjeta por texto: el castellano, solo para leer, y el euskera. Cada uno se guarda al salir del campo. Las tarjetas no se
-  // rehacen al guardar, para no perder el foco ni el sitio.
-  let euskera = null; // Lo último que ha devuelto el servidor.
-  let grupoEuskera = 'fijos';
-  const GRUPOS_EUSKERA = [['fijos', 'Textos fijos'], ['carta', 'Carta'], ['fuera', 'Fuera de carta'], ['nosotros', 'Sobre nosotros'], ['paginas', 'Páginas'], ['fotos', 'Fotos'], ['emails', 'Emails']];
-  const tarjetasEuskera = new Map(); // id -> tarjeta
-  const textoEuskera = (id) => euskera.textos.find((t) => t.id === id);
-  const euskeraSinGuardar = () => [...tarjetasEuskera.values()].some((t) => t.escribiendo);
+  // ---------- Idiomas: traducciones ----------
+  // Se trabaja un idioma cada vez. Una tarjeta por texto: el castellano, solo para leer, y su traducción. Cada una se guarda al salir del
+  // campo. Las tarjetas no se rehacen al guardar, para no perder el foco ni el sitio.
+  let traducciones = null; // Lo último que ha devuelto el servidor, del idioma elegido.
+  let idiomaVisto = 'eu';
+  let grupoTraducciones = 'fijos';
+  const GRUPOS_TRADUCCIONES = [['fijos', 'Textos fijos'], ['carta', 'Carta'], ['fuera', 'Fuera de carta'], ['nosotros', 'Sobre nosotros'], ['paginas', 'Páginas'], ['fotos', 'Fotos'], ['emails', 'Emails']];
+  const tarjetasTraduccion = new Map(); // id -> tarjeta
+  const textoTraducido = (id) => traducciones.textos.find((t) => t.id === id);
+  const traduccionSinGuardar = () => [...tarjetasTraduccion.values()].some((t) => t.escribiendo);
 
-  async function cargarEuskera() {
-    if (!euskera) ponerEstado('estado-euskera', 'Cargando los textos…');
+  const pedirTraducciones = () => api('GET', `traducciones?idioma=${idiomaVisto}`);
+  const cuentaDe = (codigo) => traducciones?.idiomas.find((i) => i.codigo === codigo);
+
+  async function cargarTraducciones() {
+    if (!traducciones) ponerEstado('estado-traducciones', 'Cargando los textos…');
     try {
-      aplicarEuskera(await enCola(() => api('GET', 'euskera')));
-      for (const [id, tarjeta] of tarjetasEuskera) if (tarjeta.escribiendo) guardarEuskera(id); // Por si la sesión caducó a medias.
+      aplicarTraducciones(await enCola(pedirTraducciones));
+      for (const [id, tarjeta] of tarjetasTraduccion) if (tarjeta.escribiendo) guardarTraduccion(id); // Por si la sesión caducó a medias.
     } catch (error) {
-      if (euskera) avisarError(error);
-      else ponerEstado('estado-euskera', error.message, cargarEuskera);
+      if (traducciones) avisarError(error);
+      else ponerEstado('estado-traducciones', error.message, cargarTraducciones);
     }
   }
 
   // Con "todas" se pierde también lo que se está escribiendo.
-  function aplicarEuskera(nuevo, { todas: enteras = false } = {}) {
-    euskera = nuevo;
-    if (enteras) tarjetasEuskera.clear();
-    pintarBarra(euskera);
-    ponerEstado('estado-euskera', '');
+  function aplicarTraducciones(nuevo, { todas: enteras = false } = {}) {
+    traducciones = nuevo;
+    if (enteras) tarjetasTraduccion.clear();
+    pintarBarra(traducciones);
+    ponerEstado('estado-traducciones', '');
     $('traducciones').hidden = false;
-    pintarEuskera();
+    pintarTraducciones();
   }
 
-  function crearTarjetaEuskera(id) {
+  function crearTarjetaTraduccion(id) {
+    const codigo = idiomaVisto; // El suyo: aunque se cambie de idioma a medias, se guarda en este.
     const [rotulo, castellano, cambiado, duda] = [crear('small'), crear('p', { lang: 'es' }), crear('p', { class: 'p-ha-cambiado' }, 'El castellano ha cambiado.'), crear('p', { class: 'p-duda' })];
     const nombre = `t-${id.replace(/[^\w-]/g, '-')}`;
     const error = crear('p', { class: 'error', id: `error-${nombre}`, hidden: true });
-    const revisado = crear('input', { type: 'checkbox', tabindex: -1, onchange: () => guardarEuskera(id, { revisado: revisado.checked }) });
+    const revisado = crear('input', { type: 'checkbox', tabindex: -1, onchange: () => guardarTraduccion(id, { revisado: revisado.checked }) });
     const campo = crear('textarea', {
-      id: nombre, rows: 1, lang: 'eu', autocomplete: 'off', 'aria-describedby': `castellano-${nombre} error-${nombre} ayuda-euskera`,
+      id: nombre, rows: 1, lang: codigo, autocomplete: 'off', 'aria-describedby': `castellano-${nombre} error-${nombre} ayuda-traducciones`,
       oninput: () => {
         tarjeta.escribiendo = true;
         $('publicar').setAttribute('aria-disabled', 'false'); // Se puede pulsar sin salir antes del campo.
       },
-      onchange: () => guardarEuskera(id),
-      onblur: () => { if (campo.value === textoEuskera(id)?.eu) tarjeta.escribiendo = false; }, // Se ha dejado como estaba.
+      onchange: () => guardarTraduccion(id),
+      onblur: () => { if (campo.value === textoTraducido(id)?.texto) tarjeta.escribiendo = false; }, // Se ha dejado como estaba.
       onkeydown: (e) => {
         if (e.key === 'Escape') {
           tarjeta.escribiendo = false;
           ponerError(error, '', campo);
-          tarjeta.pintar(textoEuskera(id));
+          tarjeta.pintar(textoTraducido(id));
         }
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
-          guardarEuskera(id, { revisado: true });
-          const campos = [...$('secciones-euskera').querySelectorAll('textarea')];
+          guardarTraduccion(id, { revisado: true });
+          const campos = [...$('secciones-traducciones').querySelectorAll('textarea')];
           campos[campos.indexOf(campo) + 1]?.focus();
-        } else if (e.key === 'Enter' && !textoEuskera(id).varias) e.preventDefault(); // Un texto de una línea no lleva saltos.
+        } else if (e.key === 'Enter' && !textoTraducido(id).varias) e.preventDefault(); // Un texto de una línea no lleva saltos.
       },
     });
     castellano.id = `castellano-${nombre}`;
     const nodo = crear('li', { class: 'p-traduccion' },
       crear('div', {}, rotulo, castellano),
       crear('div', {},
-        crear('div', { class: 'campo' }, crear('label', { class: 'oculto', for: nombre }, 'Euskera'), campo, error), cambiado, duda,
+        crear('div', { class: 'campo' }, crear('label', { class: 'oculto', for: nombre }, mayuscula(NOMBRES_IDIOMAS[codigo])), campo, error), cambiado, duda,
         crear('label', { class: 'p-casilla' }, revisado, 'Revisado')));
     const tarjeta = {
-      nodo, escribiendo: false,
+      nodo, codigo, escribiendo: false,
       leer: () => campo.value,
       error: (mensaje) => ponerError(error, mensaje, campo),
       pintar(t) {
         rotulo.textContent = t.rotulo;
         castellano.textContent = t.es;
         campo.maxLength = t.maximo;
-        if (!tarjeta.escribiendo) campo.value = t.eu;
+        if (!tarjeta.escribiendo) campo.value = t.texto;
         revisado.checked = t.revisado;
         revisado.setAttribute('aria-label', `Revisado: ${abreviar(t.es, 60)}`);
         cambiado.hidden = !t.cambiado;
@@ -4144,99 +4167,101 @@
     return tarjeta;
   }
 
-  async function guardarEuskera(id, { revisado } = {}) {
-    const tarjeta = tarjetasEuskera.get(id);
+  async function guardarTraduccion(id, { revisado } = {}) {
+    const tarjeta = tarjetasTraduccion.get(id);
     const escrito = tarjeta.leer();
-    const texto = textoEuskera(id);
-    const otro = escrito !== texto.eu;
+    const texto = textoTraducido(id);
+    const otro = escrito !== texto.texto;
     if (!otro && revisado === undefined) return;
     try {
       await enCola(async () => {
-        const nuevo = await api('PUT', 'euskera', { textos: { [id]: { ...(otro && { eu: escrito }), ...(revisado !== undefined && { revisado }), de: texto.de } } });
+        const nuevo = await api('PUT', `traducciones?idioma=${tarjeta.codigo}`, { textos: { [id]: { ...(otro && { texto: escrito }), ...(revisado !== undefined && { revisado }), de: texto.de } } });
         tarjeta.error('');
         if (tarjeta.leer() === escrito) tarjeta.escribiendo = false; // Si se ha seguido escribiendo, se respeta lo nuevo.
-        recibirEuskera(nuevo);
+        recibirTraducciones(nuevo);
       });
     } catch (error) {
       if (error.estado === 401) return;
-      tarjeta.pintar(textoEuskera(id) ?? texto); // La casilla vuelve a como está guardada.
+      tarjeta.pintar(textoTraducido(id) ?? texto); // La casilla vuelve a como está guardada.
       tarjeta.error(error.message);
-      if (error.estado === 409 && !pendiente.desfasados.length) cargarEuskera(); // Trae el castellano de ahora.
+      if (error.estado === 409 && !pendiente.desfasados.length) cargarTraducciones(); // Trae el castellano de ahora.
     }
   }
 
   // La respuesta trae solo los textos cambiados.
-  function recibirEuskera({ textos, ...resto }) {
+  function recibirTraducciones({ textos, ...resto }) {
+    if (resto.idioma !== idiomaVisto) return;
     const nuevos = new Map(textos.map((t) => [t.id, t]));
-    euskera = { ...resto, textos: euskera.textos.map((t) => nuevos.get(t.id) ?? t) };
-    for (const [id, t] of nuevos) tarjetasEuskera.get(id)?.pintar(t);
-    pintarBarra(euskera);
+    traducciones = { ...resto, textos: traducciones.textos.map((t) => nuevos.get(t.id) ?? t) };
+    for (const [id, t] of nuevos) tarjetasTraduccion.get(id)?.pintar(t);
+    pintarBarra(traducciones);
     pintarCuentas();
   }
 
   // ---- Qué se ve. Al buscar, se busca en todos los grupos. Lo que se revisa con "Solo pendientes" puesto no desaparece hasta
   // volver a filtrar: se perdería el sitio.
-  function aLaVistaEnEuskera() {
+  function traduccionesALaVista() {
     const buscado = sinAcentos($('t-buscar').value.trim());
     const soloPendientes = $('t-pendientes').checked;
-    return euskera.textos.filter((t) => (buscado ? sinAcentos(`${t.es} ${t.eu} ${t.rotulo}`).includes(buscado) : t.grupo === grupoEuskera)
-      && (!soloPendientes || !t.revisado || tarjetasEuskera.get(t.id)?.escribiendo));
+    return traducciones.textos.filter((t) => (buscado ? sinAcentos(`${t.es} ${t.texto} ${t.rotulo}`).includes(buscado) : t.grupo === grupoTraducciones)
+      && (!soloPendientes || !t.revisado || tarjetasTraduccion.get(t.id)?.escribiendo));
   }
 
-  function pintarEuskera() {
+  function pintarTraducciones() {
     const secciones = new Map();
-    for (const t of aLaVistaEnEuskera()) {
+    for (const t of traduccionesALaVista()) {
       const clave = `${t.grupo} ${t.seccion}`;
       if (!secciones.has(clave)) secciones.set(clave, []);
       secciones.get(clave).push(t);
     }
-    const vivos = new Set(euskera.textos.map((t) => t.id));
-    for (const id of tarjetasEuskera.keys()) if (!vivos.has(id)) tarjetasEuskera.delete(id);
+    const vivos = new Set(traducciones.textos.map((t) => t.id));
+    for (const id of tarjetasTraduccion.keys()) if (!vivos.has(id)) tarjetasTraduccion.delete(id);
     for (const t of [...secciones.values()].flat()) {
-      if (!tarjetasEuskera.has(t.id)) tarjetasEuskera.set(t.id, crearTarjetaEuskera(t.id));
-      tarjetasEuskera.get(t.id).pintar(t);
+      if (!tarjetasTraduccion.has(t.id)) tarjetasTraduccion.set(t.id, crearTarjetaTraduccion(t.id));
+      tarjetasTraduccion.get(t.id).pintar(t);
     }
     // Solo se rehace si cambia lo que se ve.
-    const caja = $('secciones-euskera');
+    const caja = $('secciones-traducciones');
     const orden = JSON.stringify([...secciones.values()].map((ts) => ts.map((t) => t.id)));
     if (caja.dataset.orden !== orden || !caja.querySelector('textarea')) {
       caja.dataset.orden = orden;
       caja.replaceChildren(...[...secciones.values()].map((textos, n) => crear('section', { 'aria-labelledby': `titulo-seccion-${n}` },
-        crear('div', { class: 'p-seccion-euskera' },
+        crear('div', { class: 'p-seccion-traducciones' },
           crear('h2', { id: `titulo-seccion-${n}` }, textos[0].seccion),
           crear('span', { class: 'p-secundario', 'data-cuenta': `${textos[0].grupo} ${textos[0].seccion}` }),
           crear('button', { type: 'button', class: 'boton p-borde', onclick: () => revisarSeccion(textos[0]) }, 'Marcar sección como revisada')),
-        crear('ul', { role: 'list' }, ...textos.map((t) => tarjetasEuskera.get(t.id).nodo)))));
+        crear('ul', { role: 'list' }, ...textos.map((t) => tarjetasTraduccion.get(t.id).nodo)))));
     }
-    $('nota-euskera-fuera').hidden = !aLaVistaEnEuskera().some((t) => t.grupo === 'fuera');
+    $('nota-traducciones-fuera').hidden = !traduccionesALaVista().some((t) => t.grupo === 'fuera');
     const hay = secciones.size > 0;
-    $('vacio-euskera').hidden = hay;
-    $('vacio-euskera').textContent = hay ? '' : $('t-buscar').value.trim() ? 'Ningún texto coincide con la búsqueda.'
-      : euskera.textos.some((t) => t.grupo === grupoEuskera) ? 'No queda nada pendiente aquí.' : 'Aquí todavía no hay textos que traducir.';
+    $('vacio-traducciones').hidden = hay;
+    $('vacio-traducciones').textContent = hay ? '' : $('t-buscar').value.trim() ? 'Ningún texto coincide con la búsqueda.'
+      : traducciones.textos.some((t) => t.grupo === grupoTraducciones) ? 'No queda nada pendiente aquí.' : 'Aquí todavía no hay textos que traducir.';
     pintarCuentas();
   }
 
   function pintarCuentas() {
     const contar = (textos) => [textos.filter((t) => t.revisado).length, textos.length];
-    const [hechos, todos] = contar(euskera.textos);
-    $('cuenta-euskera').textContent = `${hechos} de ${todos} revisados`;
-    $('barra-euskera').style.width = `${(hechos * 100) / todos}%`;
-    const caja = $('grupos-euskera');
+    const [hechos, todos] = contar(traducciones.textos);
+    pintarIdiomas();
+    $('cuenta-traducciones').textContent = `${hechos} de ${todos} revisados en ${NOMBRES_IDIOMAS[idiomaVisto]}`;
+    $('barra-traducciones').style.width = `${(hechos * 100) / todos}%`;
+    const caja = $('grupos-traducciones');
     if (!caja.children.length) {
-      caja.append(...GRUPOS_EUSKERA.map(([clave]) => crear('button', { type: 'button', 'data-id': clave, onclick: () => {
-        grupoEuskera = clave;
+      caja.append(...GRUPOS_TRADUCCIONES.map(([clave]) => crear('button', { type: 'button', 'data-id': clave, onclick: () => {
+        grupoTraducciones = clave;
         $('t-buscar').value = '';
-        pintarEuskera();
+        pintarTraducciones();
       } })));
     }
-    GRUPOS_EUSKERA.forEach(([clave, nombre], i) => {
-      const [suyos, total] = contar(euskera.textos.filter((t) => t.grupo === clave));
+    GRUPOS_TRADUCCIONES.forEach(([clave, nombre], i) => {
+      const [suyos, total] = contar(traducciones.textos.filter((t) => t.grupo === clave));
       caja.children[i].textContent = `${nombre} ${suyos}/${total}`;
       caja.children[i].setAttribute('aria-label', `${nombre}, ${suyos} de ${total} revisados`);
-      caja.children[i].setAttribute('aria-pressed', String(!$('t-buscar').value.trim() && clave === grupoEuskera));
+      caja.children[i].setAttribute('aria-pressed', String(!$('t-buscar').value.trim() && clave === grupoTraducciones));
     });
-    for (const nodo of $('secciones-euskera').querySelectorAll('[data-cuenta]')) {
-      const [suyos, total] = contar(euskera.textos.filter((t) => `${t.grupo} ${t.seccion}` === nodo.dataset.cuenta));
+    for (const nodo of $('secciones-traducciones').querySelectorAll('[data-cuenta]')) {
+      const [suyos, total] = contar(traducciones.textos.filter((t) => `${t.grupo} ${t.seccion}` === nodo.dataset.cuenta));
       nodo.textContent = `${suyos} de ${total} revisados`;
       nodo.nextSibling.setAttribute('aria-disabled', String(suyos === total));
     }
@@ -4244,7 +4269,7 @@
 
   // La sección entera, también lo que esté filtrado: se dice cuántos son antes de hacerlo.
   async function revisarSeccion({ grupo, seccion }) {
-    const deSeccion = () => euskera.textos.filter((t) => t.grupo === grupo && t.seccion === seccion && !t.revisado);
+    const deSeccion = () => traducciones.textos.filter((t) => t.grupo === grupo && t.seccion === seccion && !t.revisado);
     if (!deSeccion().length) return avisar(`${seccion}: ya está todo revisado.`);
     const seguro = await confirmar({
       titulo: `Marcar "${seccion}" como revisada`,
@@ -4254,19 +4279,53 @@
     if (!seguro) return;
     try {
       await enCola(async () => {
-        const textos = deSeccion().filter((t) => t.eu && !tarjetasEuskera.get(t.id)?.escribiendo);
-        if (textos.length) recibirEuskera(await api('PUT', 'euskera', { textos: Object.fromEntries(textos.map((t) => [t.id, { revisado: true, de: t.de }])) }));
+        const textos = deSeccion().filter((t) => t.texto && !tarjetasTraduccion.get(t.id)?.escribiendo);
+        if (textos.length) recibirTraducciones(await api('PUT', `traducciones?idioma=${idiomaVisto}`, { textos: Object.fromEntries(textos.map((t) => [t.id, { revisado: true, de: t.de }])) }));
       });
       const quedan = deSeccion().length;
-      avisar(quedan ? `${seccion}: ${plural(quedan, 'texto sigue', 'textos siguen')} sin revisar, porque le falta el euskera o está a medio escribir.` : `${seccion}: revisada.${grupo === 'fuera' ? '' : ' Se guarda en el borrador.'}`);
+      avisar(quedan ? `${seccion}: ${plural(quedan, 'texto sigue', 'textos siguen')} sin revisar, porque le falta la traducción o está a medio escribir.` : `${seccion}: revisada.${grupo === 'fuera' ? '' : ' Se guarda en el borrador.'}`);
     } catch (error) {
       avisarError(error);
-      cargarEuskera();
+      cargarTraducciones();
     }
   }
 
-  $('t-buscar').addEventListener('input', pintarEuskera);
-  $('t-pendientes').addEventListener('change', pintarEuskera);
+  // ---- Qué idioma se revisa. Lo que está a medio escribir se guarda antes de cambiar; si no se puede, no se cambia.
+  $('idiomas-panel').append(...TRADUCIDOS.map((codigo) => crear('label', {},
+    crear('input', { type: 'radio', name: 'idioma-panel', value: codigo, checked: codigo === idiomaVisto, onchange: () => elegirIdioma(codigo) }),
+    crear('span', {}, mayuscula(NOMBRES_IDIOMAS[codigo]), crear('small')))));
+  function pintarIdiomas() {
+    for (const opcion of $('idiomas-panel').querySelectorAll('input')) {
+      const { total, revisados } = cuentaDe(opcion.value);
+      opcion.checked = opcion.value === idiomaVisto;
+      opcion.setAttribute('aria-label', `${mayuscula(NOMBRES_IDIOMAS[opcion.value])}, ${revisados} de ${total} revisados`);
+      opcion.nextSibling.querySelector('small').textContent = `${revisados}/${total}`;
+    }
+    $('rotulo-buscar').textContent = `Buscar en castellano o en ${NOMBRES_IDIOMAS[idiomaVisto]}`;
+    $('idioma-apagado').hidden = cuentaDe(idiomaVisto).encendido;
+    $('idioma-apagado').textContent = `El ${NOMBRES_IDIOMAS[idiomaVisto]} está apagado: no se ve en la web. Se enciende en Ajustes.`;
+  }
+  async function elegirIdioma(codigo) {
+    const anterior = idiomaVisto;
+    await cola;
+    if (traduccionSinGuardar()) {
+      pintarIdiomas();
+      avisar(`Hay un texto en ${NOMBRES_IDIOMAS[anterior]} sin guardar. Corrígelo antes de cambiar de idioma.`);
+      return;
+    }
+    idiomaVisto = codigo;
+    try {
+      const nuevas = await enCola(pedirTraducciones);
+      if (idiomaVisto === codigo) aplicarTraducciones(nuevas, { todas: true }); // Quizá ya se ha elegido otro.
+    } catch (error) {
+      idiomaVisto = anterior;
+      pintarIdiomas();
+      avisarError(error);
+    }
+  }
+
+  $('t-buscar').addEventListener('input', pintarTraducciones);
+  $('t-pendientes').addEventListener('change', pintarTraducciones);
 
   // ---------- Arranque ----------
   (async () => {

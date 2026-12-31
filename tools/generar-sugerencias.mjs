@@ -6,7 +6,7 @@ import { htmlPlato } from './generar-carta.mjs';
 import { validarPublicos } from './lib/ajustes.mjs';
 import { ahoraEnElBar } from './lib/fechas.mjs';
 import { ponerOQuitar } from './lib/html.mjs';
-import { CASTELLANO, crearIdioma } from './lib/idiomas.mjs';
+import { CASTELLANO, idiomasDeLaWeb } from './lib/idiomas.mjs';
 import { vigentes } from './lib/sugerencias.mjs';
 
 const EN_PORTADA = 3; // Las demás, en la carta.
@@ -54,8 +54,7 @@ export function conSugerencias(html, pagina, sugerencias, hoy, i = CASTELLANO) {
 // enviar-pendientes.mjs. Devuelve si ha cambiado alguna.
 export function ponerSugerenciasAlDia(almacen, instante = new Date()) {
   const sugerencias = almacen.leerSugerencias();
-  const conOtros = validarPublicos(almacen.leerAjustes()).idiomas.euskera;
-  const idiomas = conOtros ? [CASTELLANO, crearIdioma('eu', { correcciones: almacen.leerEuskera().textos })] : [CASTELLANO];
+  const idiomas = idiomasDeLaWeb(validarPublicos(almacen.leerAjustes()), almacen.leerTraducciones().textos);
   const { fecha } = ahoraEnElBar(instante);
   // Primero se escriben todas en memoria: si una falla, no se toca ninguna.
   const cambiadas = idiomas.flatMap((i) => Object.keys(PAGINAS).flatMap((pagina) => {

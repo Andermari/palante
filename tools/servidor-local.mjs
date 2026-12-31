@@ -21,7 +21,6 @@ import {
 } from './lib/ajustes.mjs';
 import { crearAlmacen } from './lib/almacen.mjs';
 import { conSitioNuevo, vistaTelegram } from './lib/avisos.mjs';
-import { soloEs } from './lib/bilingue.mjs';
 import {
   anadirPlato, cambiarAlergenos, cartaSinFotos, contarCambios, describirFotoDeSecciones, eliminarPlato, modificarPlato, ponerFoto,
   seccionesDistintas, usaFoto, vistaPanel,
@@ -49,7 +48,8 @@ import {
   MINIATURA, ordenarFotos, quitarFoto, revisarFichero, subidasSinPublicar, vistaGaleria,
 } from './lib/galeria.mjs';
 import { comprobarMes, loPendiente, resumenMes, verEsperas, verServicio } from './lib/hoy.mjs';
-import { CASTELLANO, crearIdioma, errorWeb, mensajeEn } from './lib/idiomas.mjs';
+import { CASTELLANO, errorWeb, idiomasDeLaWeb, mensajeEn } from './lib/idiomas.mjs';
+import { carpetaDe, encendidosEn, nombreIdioma, TRADUCCIONES } from './lib/idiomas/lista.mjs';
 import { buscarMensaje, contarSinLeer, marcarMensaje, nuevoMensaje, verMensajes } from './lib/mensajes.mjs';
 import { faltaParaQr } from './lib/mesas.mjs';
 import {
@@ -73,7 +73,8 @@ import { API_OFICIAL, crearAvisos } from './lib/telegram.mjs';
 import {
   cambiarBloque, cambiarPresentacion, textosCambiados, textosSinFotos, textosUsanFoto,
 } from './lib/textos.mjs';
-import { contarPendientes, otroEuskera, traducir, verTraducciones } from './lib/traducciones.mjs';
+import { soloEs } from './lib/traducible.mjs';
+import { contarRevisados, otraTraduccion, traducir, verTraducciones } from './lib/traducciones.mjs';
 import { separarTrampas } from './lib/trampas.mjs';
 import { exigirCampos } from './lib/validar.mjs';
 import { crearPublicacion } from './publicar.mjs';
@@ -168,7 +169,7 @@ function cerrarSesion({ req, res }) {
 // ---------- Lo publicado y su borrador ----------
 // Las seis partes de la web que pasan por Publicar, cada una con su borrador: publicar.mjs.
 const {
-  TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoEuskera, verPendientes, publicar, publicarSiToca,
+  TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoTraducciones, verPendientes, publicar, publicarSiToca,
 } = crearPublicacion(almacen);
 
 // ---------- Ajustes ----------
@@ -179,7 +180,7 @@ const verAjustes = () => {
   const { borrador, publicado } = leerAjustes();
   return {
     ...verPendientes(), cambiados: ajustesCambiados(borrador, publicado), ...borrador, ...verPrivados(),
-    euskera_pendientes: contarPendientes(paraTraducir(), contextoEuskera()), // Para avisar al encenderlo.
+    traducciones: contarTraducidos(), // De cada idioma, lo que falta por revisar: para avisar al encenderlo.
     falta_legal: faltaEnLegal(borrador.legal), // Sin eso no hay página de aviso legal.
     falta_qr: faltaParaQr(leerPrivados().mesas),
   };
@@ -219,13 +220,13 @@ const verTextos = () => {
   return {
     ...verPendientes(),
     cambiados: textosCambiados(borrador, publicado),
-    // El panel escribe en castellano; el euskera va aparte, en su pestaña. "foto" es el id en la galería.
+    // El panel escribe en castellano; las traducciones van aparte, en su pestaña. "foto" es el id en la galería.
     ...soloEs({ presentacion: borrador.presentacion, bloques: borrador.bloques.map((b, i) => ({ ...b, ...fotos[i] })) }),
   };
 };
 
 const ponerTextos = (nuevos, publicado) =>
-  guardarParte('textos', textosCambiados(nuevos, publicado).length || otroEuskera('textos', nuevos, publicado) ? nuevos : null);
+  guardarParte('textos', textosCambiados(nuevos, publicado).length || otraTraduccion('textos', nuevos, publicado) ? nuevos : null);
 
 function guardarTextos(cambiar) {
   const { borrador, publicado } = leerTextos();
@@ -266,7 +267,7 @@ const verPaginas = () => {
 };
 
 const ponerPaginas = (nuevas, publicado) =>
-  guardarParte('paginas', paginasCambiadas(nuevas, publicado).length || otroEuskera('paginas', nuevas, publicado) ? nuevas : null);
+  guardarParte('paginas', paginasCambiadas(nuevas, publicado).length || otraTraduccion('paginas', nuevas, publicado) ? nuevas : null);
 
 // La página entera, con su lista en orden. Encenderla sin lo mínimo da un error que dice qué falta.
 function guardarPagina({ id: clave, datos }) {
@@ -300,7 +301,7 @@ const fotoEnUso = (ruta) => usaFoto(leerCarta().borrador, ruta) || textosUsanFot
 function guardarGaleria(galeria) {
   const { publicado } = leerGaleria();
   const nuevas = subidasSinPublicar(galeria, publicado);
-  if (contarCambiosGaleria(galeria, publicado).total || nuevas.some(fotoEnUso) || otroEuskera('galeria', galeria, publicado)) {
+  if (contarCambiosGaleria(galeria, publicado).total || nuevas.some(fotoEnUso) || otraTraduccion('galeria', galeria, publicado)) {
     guardarParte('galeria', galeria);
   } else {
     guardarParte('galeria', null);
@@ -461,7 +462,7 @@ const leerCarta = () => leerParte('carta');
 
 function guardarCarta(carta) {
   const { publicado } = leerCarta();
-  const hayCambios = contarCambios(carta, publicado).total || seccionesDistintas(carta, publicado) || otroEuskera('carta', carta, publicado);
+  const hayCambios = contarCambios(carta, publicado).total || seccionesDistintas(carta, publicado) || otraTraduccion('carta', carta, publicado);
   guardarParte('carta', hayCambios ? carta : null);
   return verCarta();
 }
@@ -515,38 +516,53 @@ const volverAOfrecer = ({ id }) => ({ id, ...guardarSugerencias(repetirSugerenci
 const dejarDeOfrecer = ({ id }) => guardarSugerencias(retirarSugerencia(almacen.leerSugerencias(), id, new Date()));
 const olvidarSugerencia = ({ id }) => guardarSugerencias(borrarSugerencia(almacen.leerSugerencias(), id));
 
-// ---------- Euskera ----------
-const verEuskera = () => ({
-  ...verPendientes(),
-  encendido: ajustesPublicados().idiomas.euskera,
-  textos: verTraducciones(paraTraducir(), contextoEuskera()),
+// ---------- Traducciones ----------
+// Una lista, para pintar los idiomas en su orden: [{ codigo, nombre, encendido, total, revisados }].
+function contarTraducidos() {
+  const cuentas = contarRevisados(paraTraducir(), contextoTraducciones());
+  const { idiomas } = ajustesPublicados();
+  return TRADUCCIONES.map((codigo) => ({ codigo, nombre: nombreIdioma(codigo), encendido: idiomas[codigo], ...cuentas[codigo] }));
+}
+// El panel trabaja un idioma cada vez: lo dice con "?idioma=fr".
+function idiomaPedido(consulta) {
+  const codigo = consulta.get('idioma') ?? TRADUCCIONES[0];
+  if (!TRADUCCIONES.includes(codigo)) throw new ErrorDatos('La web no se traduce a ese idioma.', { estado: 404 });
+  return codigo;
+}
+const enTraduccion = (codigo) => ({
+  ...verPendientes(), idioma: codigo, idiomas: contarTraducidos(), textos: verTraducciones(codigo, paraTraducir(), contextoTraducciones()),
 });
+const verIdioma = ({ consulta }) => enTraduccion(idiomaPedido(consulta));
 
+const ordenadas = ({ textos }) => Object.entries(textos).sort(([a], [b]) => (a < b ? -1 : 1));
 const PONER = {
   carta: guardarCarta,
   galeria: guardarGaleria,
   textos: (nuevos) => ponerTextos(nuevos, leerTextos().publicado),
   paginas: (nuevas) => ponerPaginas(nuevas, leerPropias().publicado),
-  euskera: (nuevo) => guardarParte('euskera', JSON.stringify(nuevo) === JSON.stringify(leerParte('euskera').publicado) ? null : nuevo),
+  traducciones(nuevas) {
+    const igual = JSON.stringify(ordenadas(nuevas)) === JSON.stringify(ordenadas(leerParte('traducciones').publicado));
+    guardarParte('traducciones', igual ? null : nuevas);
+  },
 };
 // Un texto de foto puede estar en varias partes: antes de escribir ninguna se mira que todas se puedan cambiar. Contesta solo con
 // los textos cambiados: el panel tiene los demás.
-function guardarTraducciones({ datos }) {
+function guardarTraducciones({ consulta, datos }) {
+  const codigo = idiomaPedido(consulta);
   exigirCampos(datos, ['textos']);
-  const nuevas = traducir(paraTraducir(), contextoEuskera(), datos.textos);
+  const nuevas = traducir(codigo, paraTraducir(), contextoTraducciones(), datos.textos);
   const { sugerencias, ...deBorrador } = nuevas;
   Object.keys(deBorrador).forEach(exigirVigente);
   for (const [parte, contenido] of Object.entries(deBorrador)) PONER[parte](contenido);
   if (sugerencias) guardarSugerencias(almacen.leerSugerencias().map((s) => sugerencias.find((x) => x.id === s.id) ?? s));
-  const { textos, ...vista } = verEuskera();
+  const { textos, ...vista } = enTraduccion(codigo);
   return { ...vista, textos: textos.filter((t) => Object.hasOwn(datos.textos, t.id)) };
 }
 
-// Con el euskera apagado, todo va en castellano. El idioma de quien usa la web lo dicen las páginas de eu/ con "?idioma=eu".
-function idiomaPublicado(codigo) {
-  if (codigo !== 'eu' || !ajustesPublicados().idiomas.euskera) return CASTELLANO;
-  return crearIdioma('eu', { correcciones: leerParte('euskera').publicado.textos });
-}
+// Un idioma apagado es como si no existiera: todo va en castellano. El de quien usa la web lo dicen las páginas de cada carpeta con
+// "?idioma=eu".
+const idiomaPublicado = (codigo) =>
+  idiomasDeLaWeb(ajustesPublicados(), leerParte('traducciones').publicado.textos).find((i) => i.codigo === codigo) ?? CASTELLANO;
 const idiomaDeLaWeb = (consulta) => idiomaPublicado(consulta.get('idioma'));
 
 // ---------- Reservas ----------
@@ -589,7 +605,7 @@ const responderServicio = (fecha, servicio) => {
   const reservas = leerReservas();
   return {
     ...servicioConNotas(reservas, leerContexto(), fecha, servicio),
-    euskera: ajustesPublicados().idiomas.euskera, // Con él encendido se elige en qué idioma se escribe a cada cliente.
+    idiomas: encendidosEn(ajustesPublicados()), // En qué idiomas se puede escribir a cada cliente.
     // Para decirle al gerente si el cliente recibirá un email con su respuesta.
     emails: {
       aceptada: correo.estaActivo('reserva_confirmada'),
@@ -823,7 +839,7 @@ function borrarMensaje({ id }) {
 // ---------- QR de las mesas ----------
 // Con la sesión abierta y sin guardarla en web/: no es una página pública.
 function verHojaMesas({ res }) {
-  const html = htmlHojaMesas(leerPrivados().mesas, ajustesPublicados(), leerParte('euskera').publicado.textos);
+  const html = htmlHojaMesas(leerPrivados().mesas, ajustesPublicados(), leerParte('traducciones').publicado.textos);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Content-Security-Policy', POLITICA_PANEL);
   res.end(html);
@@ -1122,7 +1138,7 @@ const RUTAS = [
   ['DELETE', /^\/api\/publicacion$/, cancelarPublicacion],
   ['DELETE', /^\/api\/publicacion\/ultima$/, olvidarUltima],
   ['POST', /^\/api\/carta\/descartar$/, descartar, { sinCuerpo: true }],
-  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|euskera)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
+  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|traducciones)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
   ['POST', /^\/api\/platos$/, crearPlato],
   ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato],
   ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
@@ -1140,8 +1156,8 @@ const RUTAS = [
   ['DELETE', /^\/api\/galeria\/fotos\/(.+)$/, borrarFoto],
   ['PUT', /^\/api\/galeria\/orden$/, cambiarOrden],
   ['GET', /^\/api\/ajustes$/, verAjustes],
-  ['GET', /^\/api\/euskera$/, verEuskera],
-  ['PUT', /^\/api\/euskera$/, guardarTraducciones],
+  ['GET', /^\/api\/traducciones$/, verIdioma],
+  ['PUT', /^\/api\/traducciones$/, guardarTraducciones],
   ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|legal|avisos|reservas|telegram|mesas)$/, cambiarAjustes],
   ['GET', /^\/api\/mesas\/hoja$/, verHojaMesas],
   ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { sinCuerpo: true }],
@@ -1355,16 +1371,16 @@ function servirFichero(req, res, ruta, busqueda) {
     destino = null;
   }
   if (!destino || destino.carpeta) {
-    // Con el euskera apagado, los enlaces de los emails que ya se enviaron en euskera siguen valiendo en castellano.
-    const enlace = /^\/eu\/((?:cancelar|baja)\.html)$/.exec(ruta);
-    if (enlace) {
+    // Con un idioma apagado, los enlaces de los emails que ya se enviaron en él siguen valiendo en castellano.
+    const enlace = /^\/([a-z]{2})\/((?:cancelar|baja)\.html)$/.exec(ruta);
+    if (enlace && TRADUCCIONES.includes(enlace[1])) {
       res.setHeader('Referrer-Policy', 'no-referrer');
-      res.writeHead(302, { Location: `/${enlace[1]}${busqueda}` }).end();
+      res.writeHead(302, { Location: `/${enlace[2]}${busqueda}` }).end();
       return;
     }
     res.statusCode = 404;
-    const suya = localizar('/eu/404.html');
-    destino = { real: suya && ruta.startsWith('/eu/') ? suya.real : join(WEB, '404.html'), partes: [] };
+    const suya = TRADUCCIONES.map((codigo) => `/${carpetaDe(codigo)}`).find((carpeta) => ruta.startsWith(carpeta));
+    destino = { real: (suya && localizar(`${suya}404.html`)?.real) ?? join(WEB, '404.html'), partes: [] };
   }
   const contenido = readFileSync(destino.real);
   res.setHeader('Content-Type', TIPOS[extname(destino.real).toLowerCase()] ?? 'application/octet-stream');
@@ -1372,7 +1388,7 @@ function servirFichero(req, res, ruta, busqueda) {
   res.setHeader('Cache-Control', 'no-cache'); // Siempre la última versión: se está enseñando y cambiando.
   const [primera, segunda] = destino.partes.map((p) => p.toLowerCase());
   if (primera === 'panel') res.setHeader('Content-Security-Policy', POLITICA_PANEL);
-  if (CON_CODIGO.includes(primera === 'eu' ? segunda : primera)) {
+  if (CON_CODIGO.includes(TRADUCCIONES.includes(primera) ? segunda : primera)) {
     res.setHeader('Content-Security-Policy', POLITICA_CON_CODIGO);
     res.setHeader('Referrer-Policy', 'no-referrer');
   }

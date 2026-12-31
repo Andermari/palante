@@ -1,7 +1,7 @@
 // Escribe la hoja con los códigos QR de las mesas, para imprimirla en A4 y recortar las tarjetas. No es una página de la web: la
 // pide el panel, con la sesión abierta, y no se guarda en ningún fichero.
 import { escapar } from './lib/html.mjs';
-import { CASTELLANO, crearIdioma } from './lib/idiomas.mjs';
+import { idiomasDeLaWeb } from './lib/idiomas.mjs';
 import { tarjetasDeMesas } from './lib/mesas.mjs';
 import { htmlFuente } from './lib/piezas.mjs';
 import { codificarQr, MARGEN, trazoQr } from './lib/qr.mjs';
@@ -44,10 +44,14 @@ const htmlTarjeta = ({ numero, nombre, url }, bar, idiomas) => {
   ].join('\n');
 };
 
-// "ajustes", los publicados: de ahí salen el nombre del bar y si el euskera está encendido. "correcciones", el euskera que ha cambiado el bar.
+// La tarjeta es pequeña: aunque la web tenga más idiomas, el rótulo va en castellano y, si está encendido, en euskera. Quien prefiera
+// otro lo elige en la carta, con el desplegable, que conserva la mesa.
+const EN_LA_TARJETA = ['es', 'eu'];
+
+// "ajustes", los publicados: de ahí salen el nombre del bar y los idiomas encendidos. "correcciones", las traducciones que ha cambiado el bar.
 export function htmlHojaMesas(mesas, ajustes, correcciones = {}) {
   const tarjetas = tarjetasDeMesas(mesas);
-  const idiomas = ajustes.idiomas.euskera ? [CASTELLANO, crearIdioma('eu', { correcciones })] : [CASTELLANO];
+  const idiomas = idiomasDeLaWeb(ajustes, correcciones).filter((i) => EN_LA_TARJETA.includes(i.codigo));
   const porHoja = COLUMNAS * FILAS;
   const hojas = Array.from({ length: Math.ceil(tarjetas.length / porHoja) }, (_, n) => tarjetas.slice(n * porHoja, (n + 1) * porHoja));
   return `<!doctype html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- metadatos:inicio -->
+  <title>Cancel your booking | El Palante</title>
+  <link rel="alternate" hreflang="es" href="https://www.elpalante.example/cancelar.html">
+  <link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/cancelar.html">
+  <link rel="alternate" hreflang="en" href="https://www.elpalante.example/en/cancelar.html">
+  <link rel="alternate" hreflang="fr" href="https://www.elpalante.example/fr/cancelar.html">
+  <link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/cancelar.html">
+  <!-- metadatos:fin -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light only">
+  <!-- La dirección de esta página lleva un código secreto. Por eso no carga nada de otras webs
+       y no dice de dónde viene quien sale por un enlace. -->
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="../icons/favicon.ico">
+  <link rel="stylesheet" href="../css/styles.css">
+  <script src="js/textos.js" defer></script>
+  <script src="../js/comun.js" defer></script>
+  <script src="../js/enlace.js" defer></script>
+  <script src="../js/cancelar.js" defer></script>
+</head>
+<body class="fuente-propia">
+  <a class="saltar" href="#contenido">Skip to content</a>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <!-- marca:inicio -->
+      <a class="marca" href="index.html"><img src="../img/logo.png" alt="" width="336" height="214" decoding="async">El Palante</a>
+      <!-- marca:fin -->
+      <button class="menu-boton" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navegacion">
+        <svg class="abrir" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="cerrar" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <nav class="navegacion" id="navegacion" aria-label="Main">
+        <ul role="list">
+          <li class="solo-movil"><a href="index.html"><span>Home</span></a></li>
+          <li><a href="carta.html"><span>Menu</span></a></li>
+          <li><a href="galeria.html"><span>Gallery</span></a></li>
+          <li><a href="sobre-nosotros.html"><span>About us</span></a></li>
+          <li class="solo-movil"><a href="contacto.html"><span>Contact</span></a></li>
+          <li><a class="reservar" href="reservar.html">Book<span class="completa"> a table</span></a></li>
+        </ul>
+      </nav>
+      <details class="idiomas">
+        <summary><span class="oculto">Language, English</span><span aria-hidden="true">EN</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <ul role="list">
+          <li><a href="../cancelar.html" lang="es" hreflang="es" rel="alternate">Castellano</a></li>
+          <li><a href="../eu/cancelar.html" lang="eu" hreflang="eu" rel="alternate">Euskara</a></li>
+          <li><a href="../en/cancelar.html" lang="en" hreflang="en" aria-current="true">English</a></li>
+          <li><a href="../fr/cancelar.html" lang="fr" hreflang="fr" rel="alternate">Français</a></li>
+        </ul>
+      </details>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <div class="gestion contenedor">
+        <h1>Cancel your booking</h1>
+        <!-- sin-javascript:inicio -->
+        <noscript><p class="aviso">This page needs JavaScript. If you cannot turn it on, call us on <a href="tel:+34625735403">+34 625 735 403</a>.</p></noscript>
+        <!-- sin-javascript:fin -->
+        <p class="entradilla" id="estado" role="status" tabindex="-1"></p>
+        <dl class="ficha" id="ficha" hidden>
+          <div><dt>Name</dt><dd id="f-nombre"></dd></div>
+          <div><dt>Day</dt><dd id="f-dia"></dd></div>
+          <div><dt>Time</dt><dd id="f-hora"></dd></div>
+          <div><dt>People</dt><dd id="f-comensales"></dd></div>
+        </dl>
+        <a class="enlace" id="calendario" href="../calendario.ics" hidden>Add to calendar</a>
+        <button class="boton boton-negro" type="button" id="accion" hidden>Cancel the booking</button>
+        <!-- llamanos:inicio -->
+        <p id="llamar" hidden>Call us on <a href="tel:+34625735403">+34 625 735 403</a>.</p>
+        <!-- llamanos:fin -->
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <!-- pie:inicio -->
+      <address>
+        <div><strong>El Palante</strong> · Pje. Aitzbitarte, 4, 20100 Errenteria</div>
+        <a href="tel:+34625735403">+34 625 735 403</a>
+        <a href="mailto:barflores530@gmail.com">barflores530@gmail.com</a>
+      </address>
+      <!-- pie:fin -->
+      <nav class="pie-enlaces" aria-label="Footer">
+        <a href="index.html">Home</a>
+        <a href="carta.html">Menu</a>
+        <a href="galeria.html">Gallery</a>
+        <a href="sobre-nosotros.html">About us</a>
+        <a href="contacto.html">Contact</a>
+        <a href="reservar.html">Book</a>
+        <span class="pie-legal"><a href="cookies.html">Cookies</a></span>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

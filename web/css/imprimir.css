@@ -21,6 +21,7 @@
 .barra-secciones a[aria-current] { color: var(--texto); border-bottom-color: var(--texto); }
 .barra-secciones a:focus-visible { outline-offset: -2px; }
 .barra .idiomas { margin-left: 0; margin-right: 0; }
+@media (max-width: 899.98px) { .barra-nombre, .barra .idiomas { order: -1; } } /* Con el nombre, en la primera línea: el desplegable no se sale. */
 @media (scripting: none) { .barra .boton { display: none; } }
 
 /* ---------- Hoja ---------- */

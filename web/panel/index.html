@@ -69,7 +69,7 @@
         <a href="#paginas"><svg class="p-icono" aria-hidden="true"><use href="#i-pagina"/></svg>Páginas</a>
         <a href="#textos"><svg class="p-icono" aria-hidden="true"><use href="#i-editar"/></svg>Textos</a>
         <a href="#emails"><svg class="p-icono" aria-hidden="true"><use href="#i-email"/></svg>Emails</a>
-        <a href="#euskera"><svg class="p-icono" aria-hidden="true"><use href="#i-idioma"/></svg>Euskera</a>
+        <a href="#idiomas"><svg class="p-icono" aria-hidden="true"><use href="#i-idioma"/></svg>Idiomas</a>
         <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
       </nav>
       <div class="p-salidas">
@@ -232,7 +232,7 @@
               <ul class="p-filas" id="sugerencias-anteriores" role="list" aria-label="Sugerencias anteriores"></ul>
               <button class="p-ver-mas" type="button" id="mas-anteriores">Ver todas</button>
             </div>
-            <p class="p-secundario">Su euskera se escribe en la pestaña Euskera y también vale al guardar.</p>
+            <p class="p-secundario">Sus traducciones se escriben en la pestaña Idiomas y también valen al guardar.</p>
           </div>
         </section>
         <!-- Los alérgenos de muchos platos a la vez. La tabla la pinta panel.js. -->
@@ -376,6 +376,8 @@
               <div class="opciones">
                 <label><input type="radio" name="idioma" value="es"><span>Castellano</span></label>
                 <label><input type="radio" name="idioma" value="eu"><span>Euskera</span></label>
+                <label><input type="radio" name="idioma" value="en"><span>Inglés</span></label>
+                <label><input type="radio" name="idioma" value="fr"><span>Francés</span></label>
               </div>
             </fieldset>
             <p class="p-secundario" id="m-nota-pendiente"></p>
@@ -703,33 +705,38 @@
       </div>
     </main>
 
-    <!-- Euskera: los textos los pinta panel.js, agrupados por secciones. -->
-    <main class="p-vista" id="vista-euskera" hidden>
+    <!-- Idiomas: se trabaja uno cada vez. El selector y los textos los pinta panel.js, agrupados por secciones. -->
+    <main class="p-vista" id="vista-idiomas" hidden>
       <div class="p-principal">
         <div class="p-cabecera">
           <div>
-            <h1>Euskera</h1>
-            <p class="p-secundario">La traducción es un borrador: repásala y marca "Revisado" en lo que esté bien. Se guarda sola y se ve en la web al pulsar Publicar, si la versión en euskera está encendida en Ajustes.</p>
+            <h1>Idiomas</h1>
+            <p class="p-secundario">Las traducciones son borradores: repásalas y marca "Revisado" en lo que esté bien. Se guardan solas y se ven en la web al pulsar Publicar, si ese idioma está encendido en Ajustes.</p>
           </div>
         </div>
-        <p class="p-estado" id="estado-euskera" role="status"></p>
-        <div class="p-euskera" id="traducciones" hidden>
-          <div class="p-cuenta-euskera">
-            <p id="cuenta-euskera"></p>
-            <div class="p-barra" aria-hidden="true"><span id="barra-euskera"></span></div>
+        <p class="p-estado" id="estado-traducciones" role="status"></p>
+        <div class="p-traducciones" id="traducciones" hidden>
+          <fieldset class="campo">
+            <legend>Idioma que quieres revisar</legend>
+            <div class="opciones" id="idiomas-panel"></div>
+          </fieldset>
+          <div class="p-cuenta-traducciones">
+            <p id="cuenta-traducciones"></p>
+            <p class="p-secundario" id="idioma-apagado" hidden></p>
+            <div class="p-barra" aria-hidden="true"><span id="barra-traducciones"></span></div>
           </div>
-          <div class="p-buscar-euskera">
+          <div class="p-buscar-traducciones">
             <div class="campo">
-              <label for="t-buscar">Buscar en castellano o en euskera</label>
+              <label for="t-buscar" id="rotulo-buscar"></label>
               <input type="search" id="t-buscar" autocomplete="off">
             </div>
             <label class="p-casilla"><input type="checkbox" id="t-pendientes">Solo pendientes</label>
           </div>
-          <div class="p-chips" id="grupos-euskera" role="group" aria-label="Qué textos ver"></div>
-          <p class="p-secundario" id="ayuda-euskera">Con el tabulador pasas al siguiente texto. Control + Intro lo marca como revisado y pasa al siguiente.</p>
-          <p class="p-aviso-demo" id="nota-euskera-fuera" hidden>El euskera de las sugerencias fuera de carta vale al guardar, sin pulsar Publicar.</p>
-          <p class="p-secundario" id="vacio-euskera" role="status" hidden></p>
-          <fieldset class="p-conjunto" id="secciones-euskera" aria-label="Textos"></fieldset>
+          <div class="p-chips" id="grupos-traducciones" role="group" aria-label="Qué textos ver"></div>
+          <p class="p-secundario" id="ayuda-traducciones">Con el tabulador pasas al siguiente texto. Control + Intro lo marca como revisado y pasa al siguiente.</p>
+          <p class="p-aviso-demo" id="nota-traducciones-fuera" hidden>La traducción de las sugerencias fuera de carta vale al guardar, sin pulsar Publicar.</p>
+          <p class="p-secundario" id="vacio-traducciones" role="status" hidden></p>
+          <fieldset class="p-conjunto" id="secciones-traducciones" aria-label="Textos"></fieldset>
         </div>
       </div>
     </main>
@@ -913,9 +920,8 @@
                 <h2 id="titulo-idiomas">Idiomas</h2>
                 <p class="p-secundario">Cambia al pulsar Publicar.</p>
               </div>
-              <label class="p-interruptor">Versión en euskera en la web<input type="checkbox" role="switch" name="euskera" aria-describedby="nota-idiomas"></label>
-              <p class="p-secundario" id="nota-idiomas">Añade "ES / EU" en la cabecera y todas las páginas en euskera. A quien reserve en euskera se le escribe en euskera.</p>
-              <p class="p-secundario" id="pendientes-idiomas"></p>
+              <p class="p-secundario" id="nota-idiomas">El castellano está siempre. Cada idioma que enciendas añade todas sus páginas y una línea en el desplegable de la cabecera. A quien reserve en un idioma se le escribe en él.</p>
+              <div id="interruptores-idiomas"></div>
               <p class="error" id="error-a-idiomas" role="alert" hidden></p>
               <button class="boton p-negro" type="submit">Guardar</button>
             </form>

@@ -1,5 +1,5 @@
 // Fechas y horas del bar. Siempre en hora de Madrid, esté donde esté el ordenador o el servidor.
-// Las fechas de la web en euskera las escribe idiomas.mjs.
+// Las fechas de la web en otros idiomas las escribe idiomas.mjs.
 import { CASTELLANO } from './idiomas.mjs';
 
 const ZONA = 'Europe/Madrid';

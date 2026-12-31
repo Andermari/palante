@@ -2,7 +2,8 @@
 // En todos, "i" es el idioma de la página (idiomas.mjs).
 import { agruparHorario, direccionCompleta, direccionCorta, faltaEnLegal } from './ajustes.mjs';
 import { DOMINIO, escapar } from './html.mjs';
-import { crearIdioma, porAncho } from './idiomas.mjs';
+import { porAncho } from './idiomas.mjs';
+import { BASE, carpetaDe, IDIOMAS } from './idiomas/lista.mjs';
 
 export const enlaceTelefono = (telefono) => `tel:${telefono.replace(/ /g, '')}`;
 export const htmlTelefono = (telefono) => `<a href="${enlaceTelefono(telefono)}">${escapar(telefono)}</a>`;
@@ -10,13 +11,11 @@ export const htmlTelefono = (telefono) => `<a href="${enlaceTelefono(telefono)}"
 // ---------- Metadatos: título, descripción y tarjeta para redes sociales ----------
 export const fotoBarra = (i) => ({ ruta: 'img/galeria/11.jpg', ancho: 1600, alto: 1204, alt: i.t('portada.foto_barra') });
 
-const LOCALES = { es: 'es_ES', eu: 'eu_ES' };
-const TODOS = Object.keys(LOCALES).map((codigo) => crearIdioma(codigo));
-
-// Con la web en los dos idiomas, cada página dice cuál es su gemela. Quien no tenga ninguno de los dos, a la castellana.
-export const alternativas = (ruta) => [...TODOS.map((i) => [i.codigo, i.url(ruta)]), ['x-default', TODOS[0].url(ruta)]];
-export const htmlAlternativas = (i, ruta) => (i.conOtros
-  ? alternativas(ruta).map(([idioma, url]) => `  <link rel="alternate" hreflang="${idioma}" href="${url}">`) : []);
+// Con la web en más de un idioma, cada página dice cuáles son sus gemelas. Quien no tenga ninguno de ellos, a la castellana.
+export const alternativas = (ruta, encendidos) =>
+  [...encendidos.map((codigo) => [codigo, codigo]), ['x-default', BASE]].map(([para, codigo]) => [para, `${DOMINIO}/${carpetaDe(codigo)}${ruta}`]);
+export const htmlAlternativas = (i, ruta) => (i.encendidos.length > 1
+  ? alternativas(ruta, i.encendidos).map(([idioma, url]) => `  <link rel="alternate" hreflang="${idioma}" href="${url}">`) : []);
 
 export function htmlMetadatos({ bar }, { ruta, titulo, descripcion, foto }, i) {
   const meta = (atributo, nombre, valor) => `  <meta ${atributo}="${nombre}" content="${escapar(valor)}">`;
@@ -30,8 +29,8 @@ export function htmlMetadatos({ bar }, { ruta, titulo, descripcion, foto }, i) {
     '',
     meta('property', 'og:type', 'website'),
     meta('property', 'og:site_name', bar.nombre),
-    meta('property', 'og:locale', LOCALES[i.codigo]),
-    ...(i.conOtros ? TODOS.filter((otro) => otro.codigo !== i.codigo).map((otro) => meta('property', 'og:locale:alternate', LOCALES[otro.codigo])) : []),
+    meta('property', 'og:locale', IDIOMAS[i.codigo].locale),
+    ...i.encendidos.filter((codigo) => codigo !== i.codigo).map((codigo) => meta('property', 'og:locale:alternate', IDIOMAS[codigo].locale)),
     meta('property', 'og:url', url),
     meta('property', 'og:title', titulo),
     meta('property', 'og:description', descripcion),
@@ -80,17 +79,25 @@ const ICONO_LUGAR = icono('<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 
 const ICONO_TELEFONO = icono('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>');
 const ICONO_EMAIL = icono('<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>');
 
-// Enlace a la misma página en el otro idioma, si la web tiene los dos. js/comun.js le añade lo que lleve la dirección detrás:
-// el código de los emails, la mesa o la categoría de la carta.
-const IDIOMAS = [['es', 'ES', 'Castellano'], ['eu', 'EU', 'Euskara']];
+// Desplegable con los idiomas encendidos: cada uno lleva a esta misma página en ese idioma. Es un <details>, así que funciona sin
+// JavaScript; js/comun.js lo cierra con Escape o al salir, y añade a los enlaces lo que lleve la dirección detrás: el código de los
+// emails, la mesa o la categoría de la carta. "pagina" es la ruta en castellano, "carta.html" o "imprimir/carta.html".
+const ABAJO = icono('<path d="M6 9l6 6 6-6"/>');
 export function htmlSelector(i, pagina) {
-  if (!i.conOtros) return '';
-  const subir = pagina.includes('/') ? '../' : ''; // Las de imprimir/.
-  const gemela = i.codigo === 'es' ? `${subir}eu/${pagina}` : `${subir}../${pagina}`;
-  const uno = ([codigo, siglas, nombre]) => (codigo === i.codigo
-    ? `<span aria-current="true"><span class="oculto">${nombre}</span><span aria-hidden="true">${siglas}</span></span>`
-    : `<a href="${gemela}" lang="${codigo}" hreflang="${codigo}" rel="alternate" aria-label="${nombre}">${siglas}</a>`);
-  return `      <div class="idiomas" role="group" aria-label="${i.html('comun.idioma')}">${IDIOMAS.map(uno).join('<span aria-hidden="true">/</span>')}</div>`;
+  if (i.encendidos.length < 2) return '';
+  const raiz = '../'.repeat(`${i.carpeta}${pagina}`.split('/').length - 1);
+  const uno = (codigo) => {
+    const actual = codigo === i.codigo;
+    return `          <li><a href="${raiz}${carpetaDe(codigo)}${pagina}" lang="${codigo}" hreflang="${codigo}"${actual ? ' aria-current="true"' : ' rel="alternate"'}>${IDIOMAS[codigo].propio}</a></li>`;
+  };
+  return [
+    '      <details class="idiomas">',
+    `        <summary><span class="oculto">${i.html('comun.idioma')}, ${IDIOMAS[i.codigo].propio}</span><span aria-hidden="true">${i.codigo.toUpperCase()}</span>${ABAJO}</summary>`,
+    '        <ul role="list">',
+    ...i.encendidos.map(uno),
+    '        </ul>',
+    '      </details>',
+  ].join('\n');
 }
 
 // ---------- Cabecera y pie ----------
@@ -141,9 +148,9 @@ export const htmlPie = (ajustes, i, { conMarcas = false } = {}) => [
   '  </footer>',
 ].join('\n');
 
-// js/comun.js va en todas las páginas y trae los textos en castellano; en euskera se cargan antes los suyos (eu/js/textos.js).
+// js/comun.js va en todas las páginas y trae los textos en castellano; en los demás idiomas se cargan antes los suyos (eu/js/textos.js, en/js/textos.js...).
 export const htmlGuionComun = (i) =>
-  `${i.codigo === 'es' ? '' : '  <script src="js/textos.js" defer></script>\n'}  <script src="${i.recurso('js/comun.js')}" defer></script>`;
+  `${i.codigo === BASE ? '' : '  <script src="js/textos.js" defer></script>\n'}  <script src="${i.recurso('js/comun.js')}" defer></script>`;
 
 function htmlHorario(horario, i) {
   if (!horario) return [];

@@ -476,6 +476,7 @@
 .p-fuera > .p-cabecera .boton { height: 48px; padding: 0 22px 0 18px; }
 .p-fuera strong { font-weight: 600; }
 #form-sugerencia { scroll-margin-top: 12px; }
+#m-idioma .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); max-width: 380px; }
 #form-sugerencia .opciones span { padding: 4px 8px; font-size: 14px; line-height: 1.2; text-align: center; }
 #form-sugerencia .opciones span { height: 100%; min-height: 48px; }
 #form-sugerencia .p-casilla { min-height: 44px; }
@@ -685,18 +686,23 @@
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
-/* ---------- Euskera ---------- */
-/* En el móvil, el castellano encima y el euskera debajo; si caben, uno al lado del otro. */
-.p-euskera { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.p-cuenta-euskera { display: flex; flex-direction: column; gap: 10px; }
-.p-cuenta-euskera p { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
-.p-buscar-euskera { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 24px; }
-.p-buscar-euskera .campo { flex: 1 1 240px; max-width: 440px; }
-.p-buscar-euskera .p-casilla { min-height: 48px; }
-#secciones-euskera section { margin-top: 12px; }
-.p-seccion-euskera { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 12px; border-bottom: 1px solid var(--texto); }
-.p-seccion-euskera h2 { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.p-seccion-euskera .p-secundario { margin-right: auto; }
+/* ---------- Idiomas ---------- */
+/* En el móvil, el castellano encima y la traducción debajo; si caben, una al lado del otro. */
+#idiomas-panel { max-width: 480px; }
+#idiomas-panel span { flex-direction: column; gap: 2px; height: 60px; line-height: 1.2; }
+#idiomas-panel small { font-size: 12px; font-weight: 400; }
+#interruptores-idiomas { display: flex; flex-direction: column; gap: 14px; }
+#interruptores-idiomas .p-secundario { margin-top: 2px; }
+.p-traducciones { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.p-cuenta-traducciones { display: flex; flex-direction: column; gap: 10px; }
+.p-cuenta-traducciones p { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.p-buscar-traducciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 24px; }
+.p-buscar-traducciones .campo { flex: 1 1 240px; max-width: 440px; }
+.p-buscar-traducciones .p-casilla { min-height: 48px; }
+#secciones-traducciones section { margin-top: 12px; }
+.p-seccion-traducciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-bottom: 12px; border-bottom: 1px solid var(--texto); }
+.p-seccion-traducciones h2 { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.p-seccion-traducciones .p-secundario { margin-right: auto; }
 .p-traduccion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px 0 10px; border-bottom: 1px solid var(--linea); }
 .p-traduccion small { display: block; margin-bottom: 2px; font-size: 13px; color: var(--texto-2); }
 .p-traduccion small:empty { display: none; }
@@ -704,7 +710,7 @@
 .p-traduccion textarea { field-sizing: content; min-height: 48px; max-height: 420px; }
 .p-traduccion .p-casilla { color: var(--texto-2); }
 .p-esta-revisado .p-casilla { font-weight: 500; color: var(--texto); }
-#secciones-euskera .p-ha-cambiado, #secciones-euskera .p-duda { margin-top: 6px; }
+#secciones-traducciones .p-ha-cambiado, #secciones-traducciones .p-duda { margin-top: 6px; }
 .p-ha-cambiado { font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--error); }
 .p-duda { font-size: 13px; line-height: 1.45; color: var(--texto-2); overflow-wrap: anywhere; }
 .p-duda:empty { display: none; }
@@ -855,5 +861,5 @@
 }
 
 /* Hueco al final para que el mensaje flotante no tape los últimos botones. */
-#vista-hoy .p-principal, #vista-reservas .p-principal, #vista-clientes .p-principal, #vista-estadisticas .p-principal, #vista-galeria .p-principal, #vista-paginas .p-principal, #vista-textos .p-principal, #vista-emails .p-principal, #vista-euskera .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
+#vista-hoy .p-principal, #vista-reservas .p-principal, #vista-clientes .p-principal, #vista-estadisticas .p-principal, #vista-galeria .p-principal, #vista-paginas .p-principal, #vista-textos .p-principal, #vista-emails .p-principal, #vista-idiomas .p-principal, #vista-ajustes .p-principal, .p-vista-carta { padding-bottom: 88px; }
 @media (min-width: 1100px) { .p-vista-carta { padding-bottom: 0; } .p-vista-carta .p-principal { padding-bottom: 88px; } }

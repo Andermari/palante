@@ -1,6 +1,6 @@
 # El Palante
 
-Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros, contacto y reservas, con un panel para que el gerente vea el día y el calendario, lleve las reservas, consulte los clientes y las estadísticas, ponga sugerencias fuera de carta y cambie la carta, las fotos, los textos, los emails y los datos del bar. También puede encender tres páginas más (Grupos, Agenda y Bonos regalo) y la web entera en euskera. Esta versión es una demo que funciona en tu ordenador.
+Web del gastrobar El Palante (Errenteria): portada, carta, galería, sobre nosotros, contacto y reservas, con un panel para que el gerente vea el día y el calendario, lleve las reservas, consulte los clientes y las estadísticas, ponga sugerencias fuera de carta y cambie la carta, las fotos, los textos, los emails y los datos del bar. También puede encender tres páginas más (Grupos, Agenda y Bonos regalo) y la web entera en euskera, en inglés y en francés. Esta versión es una demo que funciona en tu ordenador.
 
 ## Arrancar la demo
 
@@ -91,23 +91,29 @@ El formulario "Pide presupuesto" de Grupos no hace una reserva ni ocupa plazas. 
 - Se admiten aunque el día esté cerrado o las reservas por la web estén apagadas; si está cerrado, se avisa al cliente y al bar.
 - "Borrar" quita la solicitud y sus emails guardados. "Borrar cliente" también quita las suyas. Quien solo ha pedido presupuesto no sale en Clientes.
 
-## Euskera
+## Idiomas
 
-La web entera tiene una versión en euskera: páginas, carta, cartas para imprimir y emails al cliente. Nace **apagada** y es un **borrador sin revisar**, escrito por una IA: tiene que repasarlo alguien nativo antes de encenderla.
+La web está en castellano y tiene tres traducciones enteras, al euskera, al inglés y al francés: páginas, carta, cartas para imprimir y emails al cliente. Las tres están **encendidas** en esta demo y son **borradores sin revisar**, escritos por una IA: tiene que repasarlas alguien que domine cada idioma antes de abrir la web al público.
 
-- Se enciende en Ajustes, "Idiomas", y vale al pulsar "Publicar". Si quedan textos pendientes, el panel dice cuántos y pregunta; no lo impide.
-- Encendida, la web en euskera está en `/eu/`, con los mismos nombres de página, y la cabecera lleva "ES / EU". Nadie salta de idioma solo. Apagada, no existe ni la carpeta `web/eu/`, ni el selector, ni nada en `web/sitemap.xml`.
-- En la pestaña Euskera está todo, texto a texto. Se guarda al salir del campo; Control + Intro lo marca como "Revisado" y pasa al siguiente. Pasa por "Publicar", como lo demás.
-- Si el castellano de un texto cambia, su euskera vuelve a "Pendiente de revisar" y sale "El castellano ha cambiado". Mientras tanto la web sigue enseñando el euskera que había.
-- Lo que no tiene euskera sale en castellano. Vaciar un texto del bar lo deja así; vaciar un texto fijo o un email recupera el borrador original.
+- Cada una se enciende y se apaga por separado en Ajustes, "Idiomas", y vale al pulsar "Publicar". Si quedan textos pendientes, el panel dice cuántos y pregunta; no lo impide.
+- Encendida, está en su carpeta, `/eu/`, `/en/` o `/fr/`, con los mismos nombres de página, y sale en el desplegable de la cabecera. Nadie salta de idioma solo. Apagada, no existe ni su carpeta, ni su línea en el desplegable, ni nada en `web/sitemap.xml`. Sin ninguna encendida no hay desplegable.
+- El desplegable lleva a la misma página en el otro idioma y conserva la mesa del QR, la categoría de la carta y el código de los emails. Funciona sin JavaScript.
+- En la pestaña Idiomas está todo, texto a texto. Arriba se elige qué idioma se revisa. Se guarda al salir del campo; Control + Intro lo marca como "Revisado" y pasa al siguiente. Pasa por "Publicar", como lo demás.
+- Si el castellano de un texto cambia, sus tres traducciones vuelven a "Pendiente de revisar" y sale "El castellano ha cambiado". Mientras tanto la web sigue enseñando las que había.
+- Lo que no tiene traducción sale en castellano: por ejemplo, un plato nuevo hasta que se traduce. Vaciar un texto del bar lo deja así; vaciar un texto fijo o un email recupera el borrador original.
 - La misma descripción de foto se traduce una sola vez, aunque salga en varios sitios.
 - Lo que va entre llaves, como `{telefono}`, tiene que seguir en el texto. `(a|b)` es un trozo que cambia: a en el móvil, b en pantallas grandes.
-- Cada reserva guarda el idioma de la página desde la que se pidió: sus emails, su página de cancelar y su fichero de calendario van en ese idioma. En las reservas a mano se elige, si hay email. Los avisos al bar van siempre en castellano. Con el euskera apagado, a todos se les escribe en castellano, y los enlaces de los emails ya enviados siguen valiendo.
-- En la pestaña Emails, el castellano vale al guardar; su euskera, al publicar. Apagar un email vale para los dos idiomas.
-- `EUSKERA-PARA-REVISAR.md` lleva todo en una tabla, con las dudas, para repasarlo en papel. Se actualiza con `node tools/escribir-revision.mjs`. Las correcciones hay que pasarlas al panel.
+- Los nombres propios de la carta no se traducen ("Burger APM", "Palante clásico"). En inglés y en francés, lo que un turista no conoce se deja y se explica ("txuleta", "txistorra").
+- Los 14 alérgenos llevan su nombre oficial en inglés y en francés, el del Reglamento (UE) 1169/2011. No los cambies por otro parecido.
+- Los precios van como en cada idioma: "7,90 €" y, en inglés, "€7.90". En francés, el espacio que no parte la línea delante de `:`, `!` o `?` lo pone la web: en el panel se escribe uno normal.
+- Cada reserva guarda el idioma de la página desde la que se pidió: sus emails, su página de cancelar y su fichero de calendario van en ese idioma. En las reservas a mano se elige, si hay email. Los avisos al bar van siempre en castellano. Con un idioma apagado, a quien reservó en él se le escribe en castellano, y los enlaces de los emails ya enviados siguen valiendo.
+- En la pestaña Emails, el castellano vale al guardar; sus traducciones, al publicar. Apagar un email vale para todos los idiomas.
+- `EUSKERA-PARA-REVISAR.md`, `ENGLISH-PARA-REVISAR.md` y `FRANCAIS-PARA-REVISAR.md` llevan todo en una tabla, con las dudas, para repasarlo en papel. Se actualizan con `node tools/escribir-revision.mjs`. Las correcciones hay que pasarlas al panel.
 - El panel solo está en castellano.
 
-Para comprobar que en `/eu/` no se cuela castellano ni hay enlaces rotos, esté encendida o no: `node tools/comprobar-euskera.mjs`.
+Para comprobar que en `/eu/`, `/en/` y `/fr/` no se cuela castellano ni hay enlaces rotos, estén encendidas o no: `node tools/comprobar-idiomas.mjs`.
+
+**Si vienes de la versión con solo euskera**: `web/data/` ya está pasado a la forma nueva. Los cambios que tuvieras sin publicar en la carta, la galería, los textos o los ajustes salen como "guardados sobre una versión antigua" y solo se pueden descartar; los de textos fijos y emails en euskera se conservan.
 
 ## Reservas a mano
 
@@ -170,7 +176,7 @@ En la pestaña Carta, "Fuera de carta" pone sugerencias que caducan solas. **Val
 - "Retirar" la quita de la web y la pasa a "Anteriores", donde "Volver a ofrecer hoy" la recupera con su precio y sus alérgenos. Repasa los alérgenos si ha cambiado la receta. Se guardan las 40 últimas.
 - Los alérgenos siguen la regla de los platos: sin marcar "Alérgenos revisados", la web no dice nada.
 - Las del día anterior se quitan, y las de los días de la semana aparecen, en la tarea de cada hora: puede tardar hasta una hora tras la medianoche. Hace falta que el servidor esté arrancado.
-- Su euskera se escribe en la pestaña Euskera y también vale al guardar. Sin él, en `/eu/` salen en castellano.
+- Sus traducciones se escriben en la pestaña Idiomas y también valen al guardar. Sin ellas, en los demás idiomas salen en castellano.
 - Se guardan en `datos/`, fuera de git, pero `web/carta.html` y `web/index.html` cambian mientras haya alguna: mejor no hacer commit de esas dos páginas con sugerencias puestas.
 
 ## Alérgenos
@@ -218,7 +224,7 @@ En Ajustes, "QR de las mesas" hace un código para cada mesa. Lleva a `carta.htm
 - Hace falta la "Dirección pública de la web", la de internet: con la de este ordenador no funcionarían. Si cambia, hay que volver a imprimirlos.
 - "Ver hoja para imprimir" abre las tarjetas en A4, nueve por hoja, con marcas para recortar. Papel A4, escala 100 % y sin "Encabezados y pies de página". Solo se abre con la sesión iniciada.
 - Una mesa puede tener nombre propio, como "Barra". Sale en la tarjeta; en la web se lee su número.
-- Con el euskera encendido, la tarjeta va en los dos idiomas. El código lleva a la carta en castellano, y desde ahí "EU" conserva la mesa.
+- La tarjeta va en castellano y, si está encendido, en euskera. No lleva inglés ni francés, para no llenarla: el código abre la carta en castellano y desde ahí el desplegable conserva la mesa.
 - El codificador es propio, sin dependencias (`tools/lib/qr.mjs`).
 
 ## Carta para imprimir o guardar como PDF
@@ -235,14 +241,16 @@ En Ajustes, "QR de las mesas" hace un código para cada mesa. Lleva a `carta.htm
 | Contacto en la web, Datos del bar, Horario de apertura, Idiomas, Datos legales | al pulsar "Publicar" |
 | Avisos de reservas, Reservas (admitirlas o no, aforo por servicio), Avisos al móvil (Telegram), QR de las mesas | al guardar |
 
-- Hay un solo borrador para todo lo público: "Publicar" y "Descartar" actúan a la vez sobre la carta, la galería, las páginas, los textos, el euskera y los ajustes pendientes.
+- Hay un solo borrador para todo lo público: "Publicar" y "Descartar" actúan a la vez sobre la carta, la galería, las páginas, los textos, las traducciones y los ajustes pendientes.
 - Horario: un día sin horas sale como cerrado. Si no se rellena ninguno, la web no enseña horario. Una cena puede cerrar pasada la medianoche (hasta las 06:00).
 - El aforo por servicio vale para todos los días, salvo los que tengan un límite puesto a mano en Reservas.
 - Con las reservas apagadas, la página de reservar enseña el teléfono en lugar del formulario.
 
-## Barra fija en el móvil
+## Cabecera y barra fijas en el móvil
 
-En pantallas de menos de 768 px, la portada, la carta, la galería, Sobre nosotros, Contacto, Grupos, Agenda y Bonos llevan al pie una barra con "Llamar" (el teléfono de Ajustes) y "Reservar". Se aparta mientras se ve "¿Mesa para hoy?", el formulario de grupos o el de contacto y, con las reservas apagadas, solo deja "Llamar" (`web/js/barra.js`).
+En pantallas de menos de 768 px, la cabecera se queda arriba al bajar por la página, y en la carta las pestañas se pegan justo debajo. Si se cambia su alto en `web/css/styles.css`, hay que cambiar también `--cabecera`. Las cartas para imprimir no la llevan.
+
+Con ese mismo ancho, la portada, la carta, la galería, Sobre nosotros, Contacto, Grupos, Agenda y Bonos llevan al pie una barra con "Llamar" (el teléfono de Ajustes) y "Reservar". Se aparta mientras se ve "¿Mesa para hoy?", el formulario de grupos o el de contacto y, con las reservas apagadas, solo deja "Llamar" (`web/js/barra.js`).
 
 ## Emails
 
@@ -301,14 +309,14 @@ Montserrat se sirve desde `web/fonts/`: la web no pide nada a Google ni a nadie.
 
 ## Dónde se guardan los datos
 
-- `web/data/`: `carta.json`, `galeria.json`, `ajustes.json`, `textos.json`, `paginas.json` y `euskera.json`, lo publicado. Un texto con euskera se guarda como `{ "es", "eu", "de", "revisado" }` (ver `tools/lib/bilingue.mjs`); `euskera.json` lleva solo lo que el bar ha cambiado o revisado de los textos fijos y los emails. Al pulsar "Publicar" se actualizan junto con las páginas de `web/` y `web/imprimir/`; todo va en git.
+- `web/data/`: `carta.json`, `galeria.json`, `ajustes.json`, `textos.json`, `paginas.json` y `traducciones.json`, lo publicado. Un texto traducido se guarda como `{ "es", "eu": { "texto", "de", "revisado" }, "en": …, "fr": … }` (ver `tools/lib/traducible.mjs`; la forma anterior, con solo euskera, se sigue leyendo); `traducciones.json` lleva solo lo que el bar ha cambiado o revisado de los textos fijos y los emails. Al pulsar "Publicar" se actualizan junto con las páginas de `web/` y `web/imprimir/`; todo va en git.
 - `datos/`: se crea sola y NO va en git, porque contiene nombres, teléfonos y emails.
   - `carta.borrador.json`: cambios sin publicar (solo existe si los hay).
   - `galeria.borrador.json`: cambios de la galería sin publicar (solo existe si los hay).
   - `ajustes.borrador.json`: ajustes sin publicar (solo existe si los hay).
   - `textos.borrador.json`: textos sin publicar (solo existe si los hay).
   - `paginas.borrador.json`: Grupos, Agenda y Bonos sin publicar (solo existe si los hay).
-  - `euskera.borrador.json`: textos fijos y emails en euskera sin publicar (solo existe si los hay).
+  - `traducciones.borrador.json`: traducciones de los textos fijos y los emails sin publicar (solo existe si las hay).
   - `ajustes-privados.json`: contacto para los avisos, si se admiten reservas, aforo por servicio y el bot de Telegram, con su token, y la dirección y los nombres de los QR de las mesas.
   - `telegram-estado.json`: el último fallo al avisar por Telegram (solo existe si lo hay).
   - `reservas.json`: peticiones de reserva.
@@ -345,9 +353,9 @@ Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node t
 - `tools/lib/sugerencias.mjs`: qué va fuera de carta cada día. `tools/generar-sugerencias.mjs` lo escribe en la carta y la portada.
 - `tools/lib/emails.mjs`: textos originales, validación y composición de los emails. `pendientes.mjs`: qué recordatorios y cumpleaños tocan. `contactos.mjs`: quién aceptó el de cumpleaños. `fechas.mjs`: hora de Madrid. `codigos.mjs`: códigos secretos de los enlaces.
 - `tools/lib/avisos.mjs`: ajustes y textos de los avisos de Telegram. `telegram.mjs`: los envía.
-- `tools/lib/idiomas.mjs`: los textos fijos, las fechas y las direcciones de cada idioma. Los diccionarios, `idiomas/es.mjs` y `idiomas/eu.mjs`, tienen las mismas claves; los emails en euskera están en `idiomas/emails-eu.mjs`, y las dudas de traducción, en `idiomas/dudas.mjs`.
-- `tools/lib/bilingue.mjs`: un texto con su euskera y su estado. `traducciones.mjs`: la lista de la pestaña Euskera y sus cambios.
-- `web/js/comun.js` lleva los textos castellanos que pinta el JavaScript; los escribe el generador. En euskera van en `web/eu/js/textos.js`.
+- `tools/lib/idiomas.mjs`: los textos fijos y las direcciones de cada idioma. Qué idiomas hay está en un solo sitio, `idiomas/lista.mjs`; cómo escribe cada uno las fechas, los números y los precios, en `idiomas/formas.mjs`. Los diccionarios (`idiomas/es.mjs`, `eu.mjs`, `en.mjs` y `fr.mjs`) tienen las mismas claves; los emails traducidos están en `idiomas/emails-eu.mjs`, `emails-en.mjs` y `emails-fr.mjs`, y las dudas de traducción, en `idiomas/dudas.mjs`.
+- `tools/lib/traducible.mjs`: un texto con sus traducciones y su estado. `traducciones.mjs`: la lista de la pestaña Idiomas y sus cambios.
+- `web/js/comun.js` lleva los textos castellanos que pinta el JavaScript; los escribe el generador. Los demás van en `web/eu/js/textos.js`, `web/en/js/textos.js` y `web/fr/js/textos.js`.
 - `tools/lib/calendario.mjs`: compone el fichero `.ics` de una reserva.
 - `tools/lib/correo.mjs`: une esas reglas con el almacén y con el transporte. Para enviar de verdad se cambia el transporte, un objeto con `enviar({ para, asunto, texto, html, referencia })`.
 - `tools/lib/hojas.mjs`: reparte los platos de la carta impresa en hojas A4.
@@ -359,6 +367,6 @@ Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node t
 
 - No envía emails de verdad: los guarda (ver Emails). Tampoco envía SMS ni WhatsApp.
 - No avisa sola a quien está en la lista de espera: lo decide el bar.
-- No hay más idiomas que castellano y euskera, y el panel está solo en castellano.
+- No hay más idiomas que castellano, euskera, inglés y francés, y el panel está solo en castellano.
 - No hay pedidos ni pagos por QR: el de la mesa solo abre la carta.
 - No está alojada en internet: funciona mientras el servidor esté arrancado en tu ordenador.

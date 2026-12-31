@@ -2,15 +2,15 @@
 //
 // Valen al guardar, como los cierres: no pasan por Publicar ni cuentan como cambios. Cada una es
 //   { id, nombre, descripcion, precio, alergenos, revisado, desde, hasta, dias, creada }
-//   nombre y descripcion   como los de un plato: en castellano o con su euskera (bilingue.mjs)
+//   nombre y descripcion   como los de un plato: en castellano o con sus traducciones (traducible.mjs)
 //   desde, hasta           días en los que se ofrece, los dos incluidos. "hasta" null: sin fecha de fin
 //   dias                   null, todos los días; o cuáles, de 0 (lunes) a 6 (domingo)
 //   retirada, retirada_el  true y qué día, si el bar la quitó antes de que caducara
-import { enEs, ponerEs } from './bilingue.mjs';
 import { ALERGENOS, estaRevisado, ponerAlergenos, validarAlergenos } from './carta.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { ahoraEnElBar, diaDeLaSemana, sumarDias } from './fechas.mjs';
 import { comprobarFecha } from './reservas.mjs';
+import { enEs, ponerEs } from './traducible.mjs';
 import { exigirCampos, precioValido, texto } from './validar.mjs';
 
 export const MAXIMO_ACTIVAS = 12;

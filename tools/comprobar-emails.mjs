@@ -5,16 +5,17 @@ import assert from 'node:assert/strict';
 import { componerCalendario } from './lib/calendario.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple } from './lib/contactos.mjs';
-import { huella } from './lib/bilingue.mjs';
 import { crearCorreo } from './lib/correo.mjs';
 import {
-  avisoCancelacion, cambiarEmail, componer, emailEnEuskera, paraEspera, rotulosDe, textosParaTraducir, validarTraduccion, valoresEjemplo, valoresMensaje,
+  avisoCancelacion, cambiarEmail, componer, emailTraducido, paraEspera, rotulosDe, textosParaTraducir, validarTraduccion, valoresEjemplo, valoresMensaje,
   valoresReserva, valoresSolicitud, vistaEmails,
 } from './lib/emails.mjs';
 import { crearIdioma } from './lib/idiomas.mjs';
+import { TRADUCCIONES } from './lib/idiomas/lista.mjs';
 import { fechaLarga, instanteEnElBar } from './lib/fechas.mjs';
 import { emailsPendientes } from './lib/pendientes.mjs';
 import { situacion, vaAlCalendario } from './lib/reservas.mjs';
+import { huella } from './lib/traducible.mjs';
 
 let total = 0;
 function caso(nombre, comprobar) {
@@ -243,53 +244,76 @@ caso('grupos: el aviso al bar lo lleva todo y el acuse al cliente dice que no es
   for (const clave of ['solicitud_grupo', 'grupo_recibida']) assert.ok(!/[{}]/.test(escribir(clave, valoresEjemplo('https://a.es', clave)).texto));
 });
 
-// ---------- En euskera ----------
-const EU = crearIdioma('eu');
-caso('euskera: cada email al cliente tiene su versión, con las mismas reglas que el castellano', () => {
+// ---------- En los demás idiomas ----------
+const IDIOMA = Object.fromEntries(TRADUCCIONES.map((codigo) => [codigo, crearIdioma(codigo)]));
+caso('idiomas: cada email al cliente tiene sus versiones, con las mismas reglas que el castellano', () => {
   const { emails } = vistaEmails({}, AJUSTES);
-  for (const { clave, destino, texto } of emails.filter((e) => e.destino === 'cliente')) {
-    const eu = emailEnEuskera({}, clave, AJUSTES);
-    for (const campo of ['asunto', 'texto']) assert.equal(validarTraduccion(clave, campo, eu[campo]), eu[campo], `${destino} ${clave}`);
-    for (const enlace of texto.match(/\{enlace_\w+\}/g) ?? []) assert.ok(eu.texto.includes(enlace), `${clave} ${enlace}`);
+  for (const codigo of TRADUCCIONES) {
+    for (const { clave, texto } of emails.filter((e) => e.destino === 'cliente')) {
+      const suyo = emailTraducido(codigo, {}, clave, AJUSTES);
+      for (const campo of ['asunto', 'texto']) assert.equal(validarTraduccion(clave, campo, suyo[campo]), suyo[campo], `${codigo} ${clave}`);
+      for (const enlace of texto.match(/\{enlace_\w+\}/g) ?? []) assert.ok(suyo.texto.includes(enlace), `${codigo} ${clave} ${enlace}`);
+    }
+    assert.equal(textosParaTraducir(codigo, {}, AJUSTES).length, 17);
   }
   assert.throws(() => validarTraduccion('cumpleanos', 'texto', 'Kaixo'), { campo: 'texto' }); // Sin el enlace de baja, no.
-  assert.equal(textosParaTraducir({}, AJUSTES).length, 17);
 });
-caso('euskera: el email lleva la fecha, los botones y los enlaces en euskera', () => {
-  const { asunto, texto } = emailEnEuskera({}, 'reserva_confirmada', AJUSTES);
-  const email = componer({ asunto, texto, firma: 'F' }, valoresReserva(reserva(), 'https://a.es', EU), { base: 'https://a.es', ajustes: AJUSTES, i: EU });
-  assert.ok(email.html.includes('<html lang="eu">') && email.html.includes('urtarrilaren 9a, larunbata'));
-  assert.ok(email.html.includes('https://a.es/eu/cancelar.html?r=x') && email.html.includes('https://a.es/calendario.ics?r=x'));
-  assert.deepEqual(email.bloques.flatMap((b) => b.boton ?? b.enlace ?? []), ['Gehitu egutegian', 'Utzi erreserba bertan behera']);
-  assert.ok(!/Cancelar|Añadir|enero/.test(email.html));
+caso('idiomas: el email lleva la fecha, los botones y los enlaces en su idioma', () => {
+  for (const [codigo, fecha, botones] of [
+    ['eu', 'urtarrilaren 9a, larunbata', ['Gehitu egutegian', 'Utzi erreserba bertan behera']],
+    ['en', 'Saturday 9 January', ['Add to calendar', 'Cancel the booking']],
+    ['fr', 'samedi 9 janvier', ['Ajouter au calendrier', 'Annuler la réservation']],
+  ]) {
+    const i = IDIOMA[codigo];
+    const email = componer({ ...emailTraducido(codigo, {}, 'reserva_confirmada', AJUSTES), firma: 'F' }, valoresReserva(reserva(), 'https://a.es', i), { base: 'https://a.es', ajustes: AJUSTES, i });
+    assert.ok(email.html.includes(`<html lang="${codigo}">`) && email.html.includes(fecha), codigo);
+    assert.ok(email.html.includes(`https://a.es/${codigo}/cancelar.html?r=x`) && email.html.includes('https://a.es/calendario.ics?r=x'));
+    assert.deepEqual(email.bloques.flatMap((b) => b.boton ?? b.enlace ?? []), botones);
+    assert.ok(!/Cancelar|Añadir|enero/.test(email.html));
+    if (codigo === 'fr') assert.ok(!/ [:!?]/.test(email.texto));
+  }
 });
-caso('euskera: el calendario también', () => {
-  const lineas = lineasDe(componerCalendario(reserva(), AJUSTES, new Date('2027-01-02T10:00:00Z'), EU));
-  assert.ok(lineas.includes('SUMMARY:Erreserba: El Palante') && lineas.includes('DESCRIPTION:Mahaia: 4 lagun.\\nTabernako telefonoa: +34 625 735 403'));
+caso('idiomas: el calendario también', () => {
+  const dice = (codigo) => lineasDe(componerCalendario(reserva(), AJUSTES, new Date('2027-01-02T10:00:00Z'), IDIOMA[codigo]));
+  assert.ok(dice('eu').includes('SUMMARY:Erreserba: El Palante') && dice('eu').includes('DESCRIPTION:Mahaia: 4 lagun.\\nTabernako telefonoa: +34 625 735 403'));
+  assert.ok(dice('en').includes('SUMMARY:Booking at El Palante') && dice('en').some((l) => l.startsWith('DESCRIPTION:Table for 4 people.')));
+  assert.ok(dice('fr').includes('SUMMARY:Réservation\u00a0: El Palante') && dice('fr').some((l) => l.startsWith('DESCRIPTION:Table pour 4 personnes.')));
+});
+caso('idiomas: el menú que pidió un grupo, en su idioma, también en las solicitudes de cuando solo había euskera', () => {
+  const menuEn = (menu, codigo) => valoresSolicitud({ ...reserva(), servicio: 'cena', celebracion: 'cumpleanos', menu }, 'x', IDIOMA[codigo]).menu;
+  assert.equal(menuEn({ nombre: 'Uno', precio: 32, nombre_traducido: 'One' }, 'en'), 'One (€32 per person)');
+  assert.equal(menuEn({ nombre: 'Uno', precio: 32, nombre_eu: 'Bat' }, 'eu'), 'Bat (32\u00a0€ lagun bakoitzeko)');
+  assert.equal(menuEn({ nombre: 'Uno', precio: 32 }, 'fr'), 'Uno (32\u00a0€ par personne)');
 });
 // Lo que se envía de verdad, con un almacén y un transporte de mentira.
-async function enviado(cliente, euskera, clave = 'reserva_confirmada', textos = {}) {
+async function enviado(cliente, idiomas, textos = {}) {
   const emails = [];
   const almacen = {
-    leerAjustes: () => ({ contacto: { telefono: '600 000 000', email: 'bar@ejemplo.com' }, bar: AJUSTES.bar, horario: null, idiomas: { euskera } }),
-    leerEmails: () => ({}), leerPrivados: () => ({}), leerEuskera: () => ({ textos }),
+    leerAjustes: () => ({ contacto: { telefono: '600 000 000', email: 'bar@ejemplo.com' }, bar: AJUSTES.bar, horario: null, idiomas }),
+    leerEmails: () => ({}), leerPrivados: () => ({}), leerTraducciones: () => ({ textos }),
   };
   const correo = crearCorreo({ almacen, transporte: { enviar: async (email) => emails.push(email) }, base: 'https://a.es' });
-  await correo.alCliente(clave, cliente);
+  await correo.alCliente('reserva_confirmada', cliente);
   await correo.alBar('reserva_nueva', cliente);
   return emails;
 }
-const [enEuskera, alBar] = await enviado(reserva({ idioma: 'eu' }), true);
-const [corregido] = await enviado(reserva({ idioma: 'eu' }), true, 'reserva_confirmada', { 'email:reserva_confirmada.asunto': { eu: 'Baietz', de: huella('x') } });
-const [apagado] = await enviado(reserva({ idioma: 'eu' }), false);
-const [antigua] = await enviado(reserva(), true); // De antes de que hubiera idiomas.
-caso('euskera: al cliente, en el idioma de su reserva; al bar, siempre en castellano', () => {
-  assert.ok(enEuskera.asunto.startsWith('Zure erreserba') && enEuskera.texto.includes('Kaixo, Maite'));
-  assert.ok(alBar.asunto.startsWith('Reserva nueva') && alBar.texto.includes('sábado 9 de enero'));
-  assert.equal(corregido.asunto, 'Baietz');
+const TODOS = { eu: true, en: true, fr: true };
+const EN_CADA = Object.fromEntries(await Promise.all(TRADUCCIONES.map(async (codigo) => [codigo, await enviado(reserva({ idioma: codigo }), TODOS)])));
+const [corregido] = await enviado(reserva({ idioma: 'fr' }), TODOS, { 'email:reserva_confirmada.asunto': { fr: { texto: 'Oui', de: huella('x') } } });
+const [apagado] = await enviado(reserva({ idioma: 'en' }), { eu: true, en: false, fr: true });
+const [antigua] = await enviado(reserva(), TODOS); // De antes de que hubiera idiomas.
+const [ajustesViejos] = await enviado(reserva({ idioma: 'eu' }), { euskera: true });
+caso('idiomas: al cliente, en el idioma de su reserva; al bar, siempre en castellano', () => {
+  for (const [codigo, asunto, saludo] of [['eu', 'Zure erreserba', 'Kaixo, Maite'], ['en', 'Your booking', 'Hello, Maite'], ['fr', 'Votre réservation', 'Bonjour Maite']]) {
+    const [suyo, alBar] = EN_CADA[codigo];
+    assert.ok(suyo.asunto.startsWith(asunto) && suyo.texto.includes(saludo), codigo);
+    assert.ok(alBar.asunto.startsWith('Reserva nueva') && alBar.texto.includes('sábado 9 de enero'));
+  }
+  assert.equal(corregido.asunto, 'Oui');
+  assert.ok(ajustesViejos.asunto.startsWith('Zure erreserba'));
 });
-caso('euskera: con la versión en euskera apagada, y en las reservas antiguas, en castellano y sin enlaces a eu/', () => {
-  for (const email of [apagado, antigua]) assert.ok(email.asunto.startsWith('Tu reserva') && !email.texto.includes('/eu/'));
+caso('idiomas: con su idioma apagado, y en las reservas antiguas, en castellano y sin enlaces a otra carpeta', () => {
+  for (const email of [apagado, antigua]) assert.ok(email.asunto.startsWith('Tu reserva') && !/\/(eu|en|fr)\//.test(email.texto));
 });
 
 // ---------- Mensajes de contacto ----------

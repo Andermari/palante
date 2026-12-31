@@ -1,7 +1,7 @@
 // Lo publicado, sus borradores y cómo se publican: con el botón del panel o a la hora programada. Lo usan el servidor y
 // enviar-pendientes.mjs. Las reglas están en lib/; aquí se juntan con el almacén.
 import { generarPaginas, paginasDe } from './generar-sitio.mjs';
-import { ajustesCambiados, resumirAjustes, validarPublicos } from './lib/ajustes.mjs';
+import { ajustesCambiados, idiomasAlDia, resumirAjustes, validarPublicos } from './lib/ajustes.mjs';
 import { abrirBorrador, cerrarBorrador } from './lib/borradores.mjs';
 import { contarCambios, resumirCarta, serializarCarta, usaFoto } from './lib/carta.mjs';
 import { ErrorDatos } from './lib/errores.mjs';
@@ -11,20 +11,27 @@ import { paginasCambiadas, paginasConFoto, resumirPaginas, validarPaginas } from
 import { momentoDe, SIN_PROGRAMAR, terminar, yaToca } from './lib/programacion.mjs';
 import { activas } from './lib/sugerencias.mjs';
 import { resumirTextos, textosCambiados, textosUsanFoto, validarTextos } from './lib/textos.mjs';
-import { contarTraducciones, resumirEuskera, validarEuskera } from './lib/traducciones.mjs';
+import { alDia } from './lib/traducible.mjs';
+import { contarTraducciones, otraTraduccion, resumirTraducciones, validarTraducciones } from './lib/traducciones.mjs';
+
+// Un borrador de ajustes puede no llevar algún bloque: solo se toca el de los idiomas, si está.
+const ajustesAlDia = (ajustes) => (ajustes.idiomas ? { ...ajustes, idiomas: idiomasAlDia(ajustes.idiomas) } : ajustes);
+
+const conTraducciones = (parte) => ['carta', 'galeria', 'textos', 'paginas'].includes(parte);
 
 const CON_RETRASO = 5 * 60 * 1000; // A partir de aquí se dice que se publicó tarde.
 
 export function crearPublicacion(almacen) {
   // Las seis partes de la web que pasan por Publicar. "resumir" cuenta con nombres qué cambiaría un borrador.
+  // "actualizar" pasa a la forma de ahora un borrador de cuando la web solo tenía castellano y euskera.
   const PARTES = {
-    carta: { nombre: 'la carta', leer: almacen.leerPublicada, validar: (carta) => carta, resumir: resumirCarta },
+    carta: { nombre: 'la carta', leer: almacen.leerPublicada, validar: alDia, resumir: resumirCarta },
     galeria: { nombre: 'la galería', leer: almacen.leerGaleria, validar: validarGaleria, resumir: resumirGaleria },
     textos: { nombre: 'los textos', leer: almacen.leerTextos, validar: validarTextos, resumir: resumirTextos },
-    ajustes: { nombre: 'los ajustes', leer: almacen.leerAjustes, validar: validarPublicos, resumir: resumirAjustes },
+    ajustes: { nombre: 'los ajustes', leer: almacen.leerAjustes, validar: validarPublicos, resumir: resumirAjustes, actualizar: ajustesAlDia },
     paginas: { nombre: 'las páginas', leer: almacen.leerPropias, validar: validarPaginas, resumir: resumirPaginas },
-    // Solo los textos fijos y los emails: el euskera de los platos, las fotos... va en la parte de cada uno.
-    euskera: { nombre: 'los textos en euskera', leer: almacen.leerEuskera, validar: validarEuskera, resumir: resumirEuskera },
+    // Solo los textos fijos y los emails: las traducciones de los platos, las fotos... van en la parte de cada uno.
+    traducciones: { nombre: 'las traducciones', leer: almacen.leerTraducciones, validar: validarTraducciones, resumir: resumirTraducciones, actualizar: validarTraducciones },
   };
   const TODAS = Object.keys(PARTES);
 
@@ -33,7 +40,8 @@ export function crearPublicacion(almacen) {
   function leerParte(parte) {
     const original = PARTES[parte].leer();
     const publicado = PARTES[parte].validar(original);
-    const { vigente, desfasado } = abrirBorrador(almacen.leerBorrador(parte), original);
+    const { vigente: guardado, desfasado } = abrirBorrador(almacen.leerBorrador(parte), original);
+    const vigente = guardado && (PARTES[parte].actualizar ?? alDia)(guardado);
     // Un borrador de antes de que existiera un bloque de ajustes no lo lleva: vale el publicado.
     const completo = vigente && parte === 'ajustes' ? { ...publicado, ...vigente } : vigente;
     return { publicado, borrador: completo ?? publicado, desfasado };
@@ -61,22 +69,24 @@ export function crearPublicacion(almacen) {
   function resumirDesfasado(parte) {
     const { publicado, desfasado } = leerParte(parte);
     try {
-      const cambios = PARTES[parte].resumir(desfasado, publicado).filter(Boolean);
-      return cambios.length ? cambios : ['No cambiaría nada de lo que se ve ahora.'];
+      const cambios = PARTES[parte].resumir((PARTES[parte].actualizar ?? alDia)(desfasado), publicado).filter(Boolean);
+      if (cambios.length) return cambios;
+      return [conTraducciones(parte) && otraTraduccion(parte, desfasado, publicado)
+        ? 'No cambiaría nada del castellano, pero sus traducciones no son las publicadas.' : 'No cambiaría nada de lo que se ve ahora.'];
     } catch {
       return ['Está guardado con un formato antiguo y no se puede saber qué cambiaría.'];
     }
   }
 
-  // ---------- Euskera ----------
+  // ---------- Traducciones ----------
   const borradores = () => Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte).borrador]));
   // Y además las sugerencias que siguen en pie, que no pasan por ningún borrador.
   const paraTraducir = () => ({ ...borradores(), sugerencias: activas(almacen.leerSugerencias(), ahoraEnElBar().fecha) });
-  // Los emails en castellano valen al guardar, así que no están en ningún borrador; su euskera sí.
-  const contextoEuskera = () => ({ emails: almacen.leerEmails(), ajustes: leerParte('ajustes').publicado });
+  // Los emails en castellano valen al guardar, así que no están en ningún borrador; sus traducciones sí.
+  const contextoTraducciones = () => ({ emails: almacen.leerEmails(), ajustes: leerParte('ajustes').publicado });
 
   // ---------- Publicar ----------
-  // La carta, la galería, los textos, los ajustes públicos, las páginas y el euskera van siempre juntos.
+  // La carta, la galería, los textos, los ajustes públicos, las páginas y las traducciones van siempre juntos.
   function verPendientes() {
     const partes = Object.fromEntries(TODAS.map((parte) => [parte, leerParte(parte)]));
     const { carta, galeria, textos, ajustes, paginas } = partes;
@@ -86,10 +96,10 @@ export function crearPublicacion(almacen) {
     const deTextos = textosCambiados(textos.borrador, textos.publicado).length;
     const dePaginas = paginasCambiadas(paginas.borrador, paginas.publicado).length;
     const deCada = (cual) => Object.fromEntries(TODAS.map((parte) => [parte, partes[parte][cual]]));
-    const deEuskera = contarTraducciones(deCada('borrador'), deCada('publicado'), contextoEuskera());
+    const deTraducciones = contarTraducciones(deCada('borrador'), deCada('publicado'), contextoTraducciones());
     return {
-      cambios: deCarta + deGaleria + deAjustes + deTextos + dePaginas + deEuskera,
-      detalle: { ...platos, ...fotos, ajustes: deAjustes, textos: deTextos, paginas: dePaginas, euskera: deEuskera },
+      cambios: deCarta + deGaleria + deAjustes + deTextos + dePaginas + Object.values(deTraducciones).reduce((suma, n) => suma + n, 0),
+      detalle: { ...platos, ...fotos, ajustes: deAjustes, textos: deTextos, paginas: dePaginas, traducciones: deTraducciones },
       desfasados: partesDesfasadas().map((parte) => ({ parte, de: deParte(parte), resumen: resumirDesfasado(parte) })),
       programacion: verProgramacion(),
     };
@@ -115,19 +125,19 @@ export function crearPublicacion(almacen) {
       const ajustes = leerParte('ajustes').borrador;
       const textos = leerParte('textos').borrador;
       const propias = leerParte('paginas').borrador;
-      const euskera = leerParte('euskera').borrador;
+      const traducciones = leerParte('traducciones').borrador;
       const carta = { ...leerParte('carta').borrador, bar: ajustes.bar.nombre };
       const borrador = leerParte('galeria').borrador;
       // Las páginas se generan antes de escribir nada: si algo falla, la web se queda como estaba.
       const paginas = generarPaginas(
-        { carta, ajustes, textos, galeria: borrador, paginas: propias, euskera, sugerencias: almacen.leerSugerencias() },
+        { carta, ajustes, textos, galeria: borrador, paginas: propias, traducciones, sugerencias: almacen.leerSugerencias() },
         almacen.leerPaginas(paginasDe(carta)), ahoraEnElBar().fecha,
       );
       // Los textos y las páginas propias se miran aparte de lo escrito: un bloque oculto o una página apagada conservan su foto.
       const { galeria, sobran } = repartirSubidas(borrador, (ruta) =>
         usaFoto(carta, ruta) || textosUsanFoto(textos, ruta) || paginasConFoto(propias, ruta).length > 0
         || Object.values(paginas).some((html) => html?.includes(ruta)));
-      almacen.publicar({ textoCarta: serializarCarta(carta), textoGaleria: serializarGaleria(galeria), ajustes, textos, propias, euskera, paginas });
+      almacen.publicar({ textoCarta: serializarCarta(carta), textoGaleria: serializarGaleria(galeria), ajustes, textos, propias, traducciones, paginas });
       TODAS.forEach(almacen.borrarBorrador);
       almacen.borrarFotos(sobran);
       almacen.guardarProgramacion(SIN_PROGRAMAR); // Ya está todo publicado: lo que se cambie después no lo espera nadie.
@@ -159,6 +169,6 @@ export function crearPublicacion(almacen) {
   }
 
   return {
-    TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoEuskera, verPendientes, publicar, publicarSiToca,
+    TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoTraducciones, verPendientes, publicar, publicarSiToca,
   };
 }

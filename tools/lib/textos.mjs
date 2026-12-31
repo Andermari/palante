@@ -1,9 +1,9 @@
 // Reglas de los textos de la página "Sobre nosotros". Solo reciben y devuelven datos: no leen ficheros ni saben de HTTP.
 // Pasan por el borrador y salen en la web al publicar. La foto de cada bloque se elige entre las de la galería.
-// Aquí se cambia el castellano; el euskera de cada texto (bilingue.mjs), en traducciones.mjs.
-import { enEs, ponerEs, soloEs, validarCampo } from './bilingue.mjs';
+// Aquí se cambia el castellano; sus traducciones (traducible.mjs), en traducciones.mjs.
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
+import { enEs, ponerEs, soloEs, validarCampo } from './traducible.mjs';
 import { exigirCampos, texto } from './validar.mjs';
 
 const obligatorio = (valor, campo, etiqueta, maximo) => validarCampo(valor, (es) => texto(es, { campo, etiqueta, maximo, obligatorio: true }));
@@ -49,7 +49,7 @@ function cambiar(b, { imagen_alt: alt, visible, ...textos }, foto) {
   };
 }
 
-// Al elegir otra foto, su descripción viene con su euskera, si no se ha escrito otra. El de la foto de antes no vale.
+// Al elegir otra foto, su descripción viene con sus traducciones, si no se ha escrito otra. El de la foto de antes no vale.
 export const descripcionDe = (foto, es) => (es === undefined || es === enEs(foto.descripcion) ? foto.descripcion : es);
 
 // Para comprobar textos.json, que también se puede editar a mano.
@@ -58,7 +58,7 @@ export const validarTextos = ({ presentacion, bloques }) => ({
   bloques: bloques.map((b) => ({ ...b, ...validarBloque(b) })),
 });
 
-// Tarjetas del panel distintas de lo publicado: "presentacion", "bloque1"... Cada una cuenta como un cambio. El euskera no cuenta aquí.
+// Tarjetas del panel distintas de lo publicado: "presentacion", "bloque1"... Cada una cuenta como un cambio. Las traducciones no cuentan aquí.
 export function textosCambiados(borrador, publicados) {
   const bloques = borrador.bloques
     .map((b, i) => (JSON.stringify(soloEs(b)) === JSON.stringify(soloEs(publicados.bloques[i])) ? null : `bloque${i + 1}`))

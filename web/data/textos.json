@@ -1,31 +1,81 @@
 {
   "presentacion": {
     "es": "Somos un equipo joven, con experiencia en cocina y mucha ilusión puesta en este proyecto. Cuidamos cada detalle, desde el producto hasta el ambiente de la barra, y el trato cercano es parte de la casa.",
-    "eu": "Talde gaztea gara, sukaldaritzan esperientzia duena eta proiektu hau ilusio handiz hartu duena. Xehetasun guztiak zaintzen ditugu, produktutik hasi eta barrako giroraino, eta tratu hurbila etxearen parte da.",
-    "de": "7dd6e755"
+    "eu": {
+      "texto": "Talde gaztea gara, sukaldaritzan esperientzia duena eta proiektu hau ilusio handiz hartu duena. Xehetasun guztiak zaintzen ditugu, produktutik hasi eta barrako giroraino, eta tratu hurbila etxearen parte da.",
+      "de": "7dd6e755"
+    },
+    "en": {
+      "texto": "We are a young team with kitchen experience and a lot of heart in this project. We look after every detail, from the produce to the atmosphere at the bar, and friendly service is part of the house.",
+      "de": "7dd6e755"
+    },
+    "fr": {
+      "texto": "Nous sommes une équipe jeune, avec de l’expérience en cuisine et beaucoup d’enthousiasme pour ce projet. Nous soignons chaque détail, du produit à l’ambiance du comptoir, et l’accueil chaleureux fait partie de la maison.",
+      "de": "7dd6e755"
+    }
   },
   "bloques": [
     {
       "imagen": "img/equipo/premio-bacalao.webp",
       "imagen_alt": {
         "es": "Dos personas posan con un diploma ante un panel de patrocinadores",
-        "eu": "Bi pertsona, diploma batekin, babesleen panel baten aurrean",
-        "de": "8d963c34"
+        "eu": {
+          "texto": "Bi pertsona, diploma batekin, babesleen panel baten aurrean",
+          "de": "8d963c34"
+        },
+        "en": {
+          "texto": "Two people pose with a certificate in front of a sponsors’ board",
+          "de": "8d963c34"
+        },
+        "fr": {
+          "texto": "Deux personnes posent avec un diplôme devant un panneau de sponsors",
+          "de": "8d963c34"
+        }
       },
       "antetitulo": {
         "es": "Premio José Corcuera 2023",
-        "eu": "2023ko José Corcuera Saria",
-        "de": "4086bfae"
+        "eu": {
+          "texto": "2023ko José Corcuera Saria",
+          "de": "4086bfae"
+        },
+        "en": {
+          "texto": "José Corcuera Award 2023",
+          "de": "4086bfae"
+        },
+        "fr": {
+          "texto": "Prix José Corcuera 2023",
+          "de": "4086bfae"
+        }
       },
       "titulo": {
         "es": "El bacalao más tradicional",
-        "eu": "Bakailaorik tradizionalena",
-        "de": "4a369b6c"
+        "eu": {
+          "texto": "Bakailaorik tradizionalena",
+          "de": "4a369b6c"
+        },
+        "en": {
+          "texto": "The most traditional salt cod",
+          "de": "4a369b6c"
+        },
+        "fr": {
+          "texto": "La morue la plus traditionnelle",
+          "de": "4a369b6c"
+        }
       },
       "texto": {
         "es": "En 2023 recibimos el Premio José Corcuera al bacalao más tradicional. Lo cocinamos con la técnica de siempre y un toque propio, y sigue en la carta.",
-        "eu": "2023an, bakailaorik tradizionalenaren José Corcuera Saria jaso genuen. Betiko teknikarekin eta gure ukituarekin prestatzen dugu, eta kartan jarraitzen du.",
-        "de": "b3b3f2ea"
+        "eu": {
+          "texto": "2023an, bakailaorik tradizionalenaren José Corcuera Saria jaso genuen. Betiko teknikarekin eta gure ukituarekin prestatzen dugu, eta kartan jarraitzen du.",
+          "de": "b3b3f2ea"
+        },
+        "en": {
+          "texto": "In 2023 we received the José Corcuera Award for the most traditional salt cod. We cook it the time-honoured way with a touch of our own, and it is still on the menu.",
+          "de": "b3b3f2ea"
+        },
+        "fr": {
+          "texto": "En 2023, nous avons reçu le Prix José Corcuera de la morue la plus traditionnelle. Nous la cuisinons avec la technique de toujours et une touche personnelle, et elle est encore à la carte.",
+          "de": "b3b3f2ea"
+        }
       },
       "visible": true
     },
@@ -33,23 +83,63 @@
       "imagen": "img/equipo/apm-meme.webp",
       "imagen_alt": {
         "es": "Un hombre sonríe con un ramo de flores y un trofeo con el número 2",
-        "eu": "Gizon bat irribarrez, lore sorta batekin eta 2 zenbakia duen garaikur batekin",
-        "de": "0646e534"
+        "eu": {
+          "texto": "Gizon bat irribarrez, lore sorta batekin eta 2 zenbakia duen garaikur batekin",
+          "de": "0646e534"
+        },
+        "en": {
+          "texto": "A man smiles with a bunch of flowers and a trophy with the number 2",
+          "de": "0646e534"
+        },
+        "fr": {
+          "texto": "Un homme sourit avec un bouquet de fleurs et un trophée portant le numéro 2",
+          "de": "0646e534"
+        }
       },
       "antetitulo": {
         "es": "En la tele",
-        "eu": "Telebistan",
-        "de": "34be39c0"
+        "eu": {
+          "texto": "Telebistan",
+          "de": "34be39c0"
+        },
+        "en": {
+          "texto": "On TV",
+          "de": "34be39c0"
+        },
+        "fr": {
+          "texto": "À la télé",
+          "de": "34be39c0"
+        }
       },
       "titulo": {
         "es": "Una frase que se hizo meme",
-        "eu": "Meme bihurtu zen esaldia",
-        "de": "e7a16c66"
+        "eu": {
+          "texto": "Meme bihurtu zen esaldia",
+          "de": "e7a16c66"
+        },
+        "en": {
+          "texto": "A phrase that became a meme",
+          "de": "e7a16c66"
+        },
+        "fr": {
+          "texto": "Une phrase devenue un mème",
+          "de": "e7a16c66"
+        }
       },
       "texto": {
         "es": "Una frase nuestra salió en el programa APM y acabó entre sus memes más repetidos. Sin buscarlo, El Palante se dio a conocer en toda España.",
-        "eu": "Gure esaldi bat APM saioan atera zen, eta programako meme errepikatuenen artean amaitu zuen. Nahi gabe, El Palante Espainia osoan egin zen ezagun.",
-        "de": "4f61b18a"
+        "eu": {
+          "texto": "Gure esaldi bat APM saioan atera zen, eta programako meme errepikatuenen artean amaitu zuen. Nahi gabe, El Palante Espainia osoan egin zen ezagun.",
+          "de": "4f61b18a"
+        },
+        "en": {
+          "texto": "Something we said appeared on the Spanish TV show APM and ended up among its most repeated memes. Without meaning to, El Palante became known all over Spain.",
+          "de": "4f61b18a"
+        },
+        "fr": {
+          "texto": "Une de nos phrases est passée dans l’émission espagnole APM et a fini parmi ses mèmes les plus repris. Sans le chercher, El Palante s’est fait connaître dans toute l’Espagne.",
+          "de": "4f61b18a"
+        }
       },
       "visible": true
     },
@@ -57,23 +147,63 @@
       "imagen": "img/equipo/relaciones-profesionales.webp",
       "imagen_alt": {
         "es": "Dos hombres posan sonrientes en un aeropuerto",
-        "eu": "Bi gizon irribarrez aireportu batean",
-        "de": "98bd63c4"
+        "eu": {
+          "texto": "Bi gizon irribarrez aireportu batean",
+          "de": "98bd63c4"
+        },
+        "en": {
+          "texto": "Two men pose smiling in an airport",
+          "de": "98bd63c4"
+        },
+        "fr": {
+          "texto": "Deux hommes posent en souriant dans un aéroport",
+          "de": "98bd63c4"
+        }
       },
       "antetitulo": {
         "es": "De dónde venimos",
-        "eu": "Nondik gatozen",
-        "de": "e54e0be0"
+        "eu": {
+          "texto": "Nondik gatozen",
+          "de": "e54e0be0"
+        },
+        "en": {
+          "texto": "Where we come from",
+          "de": "e54e0be0"
+        },
+        "fr": {
+          "texto": "D’où nous venons",
+          "de": "e54e0be0"
+        }
       },
       "titulo": {
         "es": "Cocinas de Europa",
-        "eu": "Europako sukaldeak",
-        "de": "156ea673"
+        "eu": {
+          "texto": "Europako sukaldeak",
+          "de": "156ea673"
+        },
+        "en": {
+          "texto": "Kitchens of Europe",
+          "de": "156ea673"
+        },
+        "fr": {
+          "texto": "Cuisines d’Europe",
+          "de": "156ea673"
+        }
       },
       "texto": {
         "es": "Antes de abrir El Palante trabajamos en restaurantes de varios países de Europa y junto a cocineros con estrella Michelin. Esa experiencia está en cada plato.",
-        "eu": "El Palante ireki aurretik, Europako hainbat herrialdetako jatetxeetan lan egin genuen, Michelin izarra duten sukaldariekin batera. Esperientzia hori plater bakoitzean dago.",
-        "de": "b1283277"
+        "eu": {
+          "texto": "El Palante ireki aurretik, Europako hainbat herrialdetako jatetxeetan lan egin genuen, Michelin izarra duten sukaldariekin batera. Esperientzia hori plater bakoitzean dago.",
+          "de": "b1283277"
+        },
+        "en": {
+          "texto": "Before opening El Palante we worked in restaurants in several European countries and alongside Michelin-starred chefs. That experience is in every dish.",
+          "de": "b1283277"
+        },
+        "fr": {
+          "texto": "Avant d’ouvrir El Palante, nous avons travaillé dans des restaurants de plusieurs pays d’Europe et aux côtés de chefs étoilés au Michelin. Cette expérience est dans chaque plat.",
+          "de": "b1283277"
+        }
       },
       "visible": true
     }

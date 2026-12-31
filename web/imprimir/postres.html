@@ -9,6 +9,8 @@
   <link rel="canonical" href="https://www.elpalante.example/carta.html">
   <link rel="alternate" hreflang="es" href="https://www.elpalante.example/imprimir/postres.html">
   <link rel="alternate" hreflang="eu" href="https://www.elpalante.example/eu/imprimir/postres.html">
+  <link rel="alternate" hreflang="en" href="https://www.elpalante.example/en/imprimir/postres.html">
+  <link rel="alternate" hreflang="fr" href="https://www.elpalante.example/fr/imprimir/postres.html">
   <link rel="alternate" hreflang="x-default" href="https://www.elpalante.example/imprimir/postres.html">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light only">
@@ -24,7 +26,15 @@
       <span class="barra-nombre">EL PALANTE</span>
       <a class="enlace" href="../carta.html">Volver a la carta</a>
       <button class="boton boton-principal" type="button" id="imprimir">Imprimir o guardar como PDF</button>
-      <div class="idiomas" role="group" aria-label="Idioma"><span aria-current="true"><span class="oculto">Castellano</span><span aria-hidden="true">ES</span></span><span aria-hidden="true">/</span><a href="../eu/imprimir/postres.html" lang="eu" hreflang="eu" rel="alternate" aria-label="Euskara">EU</a></div>
+      <details class="idiomas">
+        <summary><span class="oculto">Idioma, Castellano</span><span aria-hidden="true">ES</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <ul role="list">
+          <li><a href="../imprimir/postres.html" lang="es" hreflang="es" aria-current="true">Castellano</a></li>
+          <li><a href="../eu/imprimir/postres.html" lang="eu" hreflang="eu" rel="alternate">Euskara</a></li>
+          <li><a href="../en/imprimir/postres.html" lang="en" hreflang="en" rel="alternate">English</a></li>
+          <li><a href="../fr/imprimir/postres.html" lang="fr" hreflang="fr" rel="alternate">Français</a></li>
+        </ul>
+      </details>
     </div>
     <nav class="barra-secciones" aria-label="Cartas para imprimir">
       <div>

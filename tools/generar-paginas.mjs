@@ -7,10 +7,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { medidasFoto } from './generar-carta.mjs';
 import { validarPublicos } from './lib/ajustes.mjs';
-import { enEs } from './lib/bilingue.mjs';
+import { enEs } from './lib/traducible.mjs';
 import { ahoraEnElBar, conZona } from './lib/fechas.mjs';
-import { DOMINIO, enEuros, escapar, jsonld, ponerOQuitar } from './lib/html.mjs';
-import { CASTELLANO, crearIdioma } from './lib/idiomas.mjs';
+import { DOMINIO, escapar, jsonld, ponerOQuitar } from './lib/html.mjs';
+import { CASTELLANO, crearIdioma, idiomasDeLaWeb } from './lib/idiomas.mjs';
 import { encendidas, entradasVigentes, estaEncendida, PAGINAS, validarPaginas } from './lib/paginas.mjs';
 import {
   alternativas, direccionPostal, enlaceTelefono, fotoBarra, htmlBarra, htmlFuente, htmlCabecera as htmlCabeceraDelSitio, htmlConsentimiento, htmlDonde,
@@ -65,17 +65,18 @@ export function conEnlaces(html, pagina, paginas, i = CASTELLANO) {
   return ponerOQuitar(nuevo, `enlace-${clave}`, estaEncendida(paginas, clave) ? escribir(paginas[clave], i) : '', ancla(i), pagina);
 }
 
-// Uno para toda la web. Con los dos idiomas van las dos versiones de cada página, y cada una dice cuáles son las dos.
-function xmlSitemap(paginas, { conOtros }) {
+// Uno para toda la web. Con más de un idioma van todas las versiones de cada página, y cada una dice cuáles son las demás.
+function xmlSitemap(paginas, { encendidos }) {
+  const conOtros = encendidos.length > 1;
   const rutas = ['', 'carta.html', 'galeria.html', 'sobre-nosotros.html', ...encendidas(paginas).map((c) => PAGINAS[c].fichero), 'contacto.html', 'reservar.html'];
-  const enDosIdiomas = (ruta) => {
-    const enlaces = alternativas(ruta).map(([idioma, url]) => `    <xhtml:link rel="alternate" hreflang="${idioma}" href="${url}"/>`);
-    return [CASTELLANO, crearIdioma('eu')].flatMap((i) => ['  <url>', `    <loc>${i.url(ruta)}</loc>`, ...enlaces, '  </url>']);
+  const enCadaIdioma = (ruta) => {
+    const enlaces = alternativas(ruta, encendidos).map(([idioma, url]) => `    <xhtml:link rel="alternate" hreflang="${idioma}" href="${url}"/>`);
+    return encendidos.map((codigo) => crearIdioma(codigo)).flatMap((i) => ['  <url>', `    <loc>${i.url(ruta)}</loc>`, ...enlaces, '  </url>']);
   };
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"${conOtros ? ' xmlns:xhtml="http://www.w3.org/1999/xhtml"' : ''}>`,
-    ...rutas.flatMap(conOtros ? enDosIdiomas : (ruta) => `  <url><loc>${DOMINIO}/${ruta}</loc></url>`),
+    ...rutas.flatMap(conOtros ? enCadaIdioma : (ruta) => `  <url><loc>${DOMINIO}/${ruta}</loc></url>`),
     '</urlset>',
     '',
   ].join('\n');
@@ -119,7 +120,7 @@ ${htmlBarra(ajustes, i)}
 // ---------- Piezas del contenido ----------
 const juntar = (...trozos) => trozos.filter(Boolean).join('\n\n');
 
-// Un elemento con un texto del bar: si le falta el euskera, sale en castellano y lo dice.
+// Un elemento con un texto del bar: si le falta la traducción, sale en castellano y lo dice.
 const con = (etiqueta, valor, i, atributos = '') => {
   const { texto, marca } = i.campo(valor);
   return texto && `<${etiqueta}${atributos}${marca}>${escapar(texto)}</${etiqueta}>`;
@@ -153,7 +154,7 @@ const htmlOferta = ({ nombre, precio, incluye, minimo, nota }, porQue, i) => [
   `            ${con('h3', nombre, i)}`,
   minimo ? `            <p>${i.html('grupos.minimo', { minimo })}</p>` : '',
   '          </div>',
-  `          <p class="oferta-precio"><strong>${enEuros(precio, { corto: true })}</strong>${porQue && ` <span>${porQue}</span>`}</p>`,
+  `          <p class="oferta-precio"><strong>${i.euros(precio, { corto: true })}</strong>${porQue && ` <span>${porQue}</span>`}</p>`,
   '          <div class="oferta-incluye">',
   `            <ul role="list"${i.campo(incluye).marca}>`,
   ...i.campo(incluye).texto.split('\n').filter(Boolean).map((linea) => `              <li>${escapar(linea)}</li>`),
@@ -217,7 +218,7 @@ ${campo('comensales', i.html('grupos.cuantos'), `<div class="contador">
               </div>`)}
 ${campo('celebracion', i.html('grupos.que_celebrais'), `<select id="celebracion" name="celebracion" required aria-describedby="error-celebracion">${[['', i.t('grupos.elige')], ...Object.entries(celebracionesEn(i))].map(opcion).join('')}</select>`)}
           </div>
-${campo('menu', i.html('grupos.que_menu'), `<select id="menu" name="menu" aria-describedby="error-menu">${[['', i.t('grupos.aun_no')], ...menus.map((m) => [m.id, `${i.campo(m.nombre).texto}, ${enEuros(m.precio, { corto: true })}`])].map(opcion).join('')}</select>`)}
+${campo('menu', i.html('grupos.que_menu'), `<select id="menu" name="menu" aria-describedby="error-menu">${[['', i.t('grupos.aun_no')], ...menus.map((m) => [m.id, `${i.campo(m.nombre).texto}, ${i.euros(m.precio, { corto: true })}`])].map(opcion).join('')}</select>`)}
           <div class="fila">
 ${campo('nombre', i.html('reservar.nombre'), `<input type="text" autocomplete="name" maxlength="80" placeholder="${i.html('reservar.tu_nombre')}" id="nombre" name="nombre" required aria-describedby="error-nombre">`)}
 ${campo('telefono', i.html('reservar.telefono'), `<input type="tel" autocomplete="tel" maxlength="25" placeholder="${i.html('grupos.para_contestarte')}" id="telefono" name="telefono" required aria-describedby="error-telefono">`)}
@@ -372,10 +373,8 @@ export function ponerAgendaAlDia(almacen, instante = new Date()) {
   const paginas = validarPaginas(almacen.leerPropias());
   if (!estaEncendida(paginas, 'agenda')) return false;
   const ajustes = validarPublicos(almacen.leerAjustes());
-  const conOtros = ajustes.idiomas.euskera;
-  const idiomas = conOtros ? [crearIdioma('es', { conOtros }), crearIdioma('eu', { conOtros, correcciones: almacen.leerEuskera().textos })] : [CASTELLANO];
   const { fecha } = ahoraEnElBar(instante);
-  return idiomas.map((i) => {
+  return idiomasDeLaWeb(ajustes, almacen.leerTraducciones().textos).map((i) => {
     const fichero = `${i.carpeta}${PAGINAS.agenda.fichero}`;
     const antes = almacen.leerPaginas([fichero])[fichero];
     if (antes === null) return false;

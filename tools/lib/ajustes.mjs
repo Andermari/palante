@@ -5,6 +5,7 @@ import { TELEGRAM_INICIAL, validarTelegram } from './avisos.mjs';
 import { frase } from './borradores.mjs';
 import { ErrorDatos } from './errores.mjs';
 import { CASTELLANO } from './idiomas.mjs';
+import { IDIOMAS, TRADUCCIONES } from './idiomas/lista.mjs';
 import { MESAS_INICIALES, validarMesas } from './mesas.mjs';
 import { direccionEmail, exigirCampos, texto } from './validar.mjs';
 
@@ -113,11 +114,16 @@ function validarReservas(datos) {
   return { admitir, aforo };
 }
 
-// "euskera": si la web tiene su versión en euskera, en eu/. Apagada no existe: ni páginas, ni enlaces, ni selector.
+// { eu, en, fr }: si la web tiene su versión en ese idioma, en su carpeta. Apagada no existe: ni páginas, ni enlaces, ni línea en el
+// desplegable. Cuando solo había euskera se guardaba como { euskera }.
+export const idiomasAlDia = ({ euskera, ...idiomas } = {}) =>
+  Object.fromEntries(TRADUCCIONES.map((codigo) => [codigo, idiomas[codigo] ?? (codigo === 'eu' && euskera) ?? false]));
 function validarIdiomas(datos) {
-  exigirCampos(datos, ['euskera']);
-  if (typeof datos.euskera !== 'boolean') throw new ErrorDatos('Versión en euskera: tiene que ser sí o no.', { campo: 'euskera' });
-  return { euskera: datos.euskera };
+  exigirCampos(datos, ['euskera', ...TRADUCCIONES]);
+  const idiomas = idiomasAlDia(datos);
+  const mal = TRADUCCIONES.find((codigo) => typeof idiomas[codigo] !== 'boolean');
+  if (mal) throw new ErrorDatos(`Versión en ${IDIOMAS[mal].nombre}: tiene que ser sí o no.`, { campo: mal });
+  return idiomas;
 }
 
 // La letra o la cifra final de un DNI, un NIE o un NIF de empresa: con ella se descubre un número mal copiado.
@@ -162,7 +168,7 @@ export const cambiarPublicos = (ajustes, bloque, datos) => ({ ...ajustes, [bloqu
 export const cambiarPrivados = (ajustes, bloque, datos) => ({ ...ajustes, [bloque]: PRIVADOS[bloque](datos, ajustes[bloque]) });
 
 // Para comprobar ajustes.json, que también se puede editar a mano.
-export function validarPublicos({ contacto, bar, horario, idiomas = { euskera: false }, legal = LEGAL_INICIAL }) {
+export function validarPublicos({ contacto, bar, horario, idiomas = {}, legal = LEGAL_INICIAL }) {
   return {
     contacto: validarContacto(contacto), bar: validarBar(bar), horario: validarHorario(horario ?? {}), idiomas: validarIdiomas(idiomas),
     legal: validarLegal(legal),
@@ -181,7 +187,7 @@ export function ajustesCambiados(borrador, publicados) {
 const NOMBRES_CAMPOS = {
   'contacto.telefono': 'teléfono', 'contacto.email': 'email', 'bar.nombre': 'nombre del bar', 'bar.calle': 'calle',
   'bar.codigo_postal': 'código postal', 'bar.localidad': 'localidad', 'bar.provincia': 'provincia', horario: 'horario',
-  'idiomas.euskera': 'versión en euskera', 'legal.titular': 'titular', 'legal.nif': 'NIF', 'legal.domicilio': 'domicilio del titular',
+  ...Object.fromEntries(TRADUCCIONES.map((codigo) => [`idiomas.${codigo}`, `versión en ${IDIOMAS[codigo].nombre}`])), 'legal.titular': 'titular', 'legal.nif': 'NIF', 'legal.domicilio': 'domicilio del titular',
   'legal.email': 'email legal', 'legal.registro': 'datos registrales',
 };
 export const resumirAjustes = (borrador, publicados) =>

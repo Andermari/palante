@@ -4,7 +4,7 @@
 
 - Lo que va entre llaves, como `{telefono}`, lo rellena la web: tiene que seguir en la frase.
 - `(a|b)` es un trozo que cambia con el ancho: `a` en el móvil, `b` en pantallas grandes.
-- Las correcciones se escriben en el panel, en la pestaña Euskera. Este fichero no cambia la web.
+- Las correcciones se escriben en el panel, en la pestaña Idiomas, "Euskera". Este fichero no cambia la web.
 
 ## Dudas
 
