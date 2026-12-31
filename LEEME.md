@@ -10,14 +10,68 @@ Desde la raíz del repo:
 
     node tools/servidor-local.mjs
 
-Pide una contraseña para el panel (mínimo 8 caracteres; no se ve al escribirla). La eliges tú en cada arranque y no se guarda en ningún fichero. Para parar: Ctrl+C.
+La **primera vez** pide en la terminal el nombre, el usuario y la contraseña del dueño (mínimo 8 caracteres, dos veces; no se ve al escribirla). Con eso se entra en el panel. Los siguientes arranques no piden nada. Para parar: Ctrl+C.
 
 - Web: http://localhost:8000/
 - Panel: http://localhost:8000/panel/
 
 Si el puerto está ocupado: `node tools/servidor-local.mjs --puerto 8080`.
 
-También se puede dar la contraseña en la variable de entorno `PALANTE_CLAVE`.
+La variable de entorno `PALANTE_CLAVE`, de versiones anteriores, ya no se usa.
+
+## Trabajadores y permisos
+
+Cada persona entra con su usuario y su contraseña. Arriba se ve quién ha entrado y su rol. El dueño da de alta a los demás en la pestaña Trabajadores.
+
+| Rol | Qué puede hacer |
+|---|---|
+| Dueño | Todo |
+| Encargado | Todo, menos Trabajadores y Ajustes. De los fichajes, solo ve los suyos |
+| Sala | Hoy, Reservas y Clientes (sin borrar clientes ni descargar la lista), y sus propios fichajes |
+
+- Los permisos los aplica el servidor en cada dirección de la API, no solo escondiendo pestañas. Están en una tabla, `tools/lib/permisos.mjs`: para quitar algo a un rol se cambia su línea. Una dirección sin permiso escrito está cerrada para todos.
+- Sala tiene las tres pestañas enteras: también puede cerrar días, borrar un cliente y descargar la lista de clientes. Si no se quiere, son las líneas `cierres`, `clientes_borrar` y `clientes_descargar`; los botones seguirían a la vista, pero contestarían que ese rol no puede.
+- Publicar y Descartar valen para todo lo pendiente, también para lo que otra persona tenga a medias: los borradores son compartidos. Si el dueño deja ajustes sin publicar, el encargado los publica con lo demás.
+- No se borra a nadie: se desactiva, y se puede reactivar. Siempre queda al menos un dueño activo.
+- Al desactivar a alguien o ponerle otra contraseña, sale del panel al momento. Un cambio de rol también vale al momento.
+- Cada uno cambia su contraseña pulsando su nombre, arriba.
+- La sesión dura 8 horas y se cierra con "Salir" o al parar el servidor.
+- Con 5 fallos seguidos de un usuario, o 20 desde la misma dirección IP, hay que esperar un minuto. Por un túnel, todos los visitantes parecen la misma IP.
+- De las contraseñas solo se guarda un resultado del que no se puede volver a ellas (scrypt, con una sal distinta para cada una).
+
+**Si el dueño olvida su contraseña**, en el ordenador donde está el servidor (puede seguir en marcha):
+
+    node tools/cambiar-clave.mjs
+
+Pide su usuario y la contraseña nueva, sin mostrarla. No hay forma de recuperarla desde el navegador. No borres `datos/trabajadores.json` para salir del paso: los fichajes y el registro se quedarían sin nombres.
+
+## Registro de cambios
+
+La pestaña Registro (dueño y encargado) dice quién hizo cada cambio y cuándo: "Marta cambió el precio de Pikillos de 9,50 € a 10 €". Se filtra por persona, tipo y fechas; de entrada enseña los últimos 30 días.
+
+- Cubre lo que se cambia en el panel, las entradas (también las fallidas), las descargas de datos y las correcciones de fichajes. Lo que llega de la web sale como "Cliente (web)".
+- De los clientes solo se guarda una referencia. Tras "Borrar cliente" se lee "cliente borrado". Tampoco se apuntan contraseñas, el token de Telegram, los datos legales ni el motivo de un cierre.
+- Solo se puede añadir. Falta decidir cuánto tiempo se guarda.
+
+## Deshacer la última publicación
+
+En la barra de publicar, "Deshacer esa publicación" deja la web como estaba antes. Se puede repetir hacia atrás: se guardan las 10 últimas, desde esta versión.
+
+- Los cambios sin publicar hechos sobre lo que se deshace quedan como "guardados sobre una versión antigua": se ven, pero solo se pueden descartar. Los de partes que esa publicación no tocó siguen valiendo.
+- Si había una publicación programada, se cancela.
+- Si `web/data/` ha cambiado por otro lado (git o a mano), el botón no sale.
+- No deshace lo que vale al guardar: fuera de carta, cierres, emails en castellano y ajustes privados.
+- Lo deshecho no se pierde del todo: las tres últimas veces quedan en `datos/historial/`, en las carpetas con `"clase": "deshecha"` en su `info.json`. El panel no las ofrece.
+- Una foto subida y quitada de la galería sale de la web, pero sigue en `datos/historial/` hasta que pasan 10 publicaciones. Si hay que borrarla del todo, borra la carpeta de esa versión.
+
+## Fichajes
+
+**Es un borrador: la gestoría tiene que validarlo antes de usarlo como registro de jornada.** Qué guarda y qué hay que preguntar está en `FICHAJES-PARA-LA-GESTORIA.md`.
+
+- El botón de arriba ficha la entrada y la salida, con la hora del ordenador donde está el servidor: tiene que ir en hora. Caben varias al día.
+- Un turno cuenta entero en el día en que se entró, aunque acabe pasada la medianoche. Si a las 6:00 del día siguiente no hay salida, se da por olvidada: no suma horas, sale en rojo y en "Pendiente" del dueño, y se puede fichar otra entrada.
+- Lo fichado no se cambia ni se borra. El dueño corrige con un apunte nuevo y un motivo; la hora original sigue a la vista, también para el trabajador.
+- El dueño ve a todos, con el total del mes, y descarga el CSV, de todos o de uno.
 
 ## Hoy y calendario
 
@@ -285,7 +339,9 @@ Los recordatorios y los cumpleaños los envía el servidor local al arrancar y c
 
 Se puede repetir: nunca envía dos veces lo mismo. En Cloudflare será una tarea programada (Cron Trigger) cada hora que ejecute esa misma función. Todo se calcula en hora de Madrid.
 
-Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, alérgenos, reservas a mano, lista de espera, cierres, calendario del panel, clientes, estadísticas, fuera de carta, galería, páginas, solicitudes de grupo, códigos QR, publicación programada, mensajes, trampas para robots, datos legales, idiomas y avisos de Telegram: `node tools/comprobar-reglas.mjs`.
+Para comprobar las reglas con fechas fijas, también el fichero del calendario: `node tools/comprobar-emails.mjs`. Las de borradores, alérgenos, reservas a mano, lista de espera, cierres, calendario del panel, clientes, estadísticas, fuera de carta, galería, páginas, solicitudes de grupo, códigos QR, publicación programada, mensajes, trampas para robots, datos legales, idiomas, avisos de Telegram, permisos, contraseñas, registro, historial y fichajes: `node tools/comprobar-reglas.mjs`.
+
+Con un servidor de verdad, en una carpeta temporal y sin tocar tus datos, `node tools/comprobar-panel.mjs` prueba cada rol contra cada dirección de la API, las sesiones, deshacer y los fichajes. Tarda unos 20 segundos.
 
 ## Cancelar una reserva y darse de baja
 
@@ -330,9 +386,13 @@ Montserrat se sirve desde `web/fonts/`: la web no pide nada a Google ni a nadie.
   - `emails.json`: lo que se ha cambiado de los emails (los textos originales están en `tools/lib/emails.mjs`).
   - `contactos.json`: quien aceptó el email de cumpleaños, con el día y el mes y cuándo lo aceptó.
   - `correo/`: los emails guardados por la demo.
+  - `trabajadores.json`: quién puede entrar en el panel, con su rol y su contraseña derivada.
+  - `registro.jsonl`: el registro de cambios, una línea por cambio.
+  - `fichajes.jsonl`: los fichajes y sus correcciones, una línea cada uno. **No lo borres ni lo edites.**
+  - `historial/`: las versiones anteriores de lo publicado, para deshacer.
   - `enviados/`: marcas de los recordatorios y cumpleaños ya enviados, para no repetirlos.
 
-Para empezar de cero, pulsa antes "Descartar" en el panel (borra las fotos subidas sin publicar), para el servidor y borra la carpeta `datos/`. Para recuperar lo publicado antes de una prueba, recupera con git la carpeta `web/data/` y ejecuta `node tools/generar-sitio.mjs`.
+**Haz copias de `datos/`**: no está en git y ahora lleva también los fichajes. Para empezar de cero (se pierden las cuentas, el registro y los fichajes), pulsa antes "Descartar" en el panel (borra las fotos subidas sin publicar), para el servidor y borra la carpeta `datos/`. Para recuperar lo publicado antes de una prueba, recupera con git la carpeta `web/data/` y ejecuta `node tools/generar-sitio.mjs`.
 
 Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node tools/generar-sitio.mjs`.
 
@@ -341,7 +401,10 @@ Si editas a mano alguno de los ficheros de `web/data/`, ejecuta después `node t
 ## Cómo está organizado el código
 
 - `web/`: la web y el panel (`web/panel/`).
-- `tools/servidor-local.mjs`: servidor, contraseña y direcciones de la API.
+- `tools/servidor-local.mjs`: servidor, sesiones y direcciones de la API, cada una con su permiso.
+- `tools/lib/permisos.mjs`: qué puede hacer cada rol. `trabajadores.mjs`: altas, cambios y bajas. `claves.mjs`: proteger y comprobar contraseñas. `sesiones.mjs`: quién está dentro y el límite de intentos. `teclado.mjs`: preguntas en la terminal.
+- `tools/lib/registro.mjs`: qué se apunta y cómo se lee. `historial.mjs`: qué versiones se guardan. `fichajes.mjs`: fichar, corregir y sumar.
+- `web/panel/equipo.js`: en el panel, quién ha entrado y las pestañas Trabajadores, Registro y Fichajes. Lo demás, en `panel.js`.
 - `tools/lib/carta.mjs`, `galeria.mjs`, `ajustes.mjs`, `textos.mjs` y `reservas.mjs`: las reglas del negocio, sin ficheros ni red.
 - `tools/lib/paginas.mjs`: reglas de Grupos, Agenda y Bonos, y qué se ve hoy en la agenda. `solicitudes.mjs`: las solicitudes de grupo.
 - `tools/publicar.mjs`: lo publicado, sus borradores y cómo se publican, con el botón o a la hora programada. Las reglas de la hora, en `tools/lib/programacion.mjs`.

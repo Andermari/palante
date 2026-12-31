@@ -13,8 +13,8 @@ if errorlevel 1 (
 echo.
 echo  Demo de El Palante
 echo  ------------------
-echo  1. Escribe una contrasena para el panel (8 caracteres o mas; no se ve al escribir).
-echo  2. Al aceptarla se abriran solas tres pestanas: web, carta y panel.
+echo  1. Solo la primera vez: escribe el nombre, el usuario y la contrasena del dueno.
+echo  2. Se abriran solas tres pestanas: web, carta y panel.
 echo  3. Para parar la demo: Ctrl+C en esta ventana, o cierrala.
 echo.
 

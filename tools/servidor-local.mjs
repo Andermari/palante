@@ -3,15 +3,13 @@
 //   node tools/servidor-local.mjs                  (desde la raíz del repo; http://localhost:8000)
 //   node tools/servidor-local.mjs --puerto 8080
 //
-// La contraseña del panel se toma de la variable de entorno PALANTE_CLAVE o se pide al arrancar.
-// Vive solo en memoria: no se guarda en ningún fichero. Al parar el servidor se cierran las sesiones.
+// La primera vez pide en la terminal el nombre, el usuario y la contraseña del dueño. A los demás los da de alta el dueño en el panel.
+// Si se olvida la contraseña: node tools/cambiar-clave.mjs. Al parar el servidor se cierran las sesiones.
 
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, sep } from 'node:path';
-import { createInterface } from 'node:readline';
-import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { htmlHojaMesas } from './generar-mesas.mjs';
 import { ponerAgendaAlDia } from './generar-paginas.mjs';
@@ -32,6 +30,7 @@ import {
   anotarCliente, clientesEnCsv, conNotas, esCorreoDe, esDe, listarClientes, prepararBorrado, quitarNota, seguirNota, verFicha,
 } from './lib/clientes.mjs';
 import { componerCalendario } from './lib/calendario.mjs';
+import { comprobarClave, protegerClave, validarClave } from './lib/claves.mjs';
 import { leerPuerto, salir } from './lib/cli.mjs';
 import { buscarPorCodigo, nuevoCodigo } from './lib/codigos.mjs';
 import { guardarContacto, leerCumple, quitarContacto } from './lib/contactos.mjs';
@@ -43,6 +42,9 @@ import {
 import { ErrorDatos } from './lib/errores.mjs';
 import { calcularEstadisticas, leerPeriodo, reservasEnCsv } from './lib/estadisticas.mjs';
 import { ahoraEnElBar, fechaLarga } from './lib/fechas.mjs';
+import {
+  comprobarMesFichajes, corregir, fichajesEnCsv, fichar, situacionDe, turnosPorRevisar, verMesDeTodos, verMesFichajes,
+} from './lib/fichajes.mjs';
 import {
   anadirFoto, buscarFoto, comprobarHueco, contarCambiosGaleria, describirFoto, fotoDeImagen, fotosDeBloques, GRANDE, MAXIMO_FOTOS,
   MINIATURA, ordenarFotos, quitarFoto, revisarFichero, subidasSinPublicar, vistaGaleria,
@@ -57,23 +59,33 @@ import {
   paginasSinFotos, seVe,
 } from './lib/paginas.mjs';
 import { marcaRecordatorio } from './lib/pendientes.mjs';
+import { botonesDe, decidirAcceso, pestanasDe, puede, ROLES } from './lib/permisos.mjs';
 import { cancelarProgramada, momentoDe, programar } from './lib/programacion.mjs';
 import {
+  cambiosDeAjustes, cambiosDeCarta, cambiosDeEmail, cambiosDePagina, cambiosDeReserva, cambiosDeSugerencia, cambiosDeTrabajador, deMesa, leerFechas, verRegistro,
+} from './lib/registro.mjs';
+import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, comprobarFecha, comprobarIdReserva, comprobarServicio,
-  decidirReserva, editarReserva, enEspera, fijarLimite, haySitio, marcarAsistencia, nuevaReserva, plazasQueFaltan, SERVICIOS,
+  decidirReserva, editarReserva, enEspera, fijarLimite, haySitio, limiteDe, marcarAsistencia, nuevaReserva, plazasQueFaltan, SERVICIOS,
   serviciosConPendientes, situacion, vaAlCalendario, validarAforo, vistaCliente,
 } from './lib/reservas.mjs';
+import { crearIntentos, crearSesiones, SESION_MS } from './lib/sesiones.mjs';
 import {
   buscarSolicitud, cambiarSolicitud, contarNuevas, convertirSolicitud, exigirSinConvertir, nuevaSolicitud, verSolicitudes,
 } from './lib/solicitudes.mjs';
 import {
-  anadirSugerencia, borrarSugerencia, cambiarSugerencia, repetirSugerencia, retirarSugerencia, verSugerencias,
+  anadirSugerencia, borrarSugerencia, buscarSugerencia, cambiarSugerencia, repetirSugerencia, retirarSugerencia, verSugerencias,
 } from './lib/sugerencias.mjs';
+import { pedirClaveNueva, preguntarHasta, abrirTeclado } from './lib/teclado.mjs';
 import { API_OFICIAL, crearAvisos } from './lib/telegram.mjs';
 import {
   cambiarBloque, cambiarPresentacion, textosCambiados, textosSinFotos, textosUsanFoto,
 } from './lib/textos.mjs';
-import { soloEs } from './lib/traducible.mjs';
+import {
+  activar, anadirTrabajador, buscarTrabajador, buscarUsuario, cambiarTrabajador, hayDueno, normalizarUsuario, ponerClave, validarAlta, validarNombre,
+  validarUsuario, verTrabajadores,
+} from './lib/trabajadores.mjs';
+import { enEs, soloEs } from './lib/traducible.mjs';
 import { contarRevisados, otraTraduccion, traducir, verTraducciones } from './lib/traducciones.mjs';
 import { separarTrampas } from './lib/trampas.mjs';
 import { exigirCampos } from './lib/validar.mjs';
@@ -81,11 +93,7 @@ import { crearPublicacion } from './publicar.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = realpathSync(join(RAIZ, 'web'));
-const CLAVE_MINIMA = 8;
 const CUERPO_MAXIMO = 100 * 1024;
-const SESION_MS = 8 * 60 * 60 * 1000;
-const FALLOS_MAXIMOS = 5;
-const ESPERA_MS = 30 * 1000;
 const RESERVAS_POR_MINUTO = 20; // Por dirección IP, contando también las solicitudes de grupo y los mensajes.
 const ENLACES_POR_MINUTO = 20; // Consultas y pulsaciones de los enlaces de los emails, por dirección IP.
 const CADA_HORA = 60 * 60 * 1000;
@@ -108,27 +116,17 @@ function baseTelegram() {
   return url;
 }
 
-// ---------- Contraseña y sesiones ----------
-const secreto = randomBytes(32);
-const huella = (valor) => createHmac('sha256', secreto).update(valor).digest();
-let huellaClave;
-const sesiones = new Map(); // token -> momento en que caduca
-let fallos = 0;
-let bloqueadoHasta = 0;
+// ---------- Sesiones ----------
+const sesiones = crearSesiones();
+const intentos = crearIntentos();
 
 function tokenDe(req) {
   const par = (req.headers.cookie ?? '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`));
   return par?.slice(COOKIE.length + 1);
 }
 
-function haySesion(req) {
-  const token = tokenDe(req);
-  const caduca = token && sesiones.get(token);
-  if (!caduca) return false;
-  if (caduca > Date.now()) return true;
-  sesiones.delete(token);
-  return false;
-}
+// El trabajador que hace la petición, con el rol que tiene ahora mismo, o null.
+const quienEs = (req) => sesiones.quien(tokenDe(req), almacen.leerTrabajadores);
 
 function cookie(req, valor, segundos) {
   // Por un túnel la página va con https: ahí la cookie se marca también como Secure.
@@ -136,40 +134,180 @@ function cookie(req, valor, segundos) {
   return `${COOKIE}=${valor}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${segundos}${segura}`;
 }
 
-function abrirSesion({ req, res, datos }) {
-  const espera = Math.ceil((bloqueadoHasta - Date.now()) / 1000);
-  if (espera > 0) {
-    res.setHeader('Retry-After', espera);
-    throw new ErrorDatos(`Demasiados intentos. Espera ${espera} segundos y vuelve a probar.`, { estado: 429 });
+// Lo que el panel necesita saber de quien ha entrado. Las pestañas que no salen aquí tampoco las atiende el servidor (permisos.mjs).
+const verSesion = (quien) => (quien ? {
+  sesion: true,
+  trabajador: { id: quien.id, nombre: quien.nombre, usuario: quien.usuario, rol: quien.rol, nombre_rol: ROLES[quien.rol] },
+  pestanas: pestanasDe(quien.rol),
+  botones: botonesDe(quien.rol),
+  fichaje: situacionDe(almacen.leerFichajes().apuntes, quien.id, new Date()),
+} : { sesion: false });
+
+// Comprueba una contraseña contando los intentos. "usuario" es el que se ha escrito, exista o no.
+async function acierta({ req, res, usuario, clave }) {
+  const ip = req.socket.remoteAddress;
+  try {
+    intentos.empezar(ip, usuario);
+  } catch (error) {
+    res.setHeader('Retry-After', error.datos.espera);
+    throw error;
   }
-  exigirCampos(datos, ['clave']);
-  if (typeof datos.clave !== 'string') throw new ErrorDatos('Escribe la contraseña.', { campo: 'clave' });
-  if (!timingSafeEqual(huella(datos.clave), huellaClave)) {
-    fallos += 1;
-    if (fallos >= FALLOS_MAXIMOS) {
-      fallos = 0;
-      bloqueadoHasta = Date.now() + ESPERA_MS;
-    }
-    throw new ErrorDatos('La contraseña no es correcta.', { estado: 401, campo: 'clave' });
+  const guardada = buscarUsuario(almacen.leerTrabajadores(), usuario)?.clave;
+  if (!(await comprobarClave(clave, guardada))) return false;
+  const ahora = buscarUsuario(almacen.leerTrabajadores(), usuario); // Mientras se comprobaba, puede haber cambiado.
+  if (ahora?.clave.sal !== guardada.sal) return false;
+  intentos.acertar(ip, usuario);
+  return ahora;
+}
+
+async function abrirSesion({ req, res, datos }) {
+  exigirCampos(datos, ['usuario', 'clave']);
+  const usuario = normalizarUsuario(datos.usuario).slice(0, 60);
+  if (!usuario) throw new ErrorDatos('Escribe tu usuario.', { campo: 'usuario' });
+  if (typeof datos.clave !== 'string' || !datos.clave) throw new ErrorDatos('Escribe tu contraseña.', { campo: 'clave' });
+  const trabajador = await acierta({ req, res, usuario, clave: datos.clave });
+  if (!trabajador || !trabajador.activo) {
+    // Lo escrito no se apunta: a veces se escribe la contraseña en el campo del usuario.
+    anotar(null, 'entrada_fallida', { trabajador: buscarUsuario(almacen.leerTrabajadores(), usuario)?.id ?? null });
+    throw new ErrorDatos('Usuario o contraseña incorrectos.', { estado: 401 }); // Siempre lo mismo, también si está desactivado.
   }
-  fallos = 0;
-  for (const [token, caduca] of sesiones) if (caduca <= Date.now()) sesiones.delete(token);
-  const token = randomBytes(32).toString('base64url');
-  sesiones.set(token, Date.now() + SESION_MS);
-  res.setHeader('Set-Cookie', cookie(req, token, SESION_MS / 1000));
-  return { sesion: true };
+  sesiones.cerrar(tokenDe(req));
+  res.setHeader('Set-Cookie', cookie(req, sesiones.abrir(trabajador), SESION_MS / 1000));
+  anotar(trabajador.id, 'entrada');
+  return verSesion(trabajador);
 }
 
 function cerrarSesion({ req, res }) {
-  sesiones.delete(tokenDe(req));
+  const quien = quienEs(req);
+  sesiones.cerrar(tokenDe(req));
   res.setHeader('Set-Cookie', cookie(req, '', 0));
+  if (quien) anotar(quien.id, 'salida');
   return { sesion: false };
+}
+
+// ---------- Trabajadores ----------
+const listarTrabajadores = () => ({ roles: ROLES, trabajadores: verTrabajadores(almacen.leerTrabajadores()) });
+const nombreDe = (id) => (id === 'terminal' ? 'Desde la terminal' : almacen.leerTrabajadores().find((t) => t.id === id)?.nombre ?? 'Alguien que ya no está');
+
+async function crearTrabajador({ res, datos, quien }) {
+  exigirCampos(datos, ['nombre', 'usuario', 'rol', 'clave']);
+  validarAlta(almacen.leerTrabajadores(), datos);
+  const clave = await protegerClave(datos.clave);
+  const id = randomUUID();
+  almacen.guardarTrabajadores(anadirTrabajador(almacen.leerTrabajadores(), datos, clave, { id, instante: new Date() }));
+  anotar(quien.id, 'trabajador_alta', { trabajador: id, rol: datos.rol });
+  res.statusCode = 201;
+  return { id, ...listarTrabajadores() };
+}
+
+function corregirTrabajador({ id, datos, quien }) {
+  const antes = almacen.leerTrabajadores();
+  const despues = cambiarTrabajador(antes, id, datos, new Date());
+  const cambios = cambiosDeTrabajador(buscarTrabajador(antes, id), buscarTrabajador(despues, id));
+  if (cambios.length) {
+    almacen.guardarTrabajadores(despues);
+    anotar(quien.id, 'trabajador_cambio', { trabajador: id, cambios });
+  }
+  return listarTrabajadores();
+}
+
+async function ponerClaveNueva({ id, datos, quien }) {
+  exigirCampos(datos, ['clave']);
+  buscarTrabajador(almacen.leerTrabajadores(), id);
+  const clave = await protegerClave(datos.clave);
+  almacen.guardarTrabajadores(ponerClave(almacen.leerTrabajadores(), id, clave, new Date()));
+  sesiones.cerrarDe(id);
+  anotar(quien.id, 'clave_puesta', { trabajador: id });
+  return listarTrabajadores();
+}
+
+const cambiarActivo = (activo) => ({ id, quien }) => {
+  const antes = almacen.leerTrabajadores();
+  if (buscarTrabajador(antes, id).activo !== activo) {
+    almacen.guardarTrabajadores(activar(antes, id, activo, new Date()));
+    if (!activo) sesiones.cerrarDe(id);
+    anotar(quien.id, activo ? 'trabajador_reactivado' : 'trabajador_desactivado', { trabajador: id });
+  }
+  return listarTrabajadores();
+};
+
+// Cada uno la suya. Las demás sesiones que tuviera abiertas dejan de valer; esta sigue, con una cookie nueva.
+async function cambiarMiClave({ req, res, datos, quien }) {
+  exigirCampos(datos, ['actual', 'nueva']);
+  validarClave(datos.nueva, { campo: 'nueva' });
+  if (!(await acierta({ req, res, usuario: quien.usuario, clave: datos.actual }))) {
+    throw new ErrorDatos('La contraseña actual no es correcta.', { campo: 'actual' });
+  }
+  const clave = await protegerClave(datos.nueva);
+  if (!quienEs(req)) throw new ErrorDatos('Entra en el panel para continuar.', { estado: 401 }); // Lo han desactivado mientras tanto.
+  const nuevos = ponerClave(almacen.leerTrabajadores(), quien.id, clave, new Date());
+  almacen.guardarTrabajadores(nuevos);
+  sesiones.cerrarDe(quien.id);
+  res.setHeader('Set-Cookie', cookie(req, sesiones.abrir(buscarTrabajador(nuevos, quien.id)), SESION_MS / 1000));
+  anotar(quien.id, 'clave_propia');
+  return { cambiada: true };
+}
+
+// ---------- Fichajes ----------
+// Solo se añaden apuntes. La hora es siempre la de este ordenador, no la del navegador.
+function ficharAhora({ res, datos, quien }) {
+  const { apuntes } = almacen.leerFichajes();
+  almacen.anadirFichaje(fichar(apuntes, datos, { id: randomUUID(), trabajador: quien.id, instante: new Date() }));
+  res.statusCode = 201;
+  return { fichaje: situacionDe(almacen.leerFichajes().apuntes, quien.id, new Date()) };
+}
+
+const mesDeFichajes = (consulta) => comprobarMesFichajes(consulta.get('mes'), new Date());
+const verMisFichajes = ({ consulta, quien }) => verMesFichajes(almacen.leerFichajes().apuntes, quien.id, mesDeFichajes(consulta), new Date(), nombreDe);
+
+function verFichajesDeTodos({ consulta }) {
+  const mes = mesDeFichajes(consulta);
+  const { apuntes, danadas } = almacen.leerFichajes();
+  const trabajadores = almacen.leerTrabajadores();
+  return {
+    mes, danadas, por_revisar: turnosPorRevisar(apuntes, trabajadores, new Date()),
+    trabajadores: verMesDeTodos(apuntes, trabajadores, mes, new Date(), nombreDe),
+  };
+}
+
+function corregirFichaje({ res, datos, quien }) {
+  const { apuntes } = almacen.leerFichajes();
+  const correccion = corregir(apuntes, datos, { id: randomUUID(), autor: quien.id, instante: new Date() });
+  buscarTrabajador(almacen.leerTrabajadores(), correccion.trabajador);
+  const antes = correccion.sobre && horaQueTenia(apuntes, correccion.sobre);
+  almacen.anadirFichaje(correccion);
+  const { trabajador, que, marca, cuando } = correccion;
+  anotar(quien.id, 'fichaje_corregido', { trabajador, que, marca, antes, despues: cuando }); // El motivo queda en el fichaje.
+  res.statusCode = 201;
+  return { hecho: true };
+}
+// La de la última corrección que le puso hora o, si no hay, la fichada.
+const horaQueTenia = (apuntes, id) => apuntes.findLast((a) => (a.id === id || a.sobre === id) && a.cuando)?.cuando ?? null;
+
+function descargarFichajes({ res, consulta, quien }) {
+  const uno = consulta.get('trabajador');
+  const { mes, trabajadores } = verFichajesDeTodos({ consulta });
+  const elegidos = uno ? [{ ...buscarTrabajador(trabajadores, uno) }] : trabajadores;
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="fichajes-${mes}.csv"`);
+  anotar(quien.id, 'fichajes_descargados', { mes, trabajador: uno || null });
+  res.end(fichajesEnCsv(elegidos));
+}
+
+// ---------- Registro ----------
+// Los nombres se buscan al enseñarlo: en el registro solo hay identificadores.
+function verRegistroDeCambios({ consulta }) {
+  const fechas = leerFechas({ desde: consulta.get('desde'), hasta: consulta.get('hasta') }, new Date());
+  return verRegistro(almacen.leerRegistro(), {
+    trabajadores: almacen.leerTrabajadores(), reservas: almacen.leerReservas(), solicitudes: almacen.leerSolicitudes(), mensajes: almacen.leerMensajes(),
+  }, fechas);
 }
 
 // ---------- Lo publicado y su borrador ----------
 // Las seis partes de la web que pasan por Publicar, cada una con su borrador: publicar.mjs.
 const {
   TODAS, leerParte, partesDesfasadas, deParte, exigirVigente, guardarParte, paraTraducir, contextoTraducciones, verPendientes, publicar, publicarSiToca,
+  deshacer, anotar,
 } = crearPublicacion(almacen);
 
 // ---------- Ajustes ----------
@@ -191,23 +329,32 @@ function verPrivados() {
   return { ...privados, telegram: vistaTelegram(privados.telegram, almacen.leerFalloTelegram()) };
 }
 
-function cambiarAjustes({ id: bloque, datos }) {
+function cambiarAjustes({ id: bloque, datos, quien }) {
+  const apuntarCambio = (antes, despues) => {
+    const cambio = cambiosDeAjustes(bloque, antes[bloque], despues[bloque]);
+    if (cambio) anotar(quien.id, 'ajuste', cambio);
+  };
   if (!esPublico(bloque)) {
-    almacen.guardarPrivados(cambiarPrivados(leerPrivados(), bloque, datos));
+    const antes = leerPrivados();
+    const despues = cambiarPrivados(antes, bloque, datos);
+    almacen.guardarPrivados(despues);
+    apuntarCambio(antes, despues);
     return verAjustes();
   }
   const { borrador, publicado } = leerAjustes();
   const nuevos = cambiarPublicos(borrador, bloque, datos);
   guardarParte('ajustes', ajustesCambiados(nuevos, publicado).length ? nuevos : null);
+  apuntarCambio(borrador, nuevos);
   return verAjustes();
 }
 
-async function probarTelegram() {
+async function probarTelegram({ quien }) {
   try {
     await avisos.prueba(leerAjustes().publicado.bar.nombre);
   } catch (error) {
     throw new ErrorDatos(error.message, { estado: 502 }); // Los mensajes de telegram.mjs son propios y no llevan el token.
   }
+  anotar(quien.id, 'telegram_prueba');
   return { enviada: true };
 }
 
@@ -236,11 +383,22 @@ function guardarTextos(cambiar) {
   return verTextos();
 }
 
-const guardarPresentacion = ({ datos }) => guardarTextos((textos) => cambiarPresentacion(textos, datos));
-const guardarBloque = ({ id, datos }) => {
+function guardarPresentacion({ datos, quien }) {
+  const antes = enEs(leerTextos().borrador.presentacion);
+  const vista = guardarTextos((textos) => cambiarPresentacion(textos, datos));
+  if (vista.presentacion !== antes) anotar(quien.id, 'presentacion');
+  return vista;
+}
+const guardarBloque = ({ id, datos, quien }) => {
   exigirCampos(datos, ['foto', 'imagen_alt', 'antetitulo', 'titulo', 'texto', 'visible']);
   const foto = datos.foto === undefined ? null : buscarFoto(leerGaleria().borrador, datos.foto);
-  return guardarTextos((textos) => cambiarBloque(textos, Number(id), datos, foto));
+  const antes = leerTextos().borrador.bloques[Number(id) - 1];
+  const vista = guardarTextos((textos) => cambiarBloque(textos, Number(id), datos, foto));
+  const despues = leerTextos().borrador.bloques[Number(id) - 1];
+  if (JSON.stringify(soloEs(antes)) !== JSON.stringify(soloEs(despues))) {
+    anotar(quien.id, 'bloque', { numero: Number(id), titulo: enEs(despues.titulo), ...(antes.visible !== despues.visible && { visible: despues.visible }) });
+  }
+  return vista;
 };
 
 // ---------- Páginas que se encienden y se apagan ----------
@@ -270,12 +428,14 @@ const ponerPaginas = (nuevas, publicado) =>
   guardarParte('paginas', paginasCambiadas(nuevas, publicado).length || otraTraduccion('paginas', nuevas, publicado) ? nuevas : null);
 
 // La página entera, con su lista en orden. Encenderla sin lo mínimo da un error que dice qué falta.
-function guardarPagina({ id: clave, datos }) {
+function guardarPagina({ id: clave, datos, quien }) {
   const { borrador, publicado } = leerPropias();
   const nuevas = cambiarPagina(borrador, clave, datos, {
     buscarFoto: (id) => buscarFoto(leerGaleria().borrador, id), nuevoId: () => randomBytes(6).toString('hex'), instante: new Date(),
   });
   ponerPaginas(nuevas, publicado);
+  const cambios = cambiosDePagina(soloEs(borrador[clave]), soloEs(nuevas[clave]));
+  if (cambios.length) anotar(quien.id, 'pagina', { nombre: PAGINAS[clave].nombre, cambios });
   asentarGaleria(); // Como en los textos: la foto que deja de usarse puede ser una subida que ya no está en la galería.
   return verPaginas();
 }
@@ -331,7 +491,7 @@ function comprobarSubida({ consulta }) {
   comprobarHueco(leerGaleria().borrador);
 }
 
-function subirFoto({ res, consulta, datos: bytes }) {
+function subirFoto({ res, consulta, datos: bytes, quien }) {
   const corte = tamanoMiniatura(consulta);
   const mini = revisarFichero(bytes.subarray(0, corte), MINIATURA);
   const grande = revisarFichero(bytes.subarray(corte), GRANDE);
@@ -341,15 +501,17 @@ function subirFoto({ res, consulta, datos: bytes }) {
   try {
     almacen.guardarFoto(foto.miniatura, bytes.subarray(0, corte));
     almacen.guardarFoto(foto.imagen, bytes.subarray(corte));
+    const vista = guardarGaleria(galeria);
+    anotar(quien.id, 'foto_alta', { foto: foto.id });
     res.statusCode = 201;
-    return { id: foto.id, ...guardarGaleria(galeria) };
+    return { id: foto.id, ...vista };
   } catch (error) {
     almacen.borrarFotos([foto.miniatura, foto.imagen]);
     throw error;
   }
 }
 
-function cambiarFoto({ id, datos }) {
+function cambiarFoto({ id, datos, quien }) {
   exigirVigente('galeria');
   const { borrador } = leerGaleria();
   const antes = buscarFoto(borrador, id);
@@ -357,33 +519,59 @@ function cambiarFoto({ id, datos }) {
   if (usaFoto(leerCarta().borrador, antes.imagen)) {
     guardarCarta(describirFotoDeSecciones(leerCarta().borrador, antes, buscarFoto(galeria, id).descripcion));
   }
-  return guardarGaleria(galeria);
+  const vista = guardarGaleria(galeria);
+  const [previa, nueva] = [enEs(antes.descripcion), enEs(buscarFoto(galeria, id).descripcion)];
+  if (previa !== nueva) anotar(quien.id, 'foto_descripcion', { foto: id, antes: previa, despues: nueva });
+  return vista;
 }
 
-const cambiarOrden = ({ datos }) => guardarGaleria(ordenarFotos(leerGaleria().borrador, datos));
-
-function borrarFoto({ id }) {
+function cambiarOrden({ datos, quien }) {
   const { borrador } = leerGaleria();
-  return guardarGaleria(quitarFoto(borrador, id, fotoEnUso(buscarFoto(borrador, id).imagen)));
+  const ordenada = ordenarFotos(borrador, datos);
+  const vista = guardarGaleria(ordenada);
+  if (ordenada.fotos.some((f, i) => f.id !== borrador.fotos[i].id)) anotar(quien.id, 'foto_orden');
+  return vista;
 }
 
-function elegirFoto({ id, datos }) {
+function borrarFoto({ id, quien }) {
+  const { borrador } = leerGaleria();
+  const foto = buscarFoto(borrador, id);
+  const vista = guardarGaleria(quitarFoto(borrador, id, fotoEnUso(foto.imagen)));
+  anotar(quien.id, 'foto_baja', { foto: id, descripcion: enEs(foto.descripcion) });
+  return vista;
+}
+
+function elegirFoto({ id, datos, quien }) {
   exigirCampos(datos, ['foto']);
   const foto = datos.foto === null ? null : buscarFoto(leerGaleria().borrador, datos.foto);
-  guardarCarta(ponerFoto(leerCarta().borrador, id, foto));
+  cambiarCarta(quien, (carta) => ponerFoto(carta, id, foto));
   asentarGaleria();
   return verGaleria();
 }
 
 // ---------- Publicar y descartar ----------
-function publicarAhora() {
-  const publicados = publicar();
+function publicarAhora({ quien }) {
+  const publicados = publicar(quien.id);
+  if (publicados) anotar(quien.id, 'publicada', { cambios: publicados });
   armarReloj();
   return { publicados, ...verCarta() };
 }
 
+// Vuelve a lo que había antes de la última publicación (publicar.mjs). Los borradores que siguen valiendo y usan una foto que deja de
+// estar vuelven a la publicada, igual que al descartar una galería.
+function deshacerUltima({ datos, quien }) {
+  exigirCampos(datos, ['version']);
+  const { perdidas, ...hecho } = deshacer({ version: datos.version, quien: quien.id });
+  anotar(quien.id, 'deshecha', hecho);
+  soltarFotos(perdidas);
+  asentarGaleria();
+  armarReloj();
+  return { deshechos: hecho.cambios, programacion_quitada: hecho.programada, ...verCarta() };
+}
+
 // Los cambios de ahora. Los desfasados no los ha visto quien pulsa este botón: tienen el suyo.
-function descartar() {
+function descartar({ quien }) {
+  const { cambios } = verPendientes();
   for (const parte of TODAS) {
     const { borrador, publicado, desfasado } = leerParte(parte);
     if (desfasado) continue;
@@ -393,6 +581,7 @@ function descartar() {
   const estado = almacen.leerProgramacion();
   if (estado.programada) almacen.guardarProgramacion(cancelarProgramada(estado)); // Ya no queda nada que publicar a esa hora.
   armarReloj();
+  if (cambios) anotar(quien.id, 'descartados', { cambios });
   return verCarta();
 }
 
@@ -415,15 +604,18 @@ function publicarProgramada() {
   armarReloj();
 }
 
-function programarPublicacion({ res, datos }) {
-  almacen.guardarProgramacion(programar(almacen.leerProgramacion(), datos, { instante: new Date(), cambios: verPendientes().cambios }));
+function programarPublicacion({ res, datos, quien }) {
+  almacen.guardarProgramacion(programar(almacen.leerProgramacion(), datos, { instante: new Date(), cambios: verPendientes().cambios, quien: quien.id }));
+  anotar(quien.id, 'programada', { fecha: datos.fecha, hora: datos.hora });
   armarReloj();
   res.statusCode = 201;
   return verPendientes();
 }
 
-function cancelarPublicacion() {
-  almacen.guardarProgramacion(cancelarProgramada(almacen.leerProgramacion()));
+function cancelarPublicacion({ quien }) {
+  const estado = almacen.leerProgramacion();
+  almacen.guardarProgramacion(cancelarProgramada(estado));
+  anotar(quien.id, 'programacion_cancelada', { fecha: estado.programada.fecha, hora: estado.programada.hora });
   armarReloj();
   return verPendientes();
 }
@@ -434,26 +626,27 @@ function olvidarUltima() {
   return verPendientes();
 }
 
-function descartarDesfasado({ id: parte }) {
+// Antes de borrar del disco unas fotos subidas: los borradores que las usen vuelven a la foto publicada.
+function soltarFotos(perdidas) {
+  const [carta, textos, propias] = [leerCarta(), leerTextos(), leerPropias()];
+  if (!carta.desfasado) guardarCarta(cartaSinFotos(carta.borrador, carta.publicado, perdidas));
+  if (!textos.desfasado) ponerTextos(textosSinFotos(textos.borrador, textos.publicado, perdidas), textos.publicado);
+  if (!propias.desfasado) ponerPaginas(paginasSinFotos(propias.borrador, propias.publicado, perdidas), propias.publicado);
+}
+
+function descartarDesfasado({ id: parte, quien }) {
   const { publicado, desfasado } = leerParte(parte);
   if (!desfasado) throw new ErrorDatos('Esos cambios ya no están.', { estado: 404 });
   if (parte === 'galeria') {
-    // Sus fotos subidas se borran del disco: antes, los otros borradores que las usen vuelven a la foto publicada.
     const perdidas = subidasSinPublicar({ subidas: desfasado.subidas ?? [] }, publicado);
-    const [carta, textos, propias] = [leerCarta(), leerTextos(), leerPropias()];
-    if (!carta.desfasado) guardarCarta(cartaSinFotos(carta.borrador, carta.publicado, perdidas));
-    if (!textos.desfasado) {
-      ponerTextos(textosSinFotos(textos.borrador, textos.publicado, perdidas), textos.publicado);
-    }
-    if (!propias.desfasado) {
-      ponerPaginas(paginasSinFotos(propias.borrador, propias.publicado, perdidas), propias.publicado);
-    }
+    soltarFotos(perdidas);
     almacen.borrarBorrador(parte);
     almacen.borrarFotos(perdidas);
   } else {
     almacen.borrarBorrador(parte);
     asentarGaleria();
   }
+  anotar(quien.id, 'antiguos_descartados', { de: deParte(parte) });
   return verPendientes();
 }
 
@@ -472,22 +665,32 @@ const verCarta = () => {
   return { ...verPendientes(), ...vistaPanel(borrador, publicado) };
 };
 
-function crearPlato({ res, datos }) {
+// Un cambio de la carta hecho por alguien: lo guarda y apunta qué ha cambiado, plato a plato.
+function cambiarCarta(quien, cambiar) {
   const { borrador, publicado } = leerCarta();
-  const { id, carta } = anadirPlato(borrador, publicado, datos);
-  const vista = guardarCarta(carta);
+  const nueva = cambiar(borrador, publicado);
+  const vista = guardarCarta(nueva);
+  for (const { accion, datos } of cambiosDeCarta(borrador, nueva)) anotar(quien.id, accion, datos);
+  return vista;
+}
+
+function crearPlato({ res, datos, quien }) {
+  let id;
+  const vista = cambiarCarta(quien, (borrador, publicado) => {
+    const nuevo = anadirPlato(borrador, publicado, datos);
+    id = nuevo.id;
+    return nuevo.carta;
+  });
   res.statusCode = 201;
   return { id, ...vista };
 }
 
-function cambiarPlato({ id, datos }) {
-  const { borrador, publicado } = leerCarta();
-  return { id, ...guardarCarta(modificarPlato(borrador, publicado, id, datos)) };
-}
+const cambiarPlato = ({ id, datos, quien }) =>
+  ({ id, ...cambiarCarta(quien, (borrador, publicado) => modificarPlato(borrador, publicado, id, datos)) });
 
-const guardarAlergenos = ({ datos }) => guardarCarta(cambiarAlergenos(leerCarta().borrador, datos));
+const guardarAlergenos = ({ datos, quien }) => cambiarCarta(quien, (borrador) => cambiarAlergenos(borrador, datos));
 
-const quitarPlato = ({ id }) => guardarCarta(eliminarPlato(leerCarta().borrador, id));
+const quitarPlato = ({ id, quien }) => cambiarCarta(quien, (borrador) => eliminarPlato(borrador, id));
 
 // ---------- Fuera de carta ----------
 // Valen al guardar, no pasan por Publicar: un borrador desfasado no las para, ni ellas cambian ninguno.
@@ -505,16 +708,41 @@ function guardarSugerencias(nuevas) {
   return listarSugerencias();
 }
 
-function crearSugerencia({ res, datos }) {
+const sugerenciaDe = (id) => buscarSugerencia(almacen.leerSugerencias(), id);
+const anotarSugerencia = (quien, accion, { id, nombre, precio }) => anotar(quien.id, accion, { sugerencia: id, nombre: enEs(nombre), precio });
+
+function crearSugerencia({ res, datos, quien }) {
   const id = randomUUID();
   const vista = guardarSugerencias(anadirSugerencia(almacen.leerSugerencias(), datos, { id, instante: new Date() }));
+  anotarSugerencia(quien, 'fuera_alta', sugerenciaDe(id));
   res.statusCode = 201;
   return { id, ...vista };
 }
-const corregirSugerencia = ({ id, datos }) => ({ id, ...guardarSugerencias(cambiarSugerencia(almacen.leerSugerencias(), id, datos, new Date())) });
-const volverAOfrecer = ({ id }) => ({ id, ...guardarSugerencias(repetirSugerencia(almacen.leerSugerencias(), id, new Date())) });
-const dejarDeOfrecer = ({ id }) => guardarSugerencias(retirarSugerencia(almacen.leerSugerencias(), id, new Date()));
-const olvidarSugerencia = ({ id }) => guardarSugerencias(borrarSugerencia(almacen.leerSugerencias(), id));
+function corregirSugerencia({ id, datos, quien }) {
+  const antes = sugerenciaDe(id);
+  const vista = guardarSugerencias(cambiarSugerencia(almacen.leerSugerencias(), id, datos, new Date()));
+  const cambios = cambiosDeSugerencia(antes, sugerenciaDe(id));
+  if (cambios.length) anotar(quien.id, 'fuera_cambio', { sugerencia: id, nombre: enEs(antes.nombre), cambios });
+  return { id, ...vista };
+}
+function volverAOfrecer({ id, quien }) {
+  const vista = guardarSugerencias(repetirSugerencia(almacen.leerSugerencias(), id, new Date()));
+  anotarSugerencia(quien, 'fuera_repetida', sugerenciaDe(id));
+  return { id, ...vista };
+}
+function dejarDeOfrecer({ id, quien }) {
+  const antes = sugerenciaDe(id);
+  const nuevas = retirarSugerencia(almacen.leerSugerencias(), id, new Date());
+  const vista = guardarSugerencias(nuevas);
+  if (!antes.retirada && nuevas.find((s) => s.id === id)?.retirada) anotarSugerencia(quien, 'fuera_retirada', antes);
+  return vista;
+}
+function olvidarSugerencia({ id, quien }) {
+  const antes = sugerenciaDe(id);
+  const vista = guardarSugerencias(borrarSugerencia(almacen.leerSugerencias(), id));
+  anotarSugerencia(quien, 'fuera_borrada', antes);
+  return vista;
+}
 
 // ---------- Traducciones ----------
 // Una lista, para pintar los idiomas en su orden: [{ codigo, nombre, encendido, total, revisados }].
@@ -547,16 +775,23 @@ const PONER = {
 };
 // Un texto de foto puede estar en varias partes: antes de escribir ninguna se mira que todas se puedan cambiar. Contesta solo con
 // los textos cambiados: el panel tiene los demás.
-function guardarTraducciones({ consulta, datos }) {
+function guardarTraducciones({ consulta, datos, quien }) {
   const codigo = idiomaPedido(consulta);
   exigirCampos(datos, ['textos']);
   const nuevas = traducir(codigo, paraTraducir(), contextoTraducciones(), datos.textos);
   const { sugerencias, ...deBorrador } = nuevas;
+  const antes = new Map(verTraducciones(codigo, paraTraducir(), contextoTraducciones()).map((t) => [t.id, t]));
   Object.keys(deBorrador).forEach(exigirVigente);
   for (const [parte, contenido] of Object.entries(deBorrador)) PONER[parte](contenido);
   if (sugerencias) guardarSugerencias(almacen.leerSugerencias().map((s) => sugerencias.find((x) => x.id === s.id) ?? s));
   const { textos, ...vista } = enTraduccion(codigo);
-  return { ...vista, textos: textos.filter((t) => Object.hasOwn(datos.textos, t.id)) };
+  const tocados = textos.filter((t) => Object.hasOwn(datos.textos, t.id));
+  const cuantos = (distinto) => tocados.filter((t) => distinto(antes.get(t.id) ?? {}, t)).length;
+  const cambio = {
+    escritos: cuantos((a, b) => a.texto !== b.texto), revisados: cuantos((a, b) => !a.revisado && b.revisado), por_revisar: cuantos((a, b) => a.revisado && !b.revisado),
+  };
+  if (Object.values(cambio).some(Boolean)) anotar(quien.id, 'traduccion', { idioma: nombreIdioma(codigo), ...cambio });
+  return { ...vista, textos: tocados };
 }
 
 // Un idioma apagado es como si no existiera: todo va en castellano. El de quien usa la web lo dicen las páginas de cada carpeta con
@@ -657,6 +892,7 @@ function pedirReserva({ res, consulta, datos }) {
   }
   const reserva = cabe ? peticion : enEspera(peticion);
   almacen.guardarReservas([...leerReservas(), reserva]);
+  anotar('web', 'reserva_web', deMesa(reserva));
   if (cumple) {
     const contacto = { email: reserva.email, nombre: reserva.nombre, idioma, ...cumple };
     almacen.guardarContactos(guardarContacto(almacen.leerContactos(), contacto, { id: randomUUID(), codigo: nuevoCodigo(), instante }));
@@ -687,14 +923,21 @@ function buscarReserva(id) {
 const reemplazarReserva = (nueva) =>
   almacen.guardarReservas(leerReservas().map((r) => (r.id === nueva.id ? nueva : r)));
 
-function cambiarReserva({ id, datos }) {
+function cambiarReserva({ id, datos, quien }) {
   const reserva = buscarReserva(id);
   const cambiada = decidirReserva(reserva, datos, new Date());
   reemplazarReserva(cambiada);
+  if (cambiada.estado !== reserva.estado) anotar(quien.id, `reserva_${cambiada.estado}`, deMesa(cambiada));
+  else anotarCambioReserva(quien, reserva, cambiada);
   // Solo se escribe cuando cambia la respuesta, no al corregir cuántas plazas ocupa.
   const plantilla = { aceptada: 'reserva_confirmada', rechazada: 'reserva_rechazada' }[cambiada.estado];
   if (plantilla && cambiada.estado !== reserva.estado) correo.alCliente(plantilla, cambiada);
   return responderServicio(cambiada.fecha, cambiada.servicio);
+}
+
+function anotarCambioReserva(quien, antes, despues) {
+  const cambios = cambiosDeReserva(antes, despues);
+  if (cambios.length) anotar(quien.id, 'reserva_cambio', { ...deMesa(antes), cambios });
 }
 
 // El gerente manda: si no cabe, se le dice cuántas plazas faltan y puede repetir la petición con "aunque_supere".
@@ -712,7 +955,7 @@ function exigirSitio(reserva) {
 function exigirAbierto({ fecha, servicio }) {
   const cierre = cierreDe(leerContexto(), fecha, servicio);
   if (!cierre) return;
-  const porque = cierre.tipo === 'semanal' ? 'según el horario de Ajustes' : cierre.motivo || 'lo cerraste tú';
+  const porque = cierre.tipo === 'semanal' ? 'según el horario de Ajustes' : cierre.motivo || 'desde el calendario de Hoy';
   throw new ErrorDatos(
     `La ${servicio} del ${fechaLarga(fecha)} está cerrada (${porque}).`,
     { estado: 409, campo: 'fecha', datos: { cerrado: true } },
@@ -720,47 +963,57 @@ function exigirAbierto({ fecha, servicio }) {
 }
 
 // Con "solicitud", el id de la solicitud de grupo que se convierte en esta reserva.
-function apuntar({ res, datos }) {
+function apuntar({ res, datos, quien }) {
   const { solicitud: idSolicitud, ...pedida } = datos ?? {};
   const solicitud = idSolicitud === undefined ? null : exigirSinConvertir(buscarSolicitud(almacen.leerSolicitudes(), idSolicitud));
   const { reserva, avisar, aunqueSupere, aunqueCerrado } = apuntarReserva(pedida, { id: randomUUID(), codigo: nuevoCodigo(), instante: new Date() });
   if (!aunqueCerrado) exigirAbierto(reserva);
   if (!aunqueSupere) exigirSitio(reserva);
   almacen.guardarReservas([...leerReservas(), reserva]);
-  if (solicitud) reemplazarSolicitud(convertirSolicitud(solicitud, reserva.id));
+  anotar(quien.id, 'reserva_alta', deMesa(reserva));
+  if (solicitud) {
+    reemplazarSolicitud(convertirSolicitud(solicitud, reserva.id));
+    anotar(quien.id, 'solicitud_convertida', { solicitud: solicitud.id, reserva: reserva.id });
+  }
   if (avisar) correo.alCliente(reserva.estado === 'en_espera' ? 'lista_espera' : 'reserva_confirmada', reserva);
   res.statusCode = 201;
   return { id: reserva.id, ...responderServicio(reserva.fecha, reserva.servicio) };
 }
 
-function corregirReserva({ id, datos }) {
+function corregirReserva({ id, datos, quien }) {
   const previa = buscarReserva(id);
   const { reserva, avisar, aunqueSupere, aunqueCerrado, otroServicio, otroDia } = editarReserva(previa, datos, new Date());
   if (otroServicio && !aunqueCerrado) exigirAbierto(reserva);
   if (!aunqueSupere) exigirSitio(reserva);
   reemplazarReserva(reserva);
+  anotarCambioReserva(quien, previa, reserva);
   almacen.guardarNotas(seguirNota(almacen.leerNotas(), previa, reserva, leerReservas()));
   if (otroDia) almacen.soltarEnvio(marcaRecordatorio(id)); // Si ya se le recordó el día de antes, toca recordarle el nuevo.
   if (avisar) correo.alCliente('reserva_confirmada', reserva);
   return { id, ...responderServicio(reserva.fecha, reserva.servicio) };
 }
 
-function cancelarDesdePanel({ id, datos }) {
+function cancelarDesdePanel({ id, datos, quien }) {
   const { reserva, avisar } = cancelarDesdeBar(buscarReserva(id), datos, new Date());
   reemplazarReserva(reserva);
+  anotar(quien.id, 'reserva_cancelada', deMesa(reserva));
   if (avisar) correo.alCliente('reserva_cancelada', reserva);
   return responderServicio(reserva.fecha, reserva.servicio);
 }
 
-function cambiarAsistencia({ id, datos }) {
-  const reserva = marcarAsistencia(buscarReserva(id), datos, new Date());
+function cambiarAsistencia({ id, datos, quien }) {
+  const antes = buscarReserva(id);
+  const reserva = marcarAsistencia(antes, datos, new Date());
   reemplazarReserva(reserva);
+  if (antes.asistencia !== reserva.asistencia) anotar(quien.id, 'asistencia', { ...deMesa(reserva), asistencia: reserva.asistencia ?? null });
   return responderServicio(reserva.fecha, reserva.servicio);
 }
 
-function cambiarAforo({ datos }) {
+function cambiarAforo({ datos, quien }) {
   const cambio = validarAforo(datos);
+  const antes = limiteDe(leerLimites(), cambio.fecha, cambio.servicio);
   almacen.guardarAforo(fijarLimite(almacen.leerAforo(), leerPrivados().reservas.aforo, cambio));
+  if (antes !== cambio.limite) anotar(quien.id, 'aforo', { fecha: cambio.fecha, servicio: cambio.servicio, antes, despues: cambio.limite });
   return responderServicio(cambio.fecha, cambio.servicio);
 }
 
@@ -783,6 +1036,7 @@ function pedirPresupuesto({ res, consulta, datos }) {
   });
   almacen.guardarSolicitudes([...almacen.leerSolicitudes(), solicitud]);
   const { fecha, servicio, comensales, nombre } = solicitud;
+  anotar('web', 'solicitud_web', { solicitud: solicitud.id, fecha, servicio, comensales });
   console.log(`Nueva solicitud de grupo de ${nombre}, ${fecha}, ${servicio}, ${comensales} personas.`);
   correo.solicitudDeGrupo(solicitud);
   avisos.solicitudGrupo(solicitud);
@@ -790,8 +1044,11 @@ function pedirPresupuesto({ res, consulta, datos }) {
   return { recibida: true, cerrado: Boolean(cierreDe(leerContexto(), fecha, servicio)) }; // Cerrado no lo impide: se avisa.
 }
 
-function cambiarEstadoSolicitud({ id, datos }) {
-  reemplazarSolicitud(cambiarSolicitud(buscarSolicitud(almacen.leerSolicitudes(), id), datos));
+function cambiarEstadoSolicitud({ id, datos, quien }) {
+  const antes = buscarSolicitud(almacen.leerSolicitudes(), id);
+  const nueva = cambiarSolicitud(antes, datos);
+  reemplazarSolicitud(nueva);
+  if (antes.estado !== nueva.estado) anotar(quien.id, 'solicitud_estado', { solicitud: id, antes: antes.estado, despues: nueva.estado });
   return listarSolicitudes();
 }
 
@@ -800,8 +1057,9 @@ function borrarSolicitudes(ids) {
   almacen.borrarCorreos(({ referencia }) => ids.includes(referencia));
   almacen.guardarSolicitudes(almacen.leerSolicitudes().filter((s) => !ids.includes(s.id)));
 }
-function borrarSolicitud({ id }) {
+function borrarSolicitud({ id, quien }) {
   borrarSolicitudes([buscarSolicitud(almacen.leerSolicitudes(), id).id]);
+  anotar(quien.id, 'solicitud_borrada', { solicitud: id });
   return listarSolicitudes();
 }
 
@@ -814,15 +1072,18 @@ function escribirMensaje({ res, consulta, datos }) {
   if (atrapado) return fingirRecibido(res, 'un mensaje', {});
   const mensaje = nuevoMensaje(sinTrampas, { id: randomUUID(), instante: new Date(), idioma: idiomaDeLaWeb(consulta).codigo });
   almacen.guardarMensajes([...almacen.leerMensajes(), mensaje]);
+  anotar('web', 'mensaje_web', { mensaje: mensaje.id });
   console.log(`Nuevo mensaje de ${mensaje.nombre} desde la página Contacto.`);
   correo.mensajeDeContacto(mensaje);
   res.statusCode = 201;
   return { recibida: true };
 }
 
-function cambiarMensaje({ id, datos }) {
-  const nuevo = marcarMensaje(buscarMensaje(almacen.leerMensajes(), id), datos);
+function cambiarMensaje({ id, datos, quien }) {
+  const antes = buscarMensaje(almacen.leerMensajes(), id);
+  const nuevo = marcarMensaje(antes, datos);
   almacen.guardarMensajes(almacen.leerMensajes().map((m) => (m.id === id ? nuevo : m)));
+  if (antes.leido !== nuevo.leido) anotar(quien.id, 'mensaje_leido', { mensaje: id, leido: nuevo.leido });
   return listarMensajes();
 }
 
@@ -831,8 +1092,9 @@ function borrarMensajes(ids) {
   almacen.borrarCorreos(({ referencia }) => ids.includes(referencia));
   almacen.guardarMensajes(almacen.leerMensajes().filter((m) => !ids.includes(m.id)));
 }
-function borrarMensaje({ id }) {
+function borrarMensaje({ id, quien }) {
   borrarMensajes([buscarMensaje(almacen.leerMensajes(), id).id]);
+  anotar(quien.id, 'mensaje_borrado', { mensaje: id });
   return listarMensajes();
 }
 
@@ -863,12 +1125,14 @@ function avisarDeSitio(antes) {
 }
 
 // ---------- Hoy, calendario y cierres ----------
-function verHoy() {
+function verHoy({ quien }) {
   const instante = new Date();
   const { fecha } = ahoraEnElBar(instante);
   const reservas = leerReservas();
   const contexto = leerContexto();
-  const { cambios, desfasados, programacion } = verPendientes();
+  // Lo que está por publicar y los turnos por revisar solo se le dicen a quien puede hacer algo con ellos.
+  const { cambios, desfasados, programacion } = puede(quien.rol, 'publicar') ? verPendientes() : { cambios: 0, desfasados: [], programacion: { programada: null, ultima: null } };
+  const turnos = puede(quien.rol, 'fichajes_todos') ? turnosPorRevisar(almacen.leerFichajes().apuntes, almacen.leerTrabajadores(), instante) : { total: 0, mes: null };
   return {
     fecha,
     servicios: SERVICIOS.map((s) => servicioConNotas(reservas, contexto, fecha, s)),
@@ -876,11 +1140,12 @@ function verHoy() {
       ...loPendiente(reservas, contexto, instante),
       solicitudes: contarNuevas(almacen.leerSolicitudes(), instante),
       mensajes: contarSinLeer(almacen.leerMensajes()),
+      turnos,
       programacion,
       cambios,
       desfasados: desfasados.length,
       // A qué pestaña ir en cada caso.
-      parte: TODAS.find((p) => almacen.leerBorrador(p) && !desfasados.some((d) => d.parte === p)) ?? null,
+      parte: (cambios && TODAS.find((p) => almacen.leerBorrador(p) && !desfasados.some((d) => d.parte === p))) || null,
       parte_desfasada: desfasados[0]?.parte ?? null,
     },
   };
@@ -891,7 +1156,7 @@ const verMes = ({ consulta }) => resumenMes(leerReservas(), leerContexto(), comp
 const listarCierres = () => ({ cierres: verCierres(almacen.leerCierres(), leerReservas(), new Date()) });
 
 // Valen al guardar, no pasan por Publicar. Si hay reservas en lo que se cierra, primero se dice cuáles son.
-function cerrarDias({ res, datos }) {
+function cerrarDias({ res, datos, quien }) {
   const instante = new Date();
   const cierres = almacen.leerCierres();
   const { cierre, aunqueHaya } = nuevoCierre(datos, cierres, { id: randomUUID(), instante });
@@ -900,12 +1165,18 @@ function cerrarDias({ res, datos }) {
     throw new ErrorDatos(`Hay ${contarAfectadas(afectadas)} en lo que vas a cerrar.`, { estado: 409, datos: { afectadas } });
   }
   almacen.guardarCierres([...cierres, cierre]);
+  anotarCierre(quien, 'cierre', cierre);
   res.statusCode = 201;
   return listarCierres();
 }
 
-function quitarCierre({ id }) {
-  almacen.guardarCierres(reabrir(almacen.leerCierres(), id));
+// Sin el motivo: puede llevar el nombre de un cliente.
+const anotarCierre = (quien, accion, { id, desde, hasta, que }) => anotar(quien.id, accion, { cierre: id, desde, hasta, que });
+
+function quitarCierre({ id, quien }) {
+  const cierres = almacen.leerCierres();
+  almacen.guardarCierres(reabrir(cierres, id));
+  anotarCierre(quien, 'reapertura', cierres.find((c) => c.id === id));
   return listarCierres();
 }
 
@@ -914,12 +1185,17 @@ function quitarCierre({ id }) {
 const verClientes = () => ({ clientes: listarClientes(leerReservas(), almacen.leerContactos(), almacen.leerNotas(), new Date()) });
 const verCliente = ({ id }) => verFicha(leerReservas(), almacen.leerContactos(), almacen.leerNotas(), id, new Date());
 
-function guardarNota({ id, datos }) {
+function guardarNota({ id, datos, quien }) {
+  const antes = verCliente({ id });
   almacen.guardarNotas(anotarCliente(almacen.leerNotas(), leerReservas(), id, datos));
-  return verCliente({ id });
+  const ficha = verCliente({ id });
+  // Al cliente se le reconoce por una reserva suya. Su identificador no vale: sale del teléfono, y del número se podría volver a él.
+  const cambio = { nota: antes.nota !== ficha.nota, ...(antes.habitual !== ficha.habitual && { habitual: ficha.habitual }) };
+  if (cambio.nota || 'habitual' in cambio) anotar(quien.id, 'nota', { reserva: ficha.historial[0].id, ...cambio });
+  return ficha;
 }
 
-function borrarCliente({ id }) {
+function borrarCliente({ id, quien }) {
   const reservas = leerReservas();
   const contactos = almacen.leerContactos();
   const borrado = prepararBorrado(reservas, contactos, id, new Date());
@@ -933,10 +1209,12 @@ function borrarCliente({ id }) {
   almacen.guardarNotas(quitarNota(almacen.leerNotas(), borrado.clave));
   almacen.guardarContactos(contactos.filter((c) => !borrado.contactos.includes(c.id)));
   almacen.guardarReservas(reservas.filter((r) => !borrado.reservas.includes(r.id))); // Lo último: si algo falla, se puede repetir.
+  anotar(quien.id, 'cliente_borrado', { reservas: borrado.reservas.length });
   return verClientes();
 }
 
-function descargarClientes({ res }) {
+function descargarClientes({ res, quien }) {
+  anotar(quien.id, 'clientes_descargados');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="clientes-${ahoraEnElBar().fecha}.csv"`);
   res.end(clientesEnCsv(verClientes().clientes));
@@ -950,8 +1228,9 @@ const verEstadisticas = ({ consulta }) => calcularEstadisticas({
   reservas: leerReservas(), solicitudes: almacen.leerSolicitudes(), contexto: leerContexto(), periodo: periodoPedido(consulta), instante: new Date(),
 });
 
-function descargarReservas({ res, consulta }) {
+function descargarReservas({ res, consulta, quien }) {
   const periodo = periodoPedido(consulta);
+  anotar(quien.id, 'reservas_descargadas', { desde: periodo.desde, hasta: periodo.hasta });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="reservas-${periodo.desde}-a-${periodo.hasta}.csv"`);
   res.end(reservasEnCsv(leerReservas(), periodo));
@@ -988,6 +1267,7 @@ function cancelarDesdeEnlace({ id: codigo, consulta, datos }) {
   if (actual !== 'cancelable') throw errorEnlace('enlaces_avisos.no_cancelable', 409);
   const cancelada = cancelarReserva(reserva, ahora, 'cliente');
   reemplazarReserva(cancelada);
+  anotar('web', 'reserva_cancelada_web', deMesa(cancelada));
   correo.cancelacionAlBar(cancelada);
   avisos.cancelacion(cancelada);
   return verEnlaceReserva(cancelada, idiomaDeLaWeb(consulta));
@@ -1039,6 +1319,7 @@ function consultarBaja({ id: codigo }) {
 function darDeBaja({ id: codigo, datos }) {
   exigirCampos(datos, []);
   almacen.guardarContactos(quitarContacto(almacen.leerContactos(), contactoDelEnlace(codigo).id));
+  anotar('web', 'baja_cumple');
   return { apuntado: false };
 }
 
@@ -1052,8 +1333,33 @@ function guardarEmails(cambiar) {
   return verEmails();
 }
 
-const guardarEmail = ({ id, datos }) => guardarEmails((cambios) => cambiarEmail(cambios, id, datos, ajustesPublicados()));
-const guardarFirma = ({ datos }) => guardarEmails((cambios) => cambiarFirma(cambios, datos, ajustesPublicados()));
+// Uno por uno, con lo que tiene ahora: { clave, nombre, activo, asunto, texto }.
+const emailDe = (vista, clave) => vista.emails.find((e) => e.clave === clave);
+function guardarEmail({ id, datos, quien }) {
+  const antes = emailDe(verEmails(), id);
+  const vista = guardarEmails((cambios) => cambiarEmail(cambios, id, datos, ajustesPublicados()));
+  const cambios = cambiosDeEmail(antes, emailDe(vista, id));
+  if (cambios.length) anotar(quien.id, 'email', { email: id, nombre: antes.nombre, cambios });
+  return vista;
+}
+function volverAlEmailOriginal({ id, quien }) {
+  const antes = emailDe(verEmails(), id);
+  const vista = guardarEmails((cambios) => restaurarEmail(cambios, id));
+  if (cambiosDeEmail(antes, emailDe(vista, id)).length) anotar(quien.id, 'email_original', { email: id, nombre: antes.nombre });
+  return vista;
+}
+function guardarFirma({ datos, quien }) {
+  const antes = firmaActual(almacen.leerEmails(), ajustesPublicados());
+  const vista = guardarEmails((cambios) => cambiarFirma(cambios, datos, ajustesPublicados()));
+  if (antes !== firmaActual(almacen.leerEmails(), ajustesPublicados())) anotar(quien.id, 'firma');
+  return vista;
+}
+function volverALaFirmaOriginal({ quien }) {
+  const antes = firmaActual(almacen.leerEmails(), ajustesPublicados());
+  const vista = guardarEmails(restaurarFirma);
+  if (antes !== firmaActual(almacen.leerEmails(), ajustesPublicados())) anotar(quien.id, 'firma_original');
+  return vista;
+}
 
 // Lo que se está escribiendo, comprobado y todavía sin guardar. Sin "firma", vale la guardada.
 function leerEscrito(clave, datos) {
@@ -1073,7 +1379,7 @@ function previsualizar({ id, datos }) {
   };
 }
 
-async function enviarPrueba({ id, datos }) {
+async function enviarPrueba({ id, datos, quien }) {
   const escrito = leerEscrito(id, datos);
   try {
     await correo.prueba(escrito, valoresEjemplo(correo.base, id));
@@ -1081,6 +1387,7 @@ async function enviarPrueba({ id, datos }) {
     console.error(`No se ha podido enviar la prueba: ${error.message}`);
     throw new ErrorDatos('No se ha podido enviar la prueba. Vuelve a intentarlo.', { estado: 502 });
   }
+  anotar(quien.id, 'email_prueba', { email: id, nombre: emailDe(verEmails(), id).nombre });
   return { ultimos: verCorreos() };
 }
 
@@ -1126,89 +1433,105 @@ function tareaHoraria() {
 }
 
 // ---------- Rutas de la API ----------
-// "publica": no necesita sesión. "antes": se ejecuta sin haber leído todavía el cuerpo.
+// Cada una dice quién puede usarla: "publica", cualquiera, sin sesión; o "permiso", los roles que lo tengan en permisos.mjs. Sin
+// ninguna de las dos cosas, nadie: una dirección nueva está cerrada hasta que se decide.
+// "antes": se ejecuta sin haber leído todavía el cuerpo.
 // "binario": el cuerpo no es JSON sino los bytes de un fichero, con ese máximo.
 const RUTAS = [
-  ['GET', /^\/api\/sesion$/, ({ req }) => ({ sesion: haySesion(req) }), { publica: true }],
+  ['GET', /^\/api\/sesion$/, ({ req }) => verSesion(quienEs(req)), { publica: true }],
   ['POST', /^\/api\/sesion$/, abrirSesion, { publica: true }],
   ['DELETE', /^\/api\/sesion$/, cerrarSesion, { publica: true }],
-  ['GET', /^\/api\/carta$/, verCarta],
-  ['POST', /^\/api\/carta\/publicar$/, publicarAhora, { sinCuerpo: true }],
-  ['POST', /^\/api\/publicacion$/, programarPublicacion],
-  ['DELETE', /^\/api\/publicacion$/, cancelarPublicacion],
-  ['DELETE', /^\/api\/publicacion\/ultima$/, olvidarUltima],
-  ['POST', /^\/api\/carta\/descartar$/, descartar, { sinCuerpo: true }],
-  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|traducciones)\/descartar$/, descartarDesfasado, { sinCuerpo: true }],
-  ['POST', /^\/api\/platos$/, crearPlato],
-  ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato],
-  ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato],
-  ['PUT', /^\/api\/carta\/alergenos$/, guardarAlergenos],
-  ['PUT', /^\/api\/carta\/categorias\/([^/]+)\/foto$/, elegirFoto],
-  ['GET', /^\/api\/sugerencias$/, listarSugerencias],
-  ['POST', /^\/api\/sugerencias$/, crearSugerencia],
-  ['PUT', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, corregirSugerencia],
-  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/repetir$/, volverAOfrecer, { sinCuerpo: true }],
-  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/retirar$/, dejarDeOfrecer, { sinCuerpo: true }],
-  ['DELETE', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, olvidarSugerencia],
-  ['GET', /^\/api\/galeria$/, verGaleria],
-  ['POST', /^\/api\/galeria\/fotos$/, subirFoto, { antes: comprobarSubida, binario: GRANDE.peso + MINIATURA.peso }],
-  ['PUT', /^\/api\/galeria\/fotos\/(.+)$/, cambiarFoto],
-  ['DELETE', /^\/api\/galeria\/fotos\/(.+)$/, borrarFoto],
-  ['PUT', /^\/api\/galeria\/orden$/, cambiarOrden],
-  ['GET', /^\/api\/ajustes$/, verAjustes],
-  ['GET', /^\/api\/traducciones$/, verIdioma],
-  ['PUT', /^\/api\/traducciones$/, guardarTraducciones],
-  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|legal|avisos|reservas|telegram|mesas)$/, cambiarAjustes],
-  ['GET', /^\/api\/mesas\/hoja$/, verHojaMesas],
-  ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { sinCuerpo: true }],
-  ['GET', /^\/api\/textos$/, verTextos],
-  ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion],
-  ['PUT', /^\/api\/textos\/bloques\/(\d+)$/, guardarBloque],
-  ['GET', /^\/api\/paginas$/, verPaginas],
-  ['PUT', /^\/api\/paginas\/(grupos|agenda|bonos)$/, guardarPagina],
-  ['GET', /^\/api\/emails$/, verEmails],
-  ['PUT', /^\/api\/emails\/([^/]+)$/, guardarEmail],
-  ['DELETE', /^\/api\/emails\/([^/]+)\/texto$/, ({ id }) => guardarEmails((cambios) => restaurarEmail(cambios, id))],
-  ['POST', /^\/api\/emails\/([^/]+)\/vista$/, previsualizar],
-  ['POST', /^\/api\/emails\/([^/]+)\/prueba$/, enviarPrueba],
-  ['PUT', /^\/api\/firma$/, guardarFirma],
-  ['DELETE', /^\/api\/firma$/, () => guardarEmails(restaurarFirma)],
-  ['GET', /^\/api\/correo\/([^/]+)$/, verCorreo],
-  ['GET', /^\/api\/correo\/([^/]+)\/html$/, verCorreoHtml],
+  ['GET', /^\/api\/carta$/, verCarta, { permiso: 'carta' }],
+  ['POST', /^\/api\/carta\/publicar$/, publicarAhora, { permiso: 'publicar', sinCuerpo: true }],
+  ['POST', /^\/api\/publicacion\/deshacer$/, deshacerUltima, { permiso: 'publicar' }],
+  ['POST', /^\/api\/publicacion$/, programarPublicacion, { permiso: 'publicar' }],
+  ['DELETE', /^\/api\/publicacion$/, cancelarPublicacion, { permiso: 'publicar' }],
+  ['DELETE', /^\/api\/publicacion\/ultima$/, olvidarUltima, { permiso: 'publicar' }],
+  ['POST', /^\/api\/carta\/descartar$/, descartar, { permiso: 'publicar', sinCuerpo: true }],
+  ['POST', /^\/api\/borradores\/(carta|galeria|textos|ajustes|paginas|traducciones)\/descartar$/, descartarDesfasado, { permiso: 'publicar', sinCuerpo: true }],
+  ['POST', /^\/api\/platos$/, crearPlato, { permiso: 'carta' }],
+  ['PUT', /^\/api\/platos\/(.+)$/, cambiarPlato, { permiso: 'carta' }],
+  ['DELETE', /^\/api\/platos\/(.+)$/, quitarPlato, { permiso: 'carta' }],
+  ['PUT', /^\/api\/carta\/alergenos$/, guardarAlergenos, { permiso: 'carta' }],
+  ['PUT', /^\/api\/carta\/categorias\/([^/]+)\/foto$/, elegirFoto, { permiso: 'carta' }],
+  ['GET', /^\/api\/sugerencias$/, listarSugerencias, { permiso: 'carta' }],
+  ['POST', /^\/api\/sugerencias$/, crearSugerencia, { permiso: 'carta' }],
+  ['PUT', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, corregirSugerencia, { permiso: 'carta' }],
+  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/repetir$/, volverAOfrecer, { permiso: 'carta', sinCuerpo: true }],
+  ['POST', /^\/api\/sugerencias\/([0-9a-f-]{36})\/retirar$/, dejarDeOfrecer, { permiso: 'carta', sinCuerpo: true }],
+  ['DELETE', /^\/api\/sugerencias\/([0-9a-f-]{36})$/, olvidarSugerencia, { permiso: 'carta' }],
+  ['GET', /^\/api\/galeria$/, verGaleria, { permiso: 'galeria' }],
+  ['POST', /^\/api\/galeria\/fotos$/, subirFoto, { permiso: 'galeria', antes: comprobarSubida, binario: GRANDE.peso + MINIATURA.peso }],
+  ['PUT', /^\/api\/galeria\/fotos\/(.+)$/, cambiarFoto, { permiso: 'galeria' }],
+  ['DELETE', /^\/api\/galeria\/fotos\/(.+)$/, borrarFoto, { permiso: 'galeria' }],
+  ['PUT', /^\/api\/galeria\/orden$/, cambiarOrden, { permiso: 'galeria' }],
+  ['GET', /^\/api\/ajustes$/, verAjustes, { permiso: 'ajustes' }],
+  ['GET', /^\/api\/traducciones$/, verIdioma, { permiso: 'idiomas' }],
+  ['PUT', /^\/api\/traducciones$/, guardarTraducciones, { permiso: 'idiomas' }],
+  ['PUT', /^\/api\/ajustes\/(contacto|bar|horario|idiomas|legal|avisos|reservas|telegram|mesas)$/, cambiarAjustes, { permiso: 'ajustes' }],
+  ['GET', /^\/api\/mesas\/hoja$/, verHojaMesas, { permiso: 'ajustes' }],
+  ['POST', /^\/api\/telegram\/prueba$/, probarTelegram, { permiso: 'ajustes', sinCuerpo: true }],
+  ['GET', /^\/api\/textos$/, verTextos, { permiso: 'textos' }],
+  ['PUT', /^\/api\/textos\/presentacion$/, guardarPresentacion, { permiso: 'textos' }],
+  ['PUT', /^\/api\/textos\/bloques\/(\d+)$/, guardarBloque, { permiso: 'textos' }],
+  ['GET', /^\/api\/paginas$/, verPaginas, { permiso: 'paginas' }],
+  ['PUT', /^\/api\/paginas\/(grupos|agenda|bonos)$/, guardarPagina, { permiso: 'paginas' }],
+  ['GET', /^\/api\/emails$/, verEmails, { permiso: 'emails' }],
+  ['PUT', /^\/api\/emails\/([^/]+)$/, guardarEmail, { permiso: 'emails' }],
+  ['DELETE', /^\/api\/emails\/([^/]+)\/texto$/, volverAlEmailOriginal, { permiso: 'emails' }],
+  ['POST', /^\/api\/emails\/([^/]+)\/vista$/, previsualizar, { permiso: 'emails' }],
+  ['POST', /^\/api\/emails\/([^/]+)\/prueba$/, enviarPrueba, { permiso: 'emails' }],
+  ['PUT', /^\/api\/firma$/, guardarFirma, { permiso: 'emails' }],
+  ['DELETE', /^\/api\/firma$/, volverALaFirmaOriginal, { permiso: 'emails' }],
+  ['GET', /^\/api\/correo\/([^/]+)$/, verCorreo, { permiso: 'emails' }],
+  ['GET', /^\/api\/correo\/([^/]+)\/html$/, verCorreoHtml, { permiso: 'emails' }],
   ['GET', /^\/api\/cancelacion\/([^/]+)$/, consultarCancelacion, { publica: true, antes: limitarEnlaces }],
   ['POST', /^\/api\/cancelacion\/([^/]+)$/, cancelarDesdeEnlace, { publica: true, antes: limitarEnlaces }],
   ['GET', /^\/api\/baja\/([^/]+)$/, consultarBaja, { publica: true, antes: limitarEnlaces }],
   ['POST', /^\/api\/baja\/([^/]+)$/, darDeBaja, { publica: true, antes: limitarEnlaces }],
-  ['GET', /^\/api\/reservas$/, verReservas],
+  ['GET', /^\/api\/reservas$/, verReservas, { permiso: 'reservas' }],
   ['GET', /^\/api\/reservas\/estado$/, verEstado, { publica: true }],
   ['POST', /^\/api\/reservas$/, pedirReserva, { publica: true, antes: limitarPeticiones }],
-  ['POST', /^\/api\/reservas\/apuntar$/, apuntar],
-  ['PUT', /^\/api\/reservas\/([^/]+)$/, cambiarReserva],
-  ['PUT', /^\/api\/reservas\/([^/]+)\/datos$/, corregirReserva],
-  ['PUT', /^\/api\/reservas\/([^/]+)\/asistencia$/, cambiarAsistencia],
-  ['POST', /^\/api\/reservas\/([^/]+)\/cancelar$/, cancelarDesdePanel],
+  ['POST', /^\/api\/reservas\/apuntar$/, apuntar, { permiso: 'reservas' }],
+  ['PUT', /^\/api\/reservas\/([^/]+)$/, cambiarReserva, { permiso: 'reservas' }],
+  ['PUT', /^\/api\/reservas\/([^/]+)\/datos$/, corregirReserva, { permiso: 'reservas' }],
+  ['PUT', /^\/api\/reservas\/([^/]+)\/asistencia$/, cambiarAsistencia, { permiso: 'reservas' }],
+  ['POST', /^\/api\/reservas\/([^/]+)\/cancelar$/, cancelarDesdePanel, { permiso: 'reservas' }],
   // El mismo límite por dirección IP que las reservas: cuentan juntas, también los mensajes.
   ['POST', /^\/api\/solicitudes$/, pedirPresupuesto, { publica: true, antes: limitarPeticiones }],
-  ['GET', /^\/api\/solicitudes$/, listarSolicitudes],
-  ['PUT', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, cambiarEstadoSolicitud],
-  ['DELETE', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, borrarSolicitud],
+  ['GET', /^\/api\/solicitudes$/, listarSolicitudes, { permiso: 'reservas' }],
+  ['PUT', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, cambiarEstadoSolicitud, { permiso: 'reservas' }],
+  ['DELETE', /^\/api\/solicitudes\/([0-9a-f-]{36})$/, borrarSolicitud, { permiso: 'reservas' }],
   ['POST', /^\/api\/mensajes$/, escribirMensaje, { publica: true, antes: limitarPeticiones }],
-  ['GET', /^\/api\/mensajes$/, listarMensajes],
-  ['PUT', /^\/api\/mensajes\/([0-9a-f-]{36})$/, cambiarMensaje],
-  ['DELETE', /^\/api\/mensajes\/([0-9a-f-]{36})$/, borrarMensaje],
-  ['GET', /^\/api\/hoy$/, verHoy],
-  ['GET', /^\/api\/mes$/, verMes],
-  ['GET', /^\/api\/cierres$/, listarCierres],
-  ['POST', /^\/api\/cierres$/, cerrarDias],
-  ['DELETE', /^\/api\/cierres\/([0-9a-f-]{36})$/, quitarCierre],
-  ['GET', /^\/api\/clientes$/, verClientes],
-  ['GET', /^\/api\/clientes\.csv$/, descargarClientes],
-  ['GET', /^\/api\/clientes\/([0-9a-f]{24})$/, verCliente],
-  ['PUT', /^\/api\/clientes\/([0-9a-f]{24})\/nota$/, guardarNota],
-  ['DELETE', /^\/api\/clientes\/([0-9a-f]{24})$/, borrarCliente],
-  ['GET', /^\/api\/estadisticas$/, verEstadisticas],
-  ['GET', /^\/api\/estadisticas\.csv$/, descargarReservas],
-  ['PUT', /^\/api\/aforo$/, cambiarAforo],
+  ['GET', /^\/api\/mensajes$/, listarMensajes, { permiso: 'clientes' }],
+  ['PUT', /^\/api\/mensajes\/([0-9a-f-]{36})$/, cambiarMensaje, { permiso: 'clientes' }],
+  ['DELETE', /^\/api\/mensajes\/([0-9a-f-]{36})$/, borrarMensaje, { permiso: 'clientes' }],
+  ['GET', /^\/api\/hoy$/, verHoy, { permiso: 'hoy' }],
+  ['GET', /^\/api\/mes$/, verMes, { permiso: 'hoy' }],
+  ['GET', /^\/api\/cierres$/, listarCierres, { permiso: 'cierres' }],
+  ['POST', /^\/api\/cierres$/, cerrarDias, { permiso: 'cierres' }],
+  ['DELETE', /^\/api\/cierres\/([0-9a-f-]{36})$/, quitarCierre, { permiso: 'cierres' }],
+  ['GET', /^\/api\/clientes$/, verClientes, { permiso: 'clientes' }],
+  ['GET', /^\/api\/clientes\.csv$/, descargarClientes, { permiso: 'clientes_descargar' }],
+  ['GET', /^\/api\/clientes\/([0-9a-f]{24})$/, verCliente, { permiso: 'clientes' }],
+  ['PUT', /^\/api\/clientes\/([0-9a-f]{24})\/nota$/, guardarNota, { permiso: 'clientes' }],
+  ['DELETE', /^\/api\/clientes\/([0-9a-f]{24})$/, borrarCliente, { permiso: 'clientes_borrar' }],
+  ['GET', /^\/api\/estadisticas$/, verEstadisticas, { permiso: 'estadisticas' }],
+  ['GET', /^\/api\/estadisticas\.csv$/, descargarReservas, { permiso: 'estadisticas' }],
+  ['PUT', /^\/api\/aforo$/, cambiarAforo, { permiso: 'reservas' }],
+  ['PUT', /^\/api\/mi-clave$/, cambiarMiClave, { permiso: 'propio' }],
+  ['GET', /^\/api\/fichajes$/, verMisFichajes, { permiso: 'propio' }],
+  ['POST', /^\/api\/fichajes$/, ficharAhora, { permiso: 'propio' }],
+  ['GET', /^\/api\/fichajes\/todos$/, verFichajesDeTodos, { permiso: 'fichajes_todos' }],
+  ['GET', /^\/api\/fichajes\.csv$/, descargarFichajes, { permiso: 'fichajes_todos' }],
+  ['POST', /^\/api\/fichajes\/correcciones$/, corregirFichaje, { permiso: 'fichajes_todos' }],
+  ['GET', /^\/api\/trabajadores$/, listarTrabajadores, { permiso: 'trabajadores' }],
+  ['POST', /^\/api\/trabajadores$/, crearTrabajador, { permiso: 'trabajadores' }],
+  ['PUT', /^\/api\/trabajadores\/([0-9a-f-]{36})$/, corregirTrabajador, { permiso: 'trabajadores' }],
+  ['PUT', /^\/api\/trabajadores\/([0-9a-f-]{36})\/clave$/, ponerClaveNueva, { permiso: 'trabajadores' }],
+  ['POST', /^\/api\/trabajadores\/([0-9a-f-]{36})\/desactivar$/, cambiarActivo(false), { permiso: 'trabajadores', sinCuerpo: true }],
+  ['POST', /^\/api\/trabajadores\/([0-9a-f-]{36})\/reactivar$/, cambiarActivo(true), { permiso: 'trabajadores', sinCuerpo: true }],
+  ['GET', /^\/api\/registro$/, verRegistroDeCambios, { permiso: 'registro' }],
 ];
 
 function decodificar(valor) {
@@ -1262,6 +1585,25 @@ function responderJson(res, datos) {
   res.end(JSON.stringify(datos));
 }
 
+// Una escritura tiene que venir de la propia web. Lo dice el navegador en Sec-Fetch-Site; los que no lo mandan, y por http fuera de este
+// ordenador no lo manda ninguno, ponen de dónde vienen en Origin. La cookie, además, no viaja desde otras webs (SameSite=Strict).
+function vieneDeOtraWeb({ headers }, publica) {
+  const origen = headers['sec-fetch-site'];
+  if (origen) return !['same-origin', 'none'].includes(origen);
+  if (publica || !headers.origin) return false;
+  const suyos = [headers.host, headers['x-forwarded-host']].filter(Boolean).map((h) => h.toLowerCase());
+  return !URL.canParse(headers.origin) || !suyos.includes(new URL(headers.origin).host);
+}
+
+// Devuelve quién es, o corta la petición.
+function exigirAcceso(req, opciones) {
+  const quien = opciones.publica ? null : quienEs(req);
+  const estado = decidirAcceso(opciones, quien);
+  if (estado === 401) throw new ErrorDatos('Entra en el panel para continuar.', { estado });
+  if (estado !== 200) throw new ErrorDatos('Tu rol no permite hacer esto. Si lo necesitas, pídeselo al dueño.', { estado: 403 });
+  return quien;
+}
+
 async function atenderApi(req, res, ruta, consulta) {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -1272,19 +1614,18 @@ async function atenderApi(req, res, ruta, consulta) {
       res.setHeader('Allow', coinciden.map(([metodo]) => metodo).join(', '));
       throw new ErrorDatos('Método no admitido en esta dirección.', { estado: 405 });
     }
-    const [metodo, patron, accion, { publica, antes, sinCuerpo, binario } = {}] = elegida;
-    const origen = req.headers['sec-fetch-site'];
-    if (metodo !== 'GET' && origen && !['same-origin', 'none'].includes(origen)) {
-      throw new ErrorDatos('Petición rechazada: viene de otra web.', { estado: 403 });
-    }
-    if (!publica && !haySesion(req)) throw new ErrorDatos('Entra en el panel para continuar.', { estado: 401 });
+    const [metodo, patron, accion, opciones = {}] = elegida;
+    const { publica, antes, sinCuerpo, binario } = opciones;
+    if (metodo !== 'GET' && vieneDeOtraWeb(req, publica)) throw new ErrorDatos('Petición rechazada: viene de otra web.', { estado: 403 });
+    exigirAcceso(req, opciones);
     antes?.({ req, res, consulta });
     const id = patron.exec(ruta)[1];
     const conDatos = ['POST', 'PUT'].includes(metodo) && !sinCuerpo;
     const leer = () => (binario ? leerBinario(req, res, binario) : leerDatos(req, res));
     const datos = conDatos ? await leer() : undefined;
+    const quien = exigirAcceso(req, opciones); // Otra vez: mientras llegaban los datos han podido desactivarlo.
     const esperando = metodo === 'GET' ? null : verEsperasAhora();
-    const tarea = accion({ req, res, consulta, datos, id: id && decodificar(id) });
+    const tarea = accion({ req, res, consulta, datos, quien, id: id && decodificar(id) });
     avisarDeSitio(esperando); // Las acciones que guardan reservas acaban antes de llegar aquí: no esperan a nada.
     const resultado = await tarea;
     if (!res.writableEnded) responderJson(res, resultado); // Alguna acción responde ella misma, sin JSON.
@@ -1396,40 +1737,24 @@ function servirFichero(req, res, ruta, busqueda) {
 }
 
 // ---------- Arranque ----------
-// Pide un texto por teclado sin mostrar lo que se escribe.
-function preguntarOculto(pregunta) {
-  return new Promise((resolver) => {
-    process.stdout.write(pregunta);
-    const mudo = new Writable({ write: (_trozo, _codificacion, listo) => listo() });
-    const lector = createInterface({ input: process.stdin, output: mudo, terminal: Boolean(process.stdin.isTTY) });
-    let respuesta = null;
-    lector.on('line', (linea) => {
-      respuesta = linea;
-      lector.close();
-    });
-    lector.on('close', () => {
-      process.stdout.write('\n');
-      resolver(respuesta); // null: se ha cancelado con Ctrl+C.
-    });
-  });
+// La primera vez no hay nadie: se crea aquí al dueño, en la terminal. Desde el navegador no se puede: en un servidor abierto a internet,
+// cualquiera podría adelantarse.
+async function crearDueno() {
+  const cancelar = () => salir('\nArranque cancelado: hace falta un dueño para entrar en el panel.');
+  console.log('Es la primera vez: vamos a crear la cuenta del dueño, la que da de alta a los demás.');
+  const teclado = abrirTeclado();
+  const nombre = await preguntarHasta(teclado, 'Tu nombre: ', validarNombre) ?? cancelar();
+  const usuario = await preguntarHasta(teclado, 'Usuario para entrar (sin espacios ni acentos): ', validarUsuario) ?? cancelar();
+  const clave = await pedirClaveNueva(teclado, validarClave) ?? cancelar();
+  teclado.cerrar();
+  const id = randomUUID();
+  almacen.guardarTrabajadores(anadirTrabajador([], { nombre, usuario, rol: 'dueno' }, await protegerClave(clave), { id, instante: new Date() }));
+  anotar('terminal', 'trabajador_alta', { trabajador: id, rol: 'dueno' });
+  console.log(`Cuenta creada. Entra en el panel con el usuario "${usuario}" y tu contraseña. No se volverá a pedir al arrancar.\n`);
 }
 
-async function obtenerClave() {
-  const deEntorno = process.env.PALANTE_CLAVE;
-  delete process.env.PALANTE_CLAVE;
-  if (deEntorno) {
-    if (deEntorno.length < CLAVE_MINIMA) salir(`PALANTE_CLAVE tiene que tener al menos ${CLAVE_MINIMA} caracteres.`);
-    return deEntorno;
-  }
-  for (;;) {
-    const clave = await preguntarOculto(`Contraseña para el panel (mínimo ${CLAVE_MINIMA} caracteres; no se ve al escribir): `);
-    if (clave === null) salir('Arranque cancelado: sin contraseña no hay panel.');
-    if (clave.length >= CLAVE_MINIMA) return clave;
-    console.log(`Muy corta: hacen falta al menos ${CLAVE_MINIMA} caracteres.`);
-  }
-}
-
-huellaClave = huella(await obtenerClave());
+if (!almacen.leerTrabajadores().length) await crearDueno();
+else if (!hayDueno(almacen.leerTrabajadores())) console.log('Aviso: no hay ningún dueño activo. Para recuperar uno: node tools/cambiar-clave.mjs');
 
 const servidor = createServer((req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');

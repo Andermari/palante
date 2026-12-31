@@ -1,7 +1,8 @@
 // Comprueba las reglas de los borradores desfasados, los alérgenos, el aforo, la lista de espera, los cierres, el calendario del
 // panel, los clientes, las estadísticas, las sugerencias fuera de carta, la galería, las páginas que se apagan, las solicitudes de grupo, los
-// códigos QR, la publicación programada, los mensajes, las trampas para robots, los datos legales, los idiomas y los avisos de Telegram. No lee ni escribe datos ni sale a internet: Telegram es un
-// servidor falso que levanta aquí mismo.
+// códigos QR, la publicación programada, los mensajes, las trampas para robots, los datos legales, los idiomas, los avisos de Telegram,
+// los permisos de cada rol, las contraseñas, las sesiones, el registro, el historial de publicaciones y los fichajes. No lee ni escribe datos ni sale a internet: Telegram es un
+// servidor falso que levanta aquí mismo. Con un servidor de verdad, las direcciones del panel las comprueba comprobar-panel.mjs.
 //
 //   node tools/comprobar-reglas.mjs
 import assert from 'node:assert/strict';
@@ -22,8 +23,11 @@ import {
   anotarCliente, clientesEnCsv, conNotas, listarClientes, normalizarTelefono, prepararBorrado, quitarNota, seguirNota, verFicha,
 } from './lib/clientes.mjs';
 import { casiLleno, comprobarMes, loPendiente, resumenMes, verServicio } from './lib/hoy.mjs';
+import { comprobarClave, protegerClave, validarClave } from './lib/claves.mjs';
 import { calcularEstadisticas, contarDias, leerPeriodo, reservasEnCsv } from './lib/estadisticas.mjs';
 import { conZona } from './lib/fechas.mjs';
+import { corregir, fichajesEnCsv, fichar, situacionDe, turnosPorRevisar, verMesDeTodos, verMesFichajes } from './lib/fichajes.mjs';
+import { huellaDe, sobrantes, ultimaPublicacion } from './lib/historial.mjs';
 import { CLAVES, crearIdioma, mensajeEn, textoFijo, variablesDe } from './lib/idiomas.mjs';
 import en from './lib/idiomas/en.mjs';
 import es from './lib/idiomas/es.mjs';
@@ -33,18 +37,24 @@ import { TRADUCCIONES } from './lib/idiomas/lista.mjs';
 import { contarSinLeer, marcarMensaje, nuevoMensaje, verMensajes } from './lib/mensajes.mjs';
 import { faltaParaQr, MESAS_INICIALES, tarjetasDeMesas, validarMesas } from './lib/mesas.mjs';
 import { cambiarPagina, entradasVigentes, loQueFalta, paginasCambiadas, paginasSinFotos, validarPaginas } from './lib/paginas.mjs';
+import { decidirAcceso, PERMISOS, pestanasDe, puede, ROLES } from './lib/permisos.mjs';
 import { cancelarProgramada, programar, SIN_PROGRAMAR, yaToca } from './lib/programacion.mjs';
 import { capacidad, codificarQr, colocar, correccion, entrelazar, formato, informacionVersion, trazoQr } from './lib/qr.mjs';
+import { cambiosDeAjustes, cambiosDeCarta, cambiosDeReserva, deMesa, leerFechas, nuevaEntrada, verRegistro } from './lib/registro.mjs';
 import {
   apuntarReserva, caducarEsperas, cancelarDesdeBar, cancelarReserva, decidirReserva, editarReserva, enEspera, haySitio,
   marcarAsistencia, plazas, plazasQueFaltan, resumenServicio, situacion,
 } from './lib/reservas.mjs';
+import { crearIntentos, crearSesiones, ESPERA_MS, FALLOS, SESION_MS } from './lib/sesiones.mjs';
 import { cambiarSolicitud, contarNuevas, convertirSolicitud, nuevaSolicitud, verSolicitudes } from './lib/solicitudes.mjs';
 import {
   activas, anadirSugerencia, cambiarSugerencia, MAXIMO_ACTIVAS, repetirSugerencia, retirarSugerencia, seOfrece, verSugerencias,
 } from './lib/sugerencias.mjs';
 import { enviarTelegram } from './lib/telegram.mjs';
 import { cambiarBloque } from './lib/textos.mjs';
+import {
+  activar, anadirTrabajador, buscarUsuario, cambiarTrabajador, ponerClave, validarUsuario, verTrabajadores,
+} from './lib/trabajadores.mjs';
 import { alDia, huella } from './lib/traducible.mjs';
 import { contarRevisados, contarTraducciones, otraTraduccion, resumirTraducciones, traducir, validarTraducciones, verTraducciones } from './lib/traducciones.mjs';
 import { separarTrampas, TARDANZA_MINIMA } from './lib/trampas.mjs';
@@ -992,7 +1002,11 @@ function almacenDePrueba() {
   let estado = SIN_PROGRAMAR;
   let publicadas = 0;
   let fallo = null;
+  const registro = [];
   return {
+    // Sin historial: deshacer se comprueba con ficheros de verdad, en comprobar-panel.mjs.
+    registro, anadirRegistro: (entrada) => registro.push(entrada), leerTrabajadores: () => [], leerHistorial: () => [], leerPublicado: () => ({ galeria: '{}' }),
+    guardarVersion: () => 'v', apartarFotos: () => [], borrarVersion: () => {},
     web, borradores, cuantas: () => publicadas, estropear: (error) => { fallo = error; },
     leerPublicada: () => CARTA_DE_PRUEBA, leerAjustes: () => web.ajustes, leerTextos: () => web.textos, leerGaleria: () => web.galeria, leerPropias: () => web.paginas,
     leerTraducciones: () => web.traducciones, leerEmails: () => ({}), leerSugerencias: () => [], leerPaginas: () => ({ 'js/comun.js': '/* textos:inicio */\n/* textos:fin */' }),
@@ -1096,6 +1110,246 @@ caso('legal: el NIF se comprueba y se deja limpio, y se dice qué falta para el 
   assert.deepEqual(faltaEnLegal(con({})), []);
   assert.deepEqual(faltaEnLegal(con({ nif: '', domicilio: ' ' })), ['el NIF', 'el domicilio']);
   assert.deepEqual(faltaEnLegal(validarPublicos(AJUSTES).legal), ['el titular', 'el NIF', 'el domicilio']);
+});
+
+// ---------- Roles y permisos ----------
+caso('permisos: cada rol tiene sus pestañas, y el dueño todas', () => {
+  assert.deepEqual(pestanasDe('sala'), ['hoy', 'reservas', 'clientes', 'fichajes']);
+  const [todas, encargado] = [pestanasDe('dueno'), pestanasDe('encargado')];
+  assert.equal(todas.length, 14);
+  assert.deepEqual(todas.filter((p) => !encargado.includes(p)), ['ajustes', 'trabajadores']);
+  assert.ok(Object.keys(PERMISOS).every((p) => puede('dueno', p) && Object.keys(ROLES).some((rol) => puede(rol, p))));
+  assert.deepEqual(['ajustes', 'trabajadores', 'fichajes_todos'].filter((p) => puede('encargado', p)), []);
+});
+caso('permisos: lo que no está dicho está cerrado para todos, también para el dueño', () => {
+  const dueno = { rol: 'dueno', activo: true };
+  assert.deepEqual([decidirAcceso({}, dueno), decidirAcceso(undefined, dueno), decidirAcceso({ permiso: 'nada' }, dueno), decidirAcceso({ permiso: 'constructor' }, dueno)], [403, 403, 403, 403]);
+  assert.deepEqual([decidirAcceso({}, null), decidirAcceso({ permiso: 'hoy' }, null), decidirAcceso({ publica: true }, null)], [401, 401, 200]);
+  assert.deepEqual([decidirAcceso({ permiso: 'hoy' }, { rol: 'jefe', activo: true }), decidirAcceso({ permiso: 'hoy' }, { rol: 'sala', activo: false })], [403, 403]);
+  assert.deepEqual([decidirAcceso({ permiso: 'hoy' }, { rol: 'sala', activo: true }), decidirAcceso({ permiso: 'carta' }, { rol: 'sala', activo: true })], [200, 403]);
+});
+
+// ---------- Contraseñas ----------
+const [protegida, otraIgual] = [await protegerClave('contraseña-1'), await protegerClave('contraseña-1')];
+const pruebas = await Promise.all([
+  comprobarClave('contraseña-1', protegida), comprobarClave('contraseña-1'.normalize('NFD'), protegida), comprobarClave('contraseña-2', protegida),
+  comprobarClave('', protegida), comprobarClave(undefined, protegida), comprobarClave('contraseña-1', undefined),
+]);
+caso('contraseñas: solo vale la buena, y no se guarda; dos iguales no se parecen', () => {
+  assert.deepEqual(pruebas, [true, true, false, false, false, false]);
+  assert.ok(!JSON.stringify(protegida).includes('contraseña'));
+  assert.ok(protegida.sal !== otraIgual.sal && protegida.derivada !== otraIgual.derivada);
+  assert.throws(() => validarClave('1234567'), (e) => e.campo === 'clave');
+  assert.throws(() => validarClave(12345678), (e) => e.campo === 'clave');
+  assert.equal(validarClave('12345678'), '12345678');
+});
+
+// ---------- Trabajadores ----------
+const alta = (lista, usuario, rol) => anadirTrabajador(lista, { nombre: usuario.toUpperCase(), usuario, rol }, { sal: `sal-${usuario}`, derivada: 'x' }, { id: `id-${usuario}`, instante: AHORA });
+const EQUIPO = alta(alta(alta([], 'ana', 'dueno'), 'berta', 'encargado'), 'carlos', 'sala');
+caso('trabajadores: siempre queda un dueño activo', () => {
+  assert.throws(() => activar(EQUIPO, 'id-ana', false, AHORA), (e) => e.estado === 409);
+  assert.throws(() => cambiarTrabajador(EQUIPO, 'id-ana', { nombre: 'Ana', rol: 'sala' }, AHORA), (e) => e.estado === 409);
+  const dos = cambiarTrabajador(EQUIPO, 'id-berta', { nombre: 'Berta', rol: 'dueno' }, AHORA);
+  const sinAna = activar(dos, 'id-ana', false, AHORA);
+  assert.throws(() => activar(sinAna, 'id-berta', false, AHORA), (e) => e.estado === 409); // La otra ya no cuenta: está desactivada.
+});
+caso('trabajadores: el usuario no se repite, ni con mayúsculas ni si es de alguien desactivado', () => {
+  const conBaja = activar(EQUIPO, 'id-carlos', false, AHORA);
+  assert.throws(() => alta(conBaja, 'Carlos', 'sala'), (e) => e.campo === 'usuario');
+  assert.equal(buscarUsuario(EQUIPO, ' ANA ').id, 'id-ana');
+  for (const mal of ['an', 'con espacio', 'ñandú', '-ana', '', null]) assert.throws(() => validarUsuario(mal), (e) => e.campo === 'usuario', String(mal));
+  assert.ok(verTrabajadores(conBaja).every((t) => !('clave' in t)));
+  assert.equal(verTrabajadores(conBaja).at(-1).id, 'id-carlos');
+});
+
+// ---------- Sesiones e intentos ----------
+caso('sesiones: caducan, y dejan de valer al desactivar, al cambiar la contraseña o al salir', () => {
+  let ahora = 0;
+  let lista = EQUIPO;
+  const sesiones = crearSesiones({ ahora: () => ahora });
+  const abrir = () => sesiones.abrir(lista[2]);
+  const quien = (token) => sesiones.quien(token, () => lista)?.id ?? null;
+  const [una, otra] = [abrir(), abrir()];
+  assert.ok(una !== otra && una.length > 40);
+  assert.deepEqual([quien(una), quien('x'), quien(undefined)], ['id-carlos', null, null]);
+  sesiones.cerrar(otra);
+  assert.equal(quien(otra), null);
+  lista = ponerClave(lista, 'id-carlos', { sal: 'otra' }, AHORA);
+  assert.equal(quien(una), null);
+  const tercera = abrir();
+  lista = activar(lista, 'id-carlos', false, AHORA);
+  assert.equal(quien(tercera), null);
+  lista = activar(lista, 'id-carlos', true, AHORA);
+  assert.equal(quien(tercera), null);
+  const cuarta = abrir();
+  ahora = SESION_MS - 1;
+  assert.equal(quien(cuarta), 'id-carlos');
+  ahora = SESION_MS;
+  assert.equal(quien(cuarta), null);
+});
+caso('intentos: por usuario y por dirección; acertar borra la cuenta del usuario pero no regala intentos a la dirección', () => {
+  let ahora = 0;
+  const intentos = crearIntentos({ ahora: () => ahora });
+  const frenado = (ip, usuario) => { try { intentos.empezar(ip, usuario); return false; } catch (e) { return e.estado === 429; } };
+  for (let i = 0; i < FALLOS.usuario; i += 1) assert.equal(frenado('1', 'ana'), false);
+  assert.deepEqual([frenado('1', 'ana'), frenado('2', 'ana'), frenado('1', 'berta')], [true, true, false]);
+  ahora = ESPERA_MS + 1;
+  assert.equal(frenado('1', 'ana'), false);
+  const nuevos = crearIntentos({ ahora: () => ahora });
+  for (let i = 1; i < FALLOS.ip; i += 1) nuevos.empezar('1', `u${i}`);
+  nuevos.empezar('1', 'ana');
+  nuevos.acertar('1', 'ana');
+  nuevos.empezar('1', 'otro'); // El último que queda.
+  assert.throws(() => nuevos.empezar('1', 'ana'), (e) => e.estado === 429);
+});
+
+// ---------- Registro ----------
+const NOMBRES = { trabajadores: EQUIPO, reservas: [{ id: 'r1', nombre: 'Maite' }], solicitudes: [], mensajes: [] };
+const contar = (quien, accion, datos, nombres = NOMBRES) => {
+  const [e] = verRegistro([nuevaEntrada({ quien, accion, datos }, AHORA)], nombres, { desde: '2027-01-05', hasta: '2027-01-05' }).entradas;
+  return `${e.nombre} ${e.texto}`;
+};
+caso('registro: el precio de antes y el de después, plato a plato', () => {
+  const carta = (platos) => ({ ...CARTA, categorias: [{ ...CARTA.categorias[0], platos }] });
+  const [uno, dos, tres] = CARTA.categorias[0].platos;
+  const antes = carta([{ ...uno, precio: 9.5 }, dos, tres]);
+  const [cambio, ...resto] = cambiosDeCarta(antes, carta([{ ...uno, precio: 10 }, dos, tres]));
+  assert.equal(resto.length, 0);
+  assert.equal(contar('id-berta', cambio.accion, cambio.datos), 'BERTA cambió el precio de uno de 9,50 € a 10 €');
+  assert.deepEqual(cambiosDeCarta(antes, antes), []);
+  const varios = cambiosDeCarta(antes, carta([{ ...uno, precio: 10, disponible: false }, { ...dos, alergenos: ['gluten'], revisado: true }, { ...tres, id: 'cuatro' }]));
+  assert.deepEqual(varios.map((c) => c.accion), ['plato_alta', 'plato_cambio', 'plato_cambio', 'plato_baja']);
+  assert.match(contar('id-ana', varios[1].accion, varios[1].datos), /cambió uno: precio de 9,50 € a 10 €; disponible de sí a no$/);
+  assert.match(contar('id-ana', varios[2].accion, varios[2].datos), /alérgenos de ninguno a gluten; alérgenos revisados de no a sí$/);
+});
+caso('registro: de un cliente solo se apunta su reserva; el nombre se busca al enseñarlo', () => {
+  const [antes, despues] = [reserva({ nombre: 'Maite Zubiri', telefono: '600 123 123' }), reserva({ nombre: 'Maite Otra', telefono: '600 999 999', comentario: 'Celiaca', hora: '21:30' })];
+  const datos = { ...deMesa(antes), cambios: cambiosDeReserva(antes, despues) };
+  for (const dato of ['Maite', 'Zubiri', '600', 'Celiaca']) assert.ok(!JSON.stringify(datos).includes(dato), dato);
+  assert.match(contar('id-carlos', 'reserva_cambio', datos), /^CARLOS cambió la reserva de Maite \(sábado 9 de enero, cena, 21:00, 2 personas\): hora de 21:00 a 21:30; nombre; teléfono; comentario$/);
+  assert.match(contar('web', 'reserva_web', datos, { ...NOMBRES, reservas: [] }), /^Cliente \(web\) pidió mesa: cliente borrado/);
+});
+caso('registro: de los ajustes con datos de personas o secretos se dice qué cambió, no los valores', () => {
+  const legal = cambiosDeAjustes('legal', { titular: 'Persona', nif: '12345678Z' }, { titular: 'Otra', nif: '12345678Z' });
+  const telegram = cambiosDeAjustes('telegram', { token: 'secreto-1' }, { token: 'secreto-2' });
+  assert.deepEqual([legal.cambios, telegram.cambios], [[{ campo: 'titular' }], []]);
+  assert.ok(!JSON.stringify([legal, telegram]).match(/Persona|Otra|secreto/));
+  assert.equal(contar('id-ana', 'ajuste', cambiosDeAjustes('reservas', { admitir: true, aforo: 60 }, { admitir: true, aforo: 50 })), 'ANA cambió las reservas: aforo por servicio de 60 a 50');
+  assert.equal(cambiosDeAjustes('reservas', { aforo: 60 }, { aforo: 60 }), null);
+});
+caso('registro: el día es el de Madrid, lo último va primero y una acción desconocida no rompe la lista', () => {
+  const entradas = [
+    { cuando: '2027-01-04T22:59:59.000Z', quien: 'web', accion: 'baja_cumple', datos: {} }, { cuando: '2027-01-04T23:00:00.000Z', quien: 'id-ana', accion: 'entrada', datos: {} },
+    { cuando: '2027-01-05T22:59:59.000Z', quien: 'id-ana', accion: 'del_futuro', datos: {} }, { cuando: '2027-01-05T23:00:00.000Z', quien: 'id-ana', accion: 'salida', datos: {} },
+  ];
+  const vistas = verRegistro(entradas, NOMBRES, { desde: '2027-01-05', hasta: '2027-01-05' }).entradas;
+  assert.deepEqual(vistas.map((e) => [e.hora, e.texto]), [['23:59', 'hizo un cambio (del_futuro)'], ['00:00', 'entró en el panel']]);
+  assert.throws(() => nuevaEntrada({ quien: null, accion: 'no-existe' }, AHORA));
+  assert.deepEqual(leerFechas({}, AHORA), { desde: '2026-12-07', hasta: '2027-01-05' });
+  assert.throws(() => leerFechas({ desde: '2027-01-05', hasta: '2027-01-04' }, AHORA), (e) => e.campo === 'hasta');
+});
+caso('registro: lo publicado a su hora se apunta, y dice quién lo programó', () => {
+  const { almacen, publicacion } = conCambio();
+  almacen.guardarProgramacion(programar(SIN_PROGRAMAR, VIERNES, { instante: AHORA, cambios: 1, quien: 'id-berta' }));
+  enSilencio(() => publicacion.publicarSiToca(new Date('2027-01-08T08:00:10Z')));
+  const [{ quien, accion, datos }] = almacen.registro;
+  assert.deepEqual([quien, accion, datos], ['sistema', 'publicada_a_su_hora', { cambios: 1, programo: 'id-berta' }]);
+  assert.equal(contar(quien, accion, datos), 'A la hora programada se publicó la web: 1 cambio. Lo programó BERTA');
+});
+
+// ---------- Historial de publicaciones ----------
+caso('historial: se deshace la última publicación, se guardan diez y los saltos de línea no cuentan como cambio', () => {
+  const versiones = Array.from({ length: 13 }, (_, i) => ({ id: String(i), clase: i === 0 ? 'deshecha' : 'publicacion' }));
+  assert.equal(ultimaPublicacion(versiones).id, '1');
+  assert.equal(ultimaPublicacion([]), null);
+  assert.deepEqual(sobrantes(versiones), ['11', '12']);
+  assert.deepEqual(sobrantes([{ id: 'a-medias' }]), ['a-medias']);
+  assert.equal(huellaDe({ carta: 'a\nb' }), huellaDe({ carta: 'a\r\nb' }));
+  assert.notEqual(huellaDe({ carta: 'a\nb' }), huellaDe({ carta: 'a\nc' }));
+});
+
+// ---------- Fichajes ----------
+const enMadrid = (fecha, hora) => new Date(conZona(fecha, hora));
+// Ficha lo que se le diga: "2027-01-04 12:00 entrada".
+function fichando(...marcas) {
+  const apuntes = [];
+  for (const [i, m] of marcas.entries()) {
+    const [fecha, hora, marca] = m.split(' ');
+    apuntes.push(fichar(apuntes, { marca }, { id: `f${i}`, trabajador: 'id-carlos', instante: enMadrid(fecha, hora) }));
+  }
+  return apuntes;
+}
+const TARDE = enMadrid('2027-01-31', '23:00');
+const verMes = (apuntes, ahora = TARDE, mes = '2027-01') => verMesFichajes(apuntes, 'id-carlos', mes, ahora, (id) => id);
+const arreglar = (apuntes, datos, instante = TARDE) =>
+  [...apuntes, corregir(apuntes, { trabajador: 'id-carlos', motivo: 'Se olvidó', ...datos }, { id: `c${apuntes.length}`, autor: 'id-ana', instante })];
+caso('fichajes: turno partido, con los tramos y el total del día', () => {
+  const { dias, minutos, incidencias } = verMes(fichando('2027-01-04 12:00 entrada', '2027-01-04 16:05 salida', '2027-01-04 20:00 entrada', '2027-01-04 23:30 salida'));
+  assert.deepEqual([dias.length, dias[0].tramos.map((t) => t.minutos), dias[0].minutos, minutos, incidencias], [1, [245, 210], 455, 455, 0]);
+});
+caso('fichajes: quien sale pasada la medianoche cuenta en el día en que entró, también al cambiar de mes', () => {
+  const apuntes = fichando('2027-01-31 19:00 entrada', '2027-02-01 01:30 salida');
+  const [dia] = verMes(apuntes, enMadrid('2027-02-02', '12:00')).dias;
+  assert.deepEqual([dia.fecha, dia.minutos, dia.tramos[0].salida.otro_dia], ['2027-01-31', 390, '2027-02-01']);
+  assert.equal(verMes(apuntes, enMadrid('2027-02-02', '12:00'), '2027-02').dias.length, 0);
+});
+caso('fichajes: la noche del cambio de hora se cuenta el tiempo de verdad', () => {
+  const [dia] = verMes(fichando('2027-03-27 22:00 entrada', '2027-03-28 04:00 salida'), enMadrid('2027-03-29', '12:00'), '2027-03').dias;
+  assert.equal(dia.minutos, 300); // De diez a cuatro, pero de dos a tres no hubo.
+});
+caso('fichajes: un turno abierto sigue abierto hasta las 6:00 del día siguiente; después es un olvido, y se puede volver a fichar', () => {
+  const apuntes = fichando('2027-01-04 19:00 entrada');
+  assert.equal(situacionDe(apuntes, 'id-carlos', enMadrid('2027-01-05', '05:59')).dentro, true);
+  assert.throws(() => fichar(apuntes, { marca: 'entrada' }, { id: 'x', trabajador: 'id-carlos', instante: enMadrid('2027-01-05', '01:00') }), /Ya habías fichado la entrada a las 19:00 de ayer/);
+  const [manana, otro] = [enMadrid('2027-01-05', '06:00'), { id: 'x', trabajador: 'id-carlos', instante: enMadrid('2027-01-05', '12:00') }];
+  assert.deepEqual(situacionDe(apuntes, 'id-carlos', manana), { dentro: false, desde: null, incidencias: 1 });
+  assert.throws(() => fichar(apuntes, { marca: 'salida' }, otro), (e) => e.estado === 409); // Si no, saldría un turno de diecisiete horas.
+  const seguidos = [...apuntes, fichar(apuntes, { marca: 'entrada' }, otro)];
+  const { dias, incidencias } = verMes(seguidos, enMadrid('2027-01-05', '13:00'));
+  assert.deepEqual([incidencias, dias[0].tramos[0].abierto, dias[1].tramos[0].incidencia, dias[1].minutos], [1, true, 'sin_salida', 0]);
+  assert.deepEqual(turnosPorRevisar(seguidos, EQUIPO, enMadrid('2027-01-05', '13:00')), { total: 1, mes: '2027-01' });
+});
+caso('fichajes: el dueño cierra un turno olvidado; cuenta, y se ve que es una corrección', () => {
+  const apuntes = arreglar(fichando('2027-01-04 19:00 entrada'), { que: 'anadir', marca: 'salida', fecha: '2027-01-05', hora: '00:15' });
+  const { dias: [dia], incidencias } = verMes(apuntes);
+  const { salida } = dia.tramos[0];
+  assert.deepEqual([dia.minutos, incidencias, salida.anadida, salida.original, salida.correcciones[0].motivo, salida.correcciones[0].autor], [315, 0, true, null, 'Se olvidó', 'id-ana']);
+});
+caso('fichajes: corregir una hora conserva la fichada y todas las correcciones; anular la deja a la vista sin contar', () => {
+  const fichados = fichando('2027-01-04 12:00 entrada', '2027-01-04 16:00 salida', '2027-01-04 16:01 entrada');
+  const copia = structuredClone(fichados);
+  let apuntes = arreglar(fichados, { que: 'cambiar', sobre: 'f1', fecha: '2027-01-04', hora: '16:30' });
+  apuntes = arreglar(apuntes, { que: 'cambiar', sobre: 'f1', fecha: '2027-01-04', hora: '16:20', motivo: 'Lo ha mirado bien' });
+  apuntes = arreglar(apuntes, { que: 'anular', sobre: 'f2', motivo: 'Tocó dos veces' });
+  assert.deepEqual(apuntes.slice(0, 3), copia); // Lo fichado no se toca.
+  const { dias: [dia], incidencias } = verMes(apuntes);
+  const { salida } = dia.tramos[0];
+  assert.deepEqual([dia.minutos, incidencias, salida.hora, salida.original.hora], [260, 0, '16:20', '16:00']);
+  assert.deepEqual(salida.correcciones.map((c) => [c.antes.hora, c.despues.hora]), [['16:00', '16:30'], ['16:30', '16:20']]);
+  assert.deepEqual([dia.anuladas.length, dia.anuladas[0].hora, dia.anuladas[0].correcciones[0].motivo], [1, '16:01', 'Tocó dos veces']);
+  assert.throws(() => arreglar(apuntes, { que: 'cambiar', sobre: 'f2', fecha: '2027-01-04', hora: '17:00' }), /ya está anulado/);
+});
+caso('fichajes: una corrección lleva motivo, no es del futuro y es de algo que existe', () => {
+  const apuntes = fichando('2027-01-04 12:00 entrada', '2027-01-04 16:00 salida');
+  const mal = (datos) => { try { arreglar(apuntes, datos, enMadrid('2027-01-05', '10:00')); return null; } catch (e) { return e.campo ?? e.estado; } };
+  assert.equal(mal({ que: 'anular', sobre: 'f1', motivo: '  ' }), 'motivo');
+  assert.equal(mal({ que: 'anadir', marca: 'salida', fecha: '2027-01-05', hora: '10:01' }), 'hora');
+  assert.equal(mal({ que: 'anadir', marca: 'salida', fecha: '2027-01-04', hora: '16:00' }), 'hora'); // Ya hay una.
+  assert.equal(mal({ que: 'cambiar', sobre: 'f1', fecha: '2027-01-04', hora: '16:00' }), 'hora');
+  assert.equal(mal({ que: 'anular', sobre: 'f1', trabajador: 'id-berta' }), 404); // Es de otro.
+  assert.equal(mal({ que: 'borrar', sobre: 'f1' }), 'que');
+});
+caso('fichajes: el resumen de todos y el CSV, con los desactivados que ficharon', () => {
+  const apuntes = arreglar(fichando('2027-01-04 12:00 entrada', '2027-01-04 16:00 salida', '2027-01-05 12:00 entrada'), { que: 'cambiar', sobre: 'f1', fecha: '2027-01-04', hora: '16:30', motivo: '=1+1' });
+  const equipo = activar(activar(EQUIPO, 'id-carlos', false, AHORA), 'id-berta', false, AHORA);
+  const todos = verMesDeTodos(apuntes, equipo, '2027-01', TARDE, (id) => id);
+  assert.deepEqual(todos.map((t) => [t.id, t.minutos, t.incidencias]), [['id-ana', 0, 0], ['id-carlos', 270, 1]]);
+  const [cabecera, primera, segunda] = fichajesEnCsv(todos).replace('\uFEFF', '').split('\r\n').map((l) => l.split(';'));
+  const campo = (fila, titulo) => fila[cabecera.indexOf(titulo)];
+  assert.deepEqual(['Día', 'Entrada', 'Salida', 'Horas', 'Minutos', 'Salida fichada'].map((t) => campo(primera, t)), ['04/01/2027', '12:00', '16:30', '4:30', '270', '16:00']);
+  assert.match(campo(primera, 'Correcciones'), /^salida cambiada, antes 16:00: =1\+1 \(id-ana, 31\/01\/2027\)$/);
+  assert.deepEqual([campo(segunda, 'Situación'), campo(segunda, 'Horas'), campo(segunda, 'Total del mes')], ['Falta la salida', '', '4:30']);
 });
 
 let responder;

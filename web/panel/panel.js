@@ -1,4 +1,5 @@
-// Panel del gerente: hoy y calendario, carta, reservas, clientes, estadísticas, galería, páginas, textos, emails, idiomas y ajustes. Habla con la API del servidor (/api/...).
+// Panel del bar: hoy y calendario, carta, reservas, clientes, estadísticas, galería, páginas, textos, emails, idiomas y ajustes. Habla con la API del servidor (/api/...).
+// Quién ha entrado, los trabajadores, el registro y los fichajes están en equipo.js.
 // Los datos se pintan siempre como texto (textContent), nunca como HTML.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -64,6 +65,7 @@
     }
     if (respuesta.ok) return cuerpo;
     if (respuesta.status === 401 && ruta !== 'sesion') mostrarAcceso('La sesión ha terminado. Vuelve a entrar.');
+    if (respuesta.status === 403) refrescarSesion(); // Quizá le han cambiado el rol, o en otra pestaña ha entrado otra persona.
     throw new ErrorApi(cuerpo.error ?? 'Algo ha fallado.', { ...cuerpo, estado: respuesta.status });
   }
 
@@ -124,35 +126,57 @@
 
   // ---------- Acceso ----------
   function mostrarAcceso(motivo = '') {
-    for (const id of ['dialogo', 'dialogo-cierres', 'dialogo-programar', 'selector', 'visor']) if ($(id).open) $(id).close();
+    for (const abierto of document.querySelectorAll('dialog[open]')) abierto.close();
     $('arranque').hidden = true;
     $('panel').hidden = true;
     $('acceso').hidden = false;
     $('acceso-motivo').textContent = motivo;
     $('acceso-motivo').hidden = !motivo;
-    $('clave').focus();
+    $($('usuario').value ? 'clave' : 'usuario').focus();
   }
 
-  function mostrarPanel() {
+  // "yo" es lo que dice el servidor de quien ha entrado: { trabajador, pestanas, fichaje }.
+  let yo = null;
+  function mostrarPanel(sesion) {
+    // Si entra otra persona, o la misma con otro rol, se empieza de cero: en la página quedan datos de la anterior.
+    if (yo && (yo.trabajador.id !== sesion.trabajador.id || yo.trabajador.rol !== sesion.trabajador.rol)) return window.location.reload();
+    yo = sesion;
+    equipo.pintarYo(yo);
+    for (const v of VISTAS) document.querySelector(`.p-pestanas a[href="#${v}"]`).hidden = !yo.pestanas.includes(v);
+    // Botones que no todos los roles tienen dentro de Clientes. El servidor los niega igualmente (403).
+    $('borrar-cliente').hidden = !yo.botones?.borrar_cliente;
+    $('descargar-clientes').hidden = !yo.botones?.descargar_clientes;
     $('arranque').hidden = true;
     $('acceso').hidden = true;
+    if (!$('panel').hidden) return undefined; // Ya estaba dentro: solo se ha puesto al día quién es.
     $('panel').hidden = false;
-    cambiarVista();
+    return cambiarVista();
   }
+
+  async function refrescarSesion() {
+    try {
+      const sesion = await api('GET', 'sesion');
+      if (!sesion.sesion) mostrarAcceso('La sesión ha terminado. Vuelve a entrar.');
+      else if (!$('panel').hidden) mostrarPanel(sesion);
+    } catch {
+      // Sin conexión: ya lo dirá lo siguiente que se haga.
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('panel').hidden) refrescarSesion(); });
 
   $('form-acceso').addEventListener('submit', async (e) => {
     e.preventDefault();
     const boton = e.target.querySelector('[type="submit"]');
     if (boton.disabled) return;
-    ponerError('error-clave', '', $('clave'));
+    for (const campo of ['usuario', 'clave']) ponerError('error-acceso', '', $(campo));
     boton.disabled = true;
     try {
-      await api('POST', 'sesion', { clave: $('clave').value });
+      const sesion = await api('POST', 'sesion', { usuario: $('usuario').value, clave: $('clave').value });
       $('clave').value = '';
-      mostrarPanel();
+      mostrarPanel(sesion);
     } catch (error) {
-      ponerError('error-clave', error.message, $('clave'));
-      $('clave').select();
+      ponerError('error-acceso', error.message, $(error.campo ?? 'clave'));
+      $(error.campo ?? 'clave').select();
     } finally {
       boton.disabled = false;
     }
@@ -174,12 +198,12 @@
   const NOMBRES_IDIOMAS = { es: 'castellano', eu: 'euskera', en: 'inglés', fr: 'francés' }; // Los de tools/lib/idiomas/lista.mjs.
   const enOtroIdioma = ({ idioma = 'es' }) => (idioma === 'es' ? null : NOMBRES_IDIOMAS[idioma]);
 
-  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'estadisticas', 'galeria', 'paginas', 'textos', 'emails', 'idiomas', 'ajustes'];
+  const VISTAS = ['hoy', 'carta', 'reservas', 'clientes', 'estadisticas', 'galeria', 'paginas', 'textos', 'emails', 'idiomas', 'ajustes', 'trabajadores', 'registro', 'fichajes'];
   let vista = null;
 
   function cambiarVista() {
     const pedida = window.location.hash.slice(1);
-    vista = VISTAS.includes(pedida) ? pedida : 'hoy';
+    vista = yo.pestanas.includes(pedida) ? pedida : yo.pestanas[0];
     $('mensaje').hidden = true;
     for (const v of VISTAS) {
       $(`vista-${v}`).hidden = v !== vista;
@@ -194,8 +218,8 @@
       fila.scrollTo({ left: enlace.offsetLeft - fila.offsetLeft - 20 });
     }
     // Hay una sola barra de publicar: se lleva a la vista que se abre, debajo del título.
-    // Hoy, las reservas, los clientes, las estadísticas y los emails no se publican.
-    if (!['hoy', 'reservas', 'clientes', 'estadisticas', 'emails'].includes(vista)) {
+    // Las demás pestañas no tienen nada que publicar.
+    if (['carta', 'galeria', 'paginas', 'textos', 'idiomas', 'ajustes'].includes(vista)) {
       $(`vista-${vista}`).querySelector('.p-cabecera').after($('desfasados'), $('barra-publicar'));
     }
     $('barra-publicar').hidden = !pendiente;
@@ -210,16 +234,21 @@
   const cargarVista = () => ({
     hoy: () => cargarHoy(), carta: () => Promise.all([cargarCarta(), enFuera && cargarFuera()]), estadisticas: () => cargarEstadisticas(), reservas: () => Promise.all([cargarReservas(), cargarSolicitudes()]), clientes: () => Promise.all([cargarClientes(), cargarBuzon()]),
     galeria: cargarGaleria, paginas: cargarPaginas, emails: cargarEmails, idiomas: () => cargarTraducciones(), textos: () => cargarGrupo('textos'), ajustes: () => cargarGrupo('ajustes'),
+    trabajadores: () => equipo.cargarTrabajadores(), registro: () => equipo.cargarRegistro(), fichajes: () => equipo.cargarFichajes(),
   })[vista]();
   window.addEventListener('hashchange', () => { if (!$('panel').hidden) cambiarVista(); });
 
   // ---------- Cambios sin publicar: carta, galería, páginas, textos, ajustes y traducciones juntos ----------
-  let pendiente = null; // { cambios, detalle, desfasados, programacion } de la última respuesta del servidor.
+  let pendiente = null; // { cambios, detalle, desfasados, programacion, deshacer } de la última respuesta del servidor.
 
-  function pintarBarra({ cambios, detalle, desfasados, programacion }) {
+  function pintarBarra({ cambios, detalle, desfasados, programacion, deshacer }) {
     const otros = JSON.stringify(desfasados) !== JSON.stringify(pendiente?.desfasados);
-    pendiente = { cambios, detalle, desfasados, programacion };
+    pendiente = { cambios, detalle, desfasados, programacion, deshacer };
     pintarProgramacion();
+    $('ultima-publicacion').hidden = !deshacer;
+    if (deshacer) {
+      $('ultima-publicacion').querySelector('p').textContent = `Última publicación: ${momentoEnElBar(deshacer.cuando)}${deshacer.quien ? `, por ${deshacer.quien}` : ''} (${plural(deshacer.cambios, 'cambio', 'cambios')}).`;
+    }
     if (otros) pintarDesfasados();
     const [titulo, resto] = $('cambios').children;
     const partes = [
@@ -336,6 +365,37 @@
       $('publicar').focus({ preventScroll: true });
     } catch (error) {
       avisarError(error);
+    }
+  });
+
+  // ---- Deshacer la última publicación: la web vuelve a como estaba antes de ella.
+  $('deshacer-publicacion').addEventListener('click', async () => {
+    if (haySubidas() || !(await puedeDejarFormulario('publicar')) || !(await puedeDejarTarjetas('publicar'))) return;
+    guardarTabla();
+    await cola;
+    const { deshacer, cambios, desfasados, programacion } = pendiente;
+    if (!deshacer) return;
+    const seguro = await confirmar({
+      titulo: 'Deshacer la última publicación',
+      texto: [
+        `La web volverá a verse como antes de publicar ${momentoEnElBar(deshacer.cuando)} (${plural(deshacer.cambios, 'cambio', 'cambios')}${deshacer.quien ? `, de ${deshacer.quien}` : ''}).`,
+        (cambios || desfasados.length) && 'Los cambios sin publicar hechos sobre lo que se deshace quedarán como antiguos: podrás ver qué eran, pero solo descartarlos.',
+        programacion.programada && 'La publicación programada se cancela.',
+      ].filter(Boolean).join(' '),
+      accion: 'Deshacer',
+      peligro: true,
+    });
+    if (!seguro) return;
+    try {
+      await enCola(async () => {
+        const { deshechos, ...nueva } = await api('POST', 'publicacion/deshacer', { version: deshacer.version });
+        await repintarTodo(nueva);
+        avisar(`Publicación deshecha: ${plural(deshechos, 'cambio', 'cambios')}. La web vuelve a estar como antes.`,
+          crear('a', { href: '../index.html', target: '_blank', rel: 'noopener' }, 'Ver la web'));
+      });
+    } catch (error) {
+      avisarError(error);
+      cargarVista();
     }
   });
 
@@ -968,6 +1028,24 @@
     }
   });
 
+  // Tras descartar o deshacer: lo que se había pintado de cada pestaña ya no vale.
+  async function repintarTodo(nueva) {
+    sinGuardar.clear();
+    ponerEstado('estado-alergenos', '');
+    filas.clear();
+    cerrarFormulario();
+    aplicarCarta(nueva);
+    filasFotos.clear();
+    $('subidas').replaceChildren();
+    $('subidas').hidden = true;
+    if (galeria) aplicarGaleria(await api('GET', 'galeria'));
+    if (paginas) aplicarPaginas(await api('GET', 'paginas'), { todas: true });
+    if (traducciones) aplicarTraducciones(await pedirTraducciones(), { todas: true });
+    for (const grupo of Object.keys(GRUPOS)) {
+      if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
+    }
+  }
+
   $('descartar').addEventListener('click', async () => {
     if (haySubidas()) return;
     guardarTabla();
@@ -982,21 +1060,7 @@
     if (!seguro) return;
     try {
       await enCola(async () => {
-        const nueva = await api('POST', 'carta/descartar');
-        sinGuardar.clear();
-        ponerEstado('estado-alergenos', '');
-        filas.clear();
-        cerrarFormulario();
-        aplicarCarta(nueva);
-        filasFotos.clear();
-        $('subidas').replaceChildren();
-        $('subidas').hidden = true;
-        if (galeria) aplicarGaleria(await api('GET', 'galeria'));
-        if (paginas) aplicarPaginas(await api('GET', 'paginas'), { todas: true });
-        if (traducciones) aplicarTraducciones(await pedirTraducciones(), { todas: true });
-        for (const grupo of Object.keys(GRUPOS)) {
-          if (grupoPintado(grupo)) aplicarGrupo(grupo, await api('GET', grupo), { repintar: PUBLICOS });
-        }
+        await repintarTodo(await api('POST', 'carta/descartar'));
       });
       avisar('Cambios descartados.');
     } catch (error) {
@@ -1771,6 +1835,7 @@
       espera.solicitudes && ['solicitudes', 'Solicitudes de grupo sin contestar', espera.solicitudes, irASolicitudes],
       espera.mensajes && ['mensajes', 'Mensajes sin leer', espera.mensajes, irABuzon],
       espera.sin_marcar && ['sin-marcar', 'Reservas de ayer sin marcar si vinieron', espera.sin_marcar.total, abrirEn(espera.sin_marcar)],
+      espera.turnos.total && ['turnos', 'Turnos sin cerrar o con algo que falta', espera.turnos.total, () => equipo.irAFichajes(espera.turnos.mes)],
       espera.programacion.ultima?.estado === 'fallida' && ['programada', 'La publicación programada no se hizo', '', () => irA(espera.parte_desfasada ?? espera.parte ?? 'carta')],
       espera.cambios && ['cambios', `Cambios sin publicar${espera.programacion.programada ? ` (programados para el ${cuandoSera(espera.programacion.programada)})` : ''}`, espera.cambios, () => irA(espera.parte ?? 'carta')],
       espera.desfasados && ['desfasados', 'Cambios antiguos por descartar', espera.desfasados, () => irA(espera.parte_desfasada)],
@@ -4327,12 +4392,18 @@
   $('t-buscar').addEventListener('input', pintarTraducciones);
   $('t-pendientes').addEventListener('change', pintarTraducciones);
 
+  // ---------- Trabajadores, registro y fichajes ----------
+  const equipo = window.crearEquipo({
+    $, crear, icono, api, enCola, avisar, avisarError, confirmar, ponerError, ponerEstado, plural, numero, mayuscula, diaLargo, enFecha, sumarDias, enElBar, descargar, irA,
+    refrescarSesion,
+  });
+
   // ---------- Arranque ----------
   (async () => {
     $('arranque').hidden = false;
     try {
-      const { sesion } = await api('GET', 'sesion');
-      if (sesion) mostrarPanel();
+      const sesion = await api('GET', 'sesion');
+      if (sesion.sesion) mostrarPanel(sesion);
       else mostrarAcceso();
     } catch {
       $('arranque').textContent = 'El panel solo funciona con el servidor arrancado (node tools/servidor-local.mjs).';

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="panel.css">
   <script src="convertir.js" defer></script>
   <script src="graficos.js" defer></script>
+  <script src="equipo.js" defer></script>
   <script src="panel.js" defer></script>
 </head>
 <body>
@@ -34,6 +35,9 @@
     <symbol id="i-barras" viewBox="0 0 24 24"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/></symbol>
     <symbol id="i-pagina" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7"/></symbol>
     <symbol id="i-idioma" viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-registro" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-llave" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16 7l3 3"/></symbol>
     <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
@@ -45,20 +49,32 @@
     <h1>Panel</h1>
     <p class="p-secundario" id="acceso-motivo" role="status" hidden></p>
     <form class="p-formulario" id="form-acceso">
-      <input type="text" name="usuario" value="gerente" autocomplete="username" hidden>
+      <div class="campo">
+        <label for="usuario">Usuario</label>
+        <input type="text" id="usuario" name="usuario" maxlength="60" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required aria-describedby="error-acceso">
+      </div>
       <div class="campo">
         <label for="clave">Contraseña</label>
-        <input type="password" id="clave" name="clave" autocomplete="current-password" required aria-describedby="error-clave">
-        <p class="error" id="error-clave" role="alert" hidden></p>
+        <input type="password" id="clave" name="clave" maxlength="200" autocomplete="current-password" required aria-describedby="error-acceso">
       </div>
+      <p class="error" id="error-acceso" role="alert" hidden></p>
       <button class="boton p-negro" type="submit">Entrar</button>
     </form>
+    <p class="p-secundario">Si has olvidado la contraseña, pídele una nueva al dueño.</p>
     <p><a class="enlace" href="../index.html">Ver la web</a></p>
   </main>
 
   <div class="p-panel" id="panel" hidden>
     <header class="p-lateral">
       <span class="marca"><img src="../img/logo.png" alt="" width="336" height="214">El Palante</span>
+      <!-- Quién ha entrado, con qué rol, y su botón de fichar. Lo pinta equipo.js. -->
+      <div class="p-yo">
+        <div>
+          <button type="button" id="mi-cuenta" aria-haspopup="dialog"><strong id="mi-nombre"></strong> <span id="mi-rol"></span></button>
+          <p id="mi-fichaje" role="status"></p>
+        </div>
+        <button class="boton p-borde p-con-icono" type="button" id="fichar"><svg class="p-icono" aria-hidden="true"><use href="#i-reloj"/></svg><span></span></button>
+      </div>
       <nav class="p-pestanas" aria-label="Panel">
         <a href="#hoy"><svg class="p-icono" aria-hidden="true"><use href="#i-casa"/></svg>Hoy</a>
         <a href="#carta"><svg class="p-icono" aria-hidden="true"><use href="#i-lista"/></svg>Carta</a>
@@ -71,10 +87,13 @@
         <a href="#emails"><svg class="p-icono" aria-hidden="true"><use href="#i-email"/></svg>Emails</a>
         <a href="#idiomas"><svg class="p-icono" aria-hidden="true"><use href="#i-idioma"/></svg>Idiomas</a>
         <a href="#ajustes"><svg class="p-icono" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes</a>
+        <a href="#trabajadores"><svg class="p-icono" aria-hidden="true"><use href="#i-llave"/></svg>Trabajadores</a>
+        <a href="#registro"><svg class="p-icono" aria-hidden="true"><use href="#i-registro"/></svg>Registro</a>
+        <a href="#fichajes"><svg class="p-icono" aria-hidden="true"><use href="#i-reloj"/></svg>Fichajes</a>
       </nav>
       <div class="p-salidas">
         <a href="../index.html" target="_blank" rel="noopener">Ver la web</a>
-        <button type="button" id="cerrar-sesion">Cerrar sesión</button>
+        <button type="button" id="cerrar-sesion">Salir</button>
       </div>
     </header>
 
@@ -144,6 +163,10 @@
           <div class="p-programada" id="ultima-programada" hidden>
             <p role="status"></p>
             <button class="p-ver-mas" type="button" id="olvidar-ultima">Entendido</button>
+          </div>
+          <div class="p-programada" id="ultima-publicacion" hidden>
+            <p></p>
+            <button class="p-ver-mas" type="button" id="deshacer-publicacion">Deshacer esa publicación</button>
           </div>
         </div>
         <div class="p-ver-carta" id="ver-carta" role="group" aria-label="Qué ver de la carta">
@@ -968,6 +991,82 @@
         </div>
       </div>
     </main>
+
+    <!-- Trabajadores, Registro y Fichajes: las listas las pinta equipo.js -->
+    <main class="p-vista" id="vista-trabajadores" hidden>
+      <div class="p-principal p-principal-equipo">
+        <div class="p-cabecera">
+          <h1>Trabajadores</h1>
+          <button class="boton p-borde p-con-icono" type="button" id="anadir-trabajador"><svg class="p-icono" aria-hidden="true"><use href="#i-mas"/></svg>Añadir</button>
+        </div>
+        <p class="p-secundario">Cada persona entra con su usuario y su contraseña. No se borran: al desactivar a alguien deja de poder entrar, y sus fichajes y lo que hizo se conservan.</p>
+        <p class="p-estado" id="estado-trabajadores" role="status"></p>
+        <ul class="p-equipo" id="trabajadores" role="list" aria-label="Trabajadores"></ul>
+        <section class="p-tarjeta p-roles" aria-labelledby="titulo-roles">
+          <h2 id="titulo-roles">Qué puede hacer cada rol</h2>
+          <dl>
+            <div><dt>Dueño</dt><dd>Todo.</dd></div>
+            <div><dt>Encargado</dt><dd>Todo, menos Trabajadores y Ajustes. De los fichajes, solo ve los suyos.</dd></div>
+            <div><dt>Sala</dt><dd>Hoy, Reservas y Clientes (sin borrar clientes ni descargar la lista), y sus propios fichajes.</dd></div>
+          </dl>
+        </section>
+      </div>
+    </main>
+
+    <main class="p-vista" id="vista-registro" hidden>
+      <div class="p-principal p-principal-equipo">
+        <div class="p-cabecera"><h1>Registro</h1></div>
+        <p class="p-secundario">Quién hizo cada cambio y cuándo. No se puede cambiar ni borrar. De los clientes solo se guarda una referencia: si se borra a uno, aquí se lee “cliente borrado”.</p>
+        <form class="p-filtros-registro" id="form-registro" aria-label="Filtros" novalidate>
+          <div class="campo">
+            <label for="g-persona">Persona</label>
+            <select id="g-persona" name="persona"></select>
+          </div>
+          <div class="campo">
+            <label for="g-tipo">Tipo de cambio</label>
+            <select id="g-tipo" name="tipo"></select>
+          </div>
+          <div class="campo">
+            <label for="g-desde">Desde</label>
+            <input type="date" id="g-desde" name="desde" aria-describedby="error-g-desde">
+            <p class="error" id="error-g-desde" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="g-hasta">Hasta</label>
+            <input type="date" id="g-hasta" name="hasta" aria-describedby="error-g-hasta">
+            <p class="error" id="error-g-hasta" hidden></p>
+          </div>
+        </form>
+        <p class="p-estado" id="estado-registro" role="status"></p>
+        <div class="p-registro" id="lista-registro" hidden></div>
+        <nav class="p-paginas-registro" id="paginas-registro" aria-label="Páginas del registro" hidden>
+          <button class="boton p-borde" type="button" id="registro-nuevas">Más recientes</button>
+          <p class="p-secundario" id="cuenta-registro" role="status"></p>
+          <button class="boton p-borde" type="button" id="registro-viejas">Más antiguas</button>
+        </nav>
+      </div>
+    </main>
+
+    <main class="p-vista" id="vista-fichajes" hidden>
+      <div class="p-principal p-principal-equipo">
+        <div class="p-cabecera">
+          <h1>Fichajes</h1>
+          <button class="boton p-borde" type="button" id="descargar-fichajes" hidden>Descargar (CSV)</button>
+        </div>
+        <p class="p-secundario">Borrador: la gestoría tiene que validarlo antes de usarlo como registro de jornada.</p>
+        <div class="p-chips" id="fichajes-de" role="group" aria-label="De quién" hidden>
+          <button type="button" data-de="todos">Todo el equipo</button>
+          <button type="button" data-de="mios">Los míos</button>
+        </div>
+        <div class="p-mes-fichajes">
+          <button class="p-boton-icono" type="button" id="mes-anterior" aria-label="Mes anterior"><svg class="p-icono" aria-hidden="true"><use href="#i-izquierda"/></svg></button>
+          <h2 id="mes-fichajes" aria-live="polite"></h2>
+          <button class="p-boton-icono" type="button" id="mes-siguiente" aria-label="Mes siguiente"><svg class="p-icono" aria-hidden="true"><use href="#i-derecha"/></svg></button>
+        </div>
+        <p class="p-estado" id="estado-fichajes" role="status"></p>
+        <div class="p-fichajes" id="fichajes"></div>
+      </div>
+    </main>
   </div>
 
   <div class="p-mensaje" id="mensaje" hidden>
@@ -1028,7 +1127,7 @@
         </div>
       </fieldset>
       <div class="campo">
-        <label for="k-motivo">Motivo (opcional, solo lo ves tú)</label>
+        <label for="k-motivo">Motivo (opcional, solo se ve en el panel)</label>
         <input type="text" id="k-motivo" name="motivo" maxlength="80" autocomplete="off" placeholder="Vacaciones, evento privado" aria-describedby="error-k-motivo">
         <p class="error" id="error-k-motivo" hidden></p>
       </div>
@@ -1069,6 +1168,107 @@
       <div class="p-acciones">
         <button class="boton p-borde" type="button" id="salir-programar">Volver</button>
         <button class="boton p-negro" type="submit">Programar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="p-dialogo p-ficha-equipo" id="dialogo-trabajador" aria-labelledby="titulo-trabajador">
+    <form id="form-trabajador" novalidate>
+      <h2 id="titulo-trabajador"></h2>
+      <div class="campo">
+        <label for="q-nombre">Nombre</label>
+        <input type="text" id="q-nombre" name="nombre" maxlength="60" autocomplete="off" aria-describedby="error-q-nombre">
+        <p class="error" id="error-q-nombre" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="q-usuario">Usuario para entrar</label>
+        <input type="text" id="q-usuario" name="usuario" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="ayuda-q-usuario error-q-usuario">
+        <p class="p-secundario" id="ayuda-q-usuario">Sin espacios ni acentos. No se puede cambiar después.</p>
+        <p class="error" id="error-q-usuario" hidden></p>
+      </div>
+      <fieldset class="campo" id="q-rol">
+        <legend>Rol</legend>
+        <div class="opciones">
+          <label><input type="radio" name="rol" value="sala"><span>Sala</span></label>
+          <label><input type="radio" name="rol" value="encargado"><span>Encargado</span></label>
+          <label><input type="radio" name="rol" value="dueno"><span>Dueño</span></label>
+        </div>
+        <p class="error" id="error-q-rol" hidden></p>
+      </fieldset>
+      <div id="q-campo-clave">
+        <div class="campo">
+          <label for="q-clave">Contraseña</label>
+          <input type="password" id="q-clave" name="clave" maxlength="200" autocomplete="new-password" aria-describedby="ayuda-q-clave error-q-clave">
+          <p class="p-secundario" id="ayuda-q-clave">Mínimo 8 caracteres. Dásela en persona: podrá cambiarla pulsando su nombre.</p>
+          <p class="error" id="error-q-clave" hidden></p>
+        </div>
+        <label class="p-casilla"><input type="checkbox" id="q-ver"><span>Ver lo que escribo</span></label>
+      </div>
+      <p class="error" id="error-q" role="alert" hidden></p>
+      <div class="p-acciones">
+        <button class="boton p-borde" type="button" data-cerrar>Cancelar</button>
+        <button class="boton p-negro" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="p-dialogo p-ficha-equipo" id="dialogo-cuenta" aria-labelledby="titulo-cuenta">
+    <form id="form-cuenta" novalidate>
+      <h2 id="titulo-cuenta">Cambiar mi contraseña</h2>
+      <p class="p-secundario" id="datos-cuenta"></p>
+      <input type="text" name="usuario" autocomplete="username" hidden>
+      <div class="campo">
+        <label for="y-actual">Contraseña actual</label>
+        <input type="password" id="y-actual" name="actual" maxlength="200" autocomplete="current-password" aria-describedby="error-y-actual">
+        <p class="error" id="error-y-actual" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="y-nueva">Contraseña nueva (mínimo 8 caracteres)</label>
+        <input type="password" id="y-nueva" name="nueva" maxlength="200" autocomplete="new-password" aria-describedby="error-y-nueva">
+        <p class="error" id="error-y-nueva" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="y-otra">Otra vez la nueva</label>
+        <input type="password" id="y-otra" name="otra" maxlength="200" autocomplete="new-password" aria-describedby="error-y-otra">
+        <p class="error" id="error-y-otra" hidden></p>
+      </div>
+      <p class="error" id="error-y" role="alert" hidden></p>
+      <div class="p-acciones">
+        <button class="boton p-borde" type="button" data-cerrar>Cancelar</button>
+        <button class="boton p-negro" type="submit">Cambiar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="p-dialogo p-ficha-equipo" id="dialogo-correccion" aria-labelledby="titulo-correccion">
+    <form id="form-correccion" novalidate>
+      <h2 id="titulo-correccion"></h2>
+      <p class="p-secundario">Lo que se fichó no se borra: queda a la vista junto a la corrección, con tu nombre y el motivo.</p>
+      <div class="campo">
+        <label for="x-que">Qué quieres hacer</label>
+        <select id="x-que" name="que"></select>
+      </div>
+      <div class="p-dos" id="x-momento">
+        <div class="campo">
+          <label for="x-fecha">Día</label>
+          <input type="date" id="x-fecha" name="fecha" aria-describedby="error-x-fecha">
+          <p class="error" id="error-x-fecha" hidden></p>
+        </div>
+        <div class="campo">
+          <label for="x-hora">Hora</label>
+          <input type="time" id="x-hora" name="hora" aria-describedby="error-x-hora">
+          <p class="error" id="error-x-hora" hidden></p>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="x-motivo">Motivo</label>
+        <input type="text" id="x-motivo" name="motivo" maxlength="200" autocomplete="off" placeholder="Se olvidó de fichar al salir" aria-describedby="error-x-motivo">
+        <p class="error" id="error-x-motivo" hidden></p>
+      </div>
+      <p class="error" id="error-x" role="alert" hidden></p>
+      <div class="p-acciones">
+        <button class="boton p-borde" type="button" data-cerrar>Cancelar</button>
+        <button class="boton p-negro" type="submit">Guardar corrección</button>
       </div>
     </form>
   </dialog>

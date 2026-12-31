@@ -1,7 +1,7 @@
 // Reglas de la publicación programada. Solo recibe y devuelve datos; quien publica es tools/publicar.mjs.
 //
 // Se guarda { programada, ultima }:
-//   programada  { fecha, hora, creada }, o null. Fecha y hora del bar. Solo cabe una
+//   programada  { fecha, hora, creada, quien }, o null. Fecha y hora del bar. Solo cabe una. "quien", el trabajador que la puso
 //   ultima      cómo acabó la última: { fecha, hora, estado, motivo, cambios, tarde, terminada }, o null
 //               "estado" es publicada, vacia (ya no había cambios) o fallida. "tarde": el servidor estaba apagado a esa hora
 import { ErrorDatos } from './errores.mjs';
@@ -17,7 +17,7 @@ export const yaToca = (programada, instante) => Boolean(programada) && momentoDe
 const esFecha = (f) => typeof f === 'string' && /^20\d\d-\d\d-\d\d$/.test(f) && !Number.isNaN(Date.parse(`${f}T00:00:00Z`)) && sumarDias(f, 0) === f;
 
 // "cambios", cuántos hay ahora sin publicar. Los que se hagan después también se publicarán.
-export function programar(estado, datos, { instante, cambios }) {
+export function programar(estado, datos, { instante, cambios, quien }) {
   exigirCampos(datos, ['fecha', 'hora']);
   const { fecha, hora } = datos;
   if (estado.programada) throw new ErrorDatos('Ya hay una publicación programada. Cancélala antes de poner otra.', { estado: 409 });
@@ -34,7 +34,7 @@ export function programar(estado, datos, { instante, cambios }) {
   }
   if (fecha > sumarDias(ahoraEnElBar(instante).fecha, DIAS_MAXIMOS)) throw new ErrorDatos('Fecha: como máximo, dentro de un año.', { campo: 'fecha' });
   if (!cambios) throw new ErrorDatos('No hay cambios que publicar.', { estado: 409 });
-  return { programada: { fecha, hora, creada: instante.toISOString() }, ultima: null };
+  return { programada: { fecha, hora, creada: instante.toISOString(), ...(quien && { quien }) }, ultima: null };
 }
 
 export function cancelarProgramada(estado) {
