@@ -15,5 +15,12 @@
     "eu": true,
     "en": true,
     "fr": true
+  },
+  "legal": {
+    "titular": "",
+    "nif": "",
+    "domicilio": "",
+    "email": "",
+    "registro": ""
   }
 }
